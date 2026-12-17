@@ -25,10 +25,15 @@ Todos os comandos rodam da raiz do 24.
    BAN-…` (ou `motion MOT-… campo=valor`) e, onde a mídia vem de busca, 1 ou 2 alternativas (`cena N opcao +BAN-…`; pode
    ser outro conceito: `opcao +MOT-… tipo=motion disposicao=motion-tela-cheia`). A mídia entra parada, em corte seco.
    Mídia que não cabe na disposição é recusada pelo `ed`: troque a disposição ou recorte a mídia no Banco.
-5. **Fase 2 · Enriquecimento:** o preset só quando o padrão da tabela não serve (`cena N preset PRE-…`, um dos
+5. **O vídeo todo** (pode ir junto com a fase 1): a trilha (`audio fundo TRI-…`, ouvindo antes: `GET /api/trilhas`; um
+   clima que serve à fala, sem vocal), os níveis só se algo sobrar (`audio nivel ator|presets|transicoes|fundo <dB>`),
+   a velocidade (`velocidade 1,1` se a fala arrasta), o look (`look lut <id>`, `look vinheta leve`) e, num bruto
+   deitado, o enquadramento (`enquadramento 0,5`). A legenda: `legenda modo palavra|frase`. Ajuste fino de corte depois
+   da seleção: `cortes tirar|manter <ini> <fim>`.
+6. **Fase 2 · Enriquecimento:** o preset só quando o padrão da tabela não serve (`cena N preset PRE-…`, um dos
    permitidos), os sons de apoio (`cena N som +SOM-… <palavra>`), as transições (`cena N entrada TRA-…`) e a legenda
    (`legenda <palavra> "texto"`, só grafia).
-6. **Entrega:** `ed.py <slug> validar` sem pendências → `ed.py <slug> versao salvar "primeira entrega"` →
+7. **Entrega:** `ed.py <slug> validar` sem pendências → `ed.py <slug> versao salvar "primeira entrega"` →
    `ed.py <slug> estado entregue` → `ed.py <slug> trava soltar`. No chat: o link do projeto, a duração e as dúvidas
    (com o tempo de cada uma). Nada de render: a prévia é a entrega.
 
@@ -52,5 +57,8 @@ exemplo da heurística (spec §5).
 
 - Não reescreva a fala; não declare aprovado o que o criador não aprovou.
 - Os originais em `projetos/*/midia/` nunca mudam. As chaves do `.env` nunca aparecem.
+- **Os exemplos aprovados** estão em `biblioteca/exemplos/*.json` (a Calibragem do app: `GET /api/calibragem`), por
+  categoria (VSL, Reels/Ad): leia os da categoria do vídeo antes da direção (só fala, disposição e insert) e de novo
+  antes do enriquecimento (o bloco inteiro: preset, texto na tela). São o gosto; a tabela de encaixe é a trava.
 - ⏳ Os passos finos de cada etapa (o que mostrar em cada frase, como buscar inserts) ainda serão definidos com o criador,
   etapa por etapa; até lá, a lógica de busca e limpeza de inserts é a do 19 (`../19-agent-video-editor/.claude/skills/editor/etapas/04-inserts.md`, só leitura).
