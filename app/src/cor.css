@@ -91,3 +91,7 @@
 /* as etapas numeradas, como no 18 (01 a 06) */
 .abas button .n{font-size:10.5px;font-weight:600;font-variant-numeric:tabular-nums;color:var(--suave);letter-spacing:.3px}
 .abas button.ativa .n{color:rgba(255,255,255,.7)}
+
+/* os traços entre os grupos da lateral */
+.nav-sep{border:0;height:1px;margin:10px 14px;background:rgba(255,255,255,.1);flex:none}
+.recolhida .nav-sep{margin:10px 8px}

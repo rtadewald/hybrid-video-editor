@@ -16,12 +16,15 @@ import { emCampo, useVivo } from './projeto'
 // A casca, no design system v2 (ds/): à esquerda, a navegação do app numa lateral grafite (a da referência Orra),
 // aberta por padrão (⌘B recolhe), com os projetos abertos dentro do Editor e o estado do Claude embaixo. O que é de
 // dentro de cada página (as etapas do Editor, os filtros das bibliotecas) vai em abas no topo da própria página.
+// a ordem do Rodrigo, em três grupos (o trabalho · a biblioteca · o que fica para trás), com um traço entre eles
 const NAV = [
-  ['projetos', 'Projetos', 'projetos'], ['editor', 'Editor', 'filme'], ['banco', 'Banco', 'banco'], ['presets', 'Presets', 'ajuste'],
-  ['motions', 'Motions', 'onda'], ['transicoes', 'Transições', 'transicoes'], ['sons', 'Sons', 'musica'],
+  ['projetos', 'Projetos', 'projetos'], ['editor', 'Editor', 'filme'], ['|'],
+  ['banco', 'Banco', 'banco'], ['motions', 'Motions', 'onda'], ['presets', 'Presets', 'ajuste'],
+  ['transicoes', 'Transições', 'transicoes'], ['sons', 'Áudios', 'musica'], ['|'],
   ['calibragem', 'Calibragem', 'barras'], ['lixeira', 'Lixeira', 'lixeira'],
 ] as const
-const TELAS: string[] = NAV.map(([id]) => id)
+const ITENS = NAV.filter((x): x is Extract<(typeof NAV)[number], readonly [string, string, string]> => x.length === 3)
+const TELAS: string[] = ITENS.map(([id]) => id)
 
 type Claude = { estado: 'parado' | 'editando'; detalhe?: string; projeto?: string }
 type Resumo = { slug: string; nome: string }
@@ -81,7 +84,10 @@ export default function App() {
           <a href="#projetos" className="marca" aria-label="Projetos"><Icone nome="marca" /><span>Editor</span></a>
           <button className="nav-recolher" title={`${recolhida ? 'Abrir' : 'Recolher'} a lateral (⌘B)`} onClick={() => setRecolhida((r) => !r)}><Icone nome="recolher" /></button>
         </div>
-        {NAV.map(([id, rotulo, ic]) => (
+        {NAV.map((x, i) => {
+          if (x.length !== 3) return <hr key={`sep${i}`} className="nav-sep" />
+          const [id, rotulo, ic] = x
+          return (
           <div key={id} className="nav-grupo">
             <a href={id === 'editor' && slug ? `#editor/${encodeURIComponent(slug)}` : `#${id}`} className={`nav-item${tela === id ? ' ativo' : ''}`} title={recolhida ? rotulo : undefined}>
               <Icone nome={ic} /><span>{rotulo}</span>
@@ -97,7 +103,8 @@ export default function App() {
               </div>
             )}
           </div>
-        ))}
+          )
+        })}
         <span className={`estado${editando ? ' editando' : ''}`} title={claude.erro ? 'O servidor local (:8724) não responde' : c?.projeto ?? ''}>
           <i className="ponto" /><span>{editando ? <>Claude editando{c?.detalhe && <small> · {c.detalhe}</small>}</> : claude.erro ? 'Servidor fora do ar' : 'Claude parado'}</span>
         </span>
