@@ -227,6 +227,10 @@ def preparar(video: Path, nome: str, pasta: Path, briefing: str | None, categori
               pool.submit(rodar, ex.passo, 'voz', voz_limpa), pool.submit(rodar, ex.passo, 'nivel', nivel)])
     if ex.erros:
         raise _Parou
+    # os silêncios valem na voz limpa: num lugar com ruído de fundo (rua, vento, ar-condicionado) o áudio cru nunca cai
+    # abaixo do limite e a detecção volta vazia (o Skydive A, 17/12: 0 no cru, 60 na voz limpa)
+    if (midia / 'voz' / 'f1_leve.wav').exists():
+        res['silencios'] = silencios(midia / 'voz' / 'f1_leve.wav')
 
     projeto = {
         'versao_formato': VERSAO_FORMATO, 'id': pasta.name, 'nome': nome, 'criado_em': datetime.now().isoformat(timespec='seconds'),
