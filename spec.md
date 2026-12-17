@@ -201,11 +201,11 @@ Calibragem · Lixeira.**
 
 - ✅ Processo: referência → propostas no Neo Stitch → `img2html` → aprovado → `extract-ds` → **design system** → as
   telas seguem o design system (não uma tela específica).
-- ✅ **Visual (2026-12-17): a janela de vidro da EDT-062** (Neo Stitch `editor-24`), escolhida pelo Rodrigo depois
-  dos conceitos HUD, câmera e vidro claro. O app é uma janela de vidro esfumaçado solta sobre uma foto (a floresta
-  enevoada, EDT-065), com margem da foto em volta; blocos um pouco mais escuros dentro; texto claro; um botão branco por
-  região (Exportar, Comentar); o brilho azulado só no Perguntar ao Claude; sem cor de acento (o selecionado fica branco
-  ou contornado de branco). Substitui o DS v2 (Orra, `ds/`), que fica como histórico até o DS novo ser extraído.
+- ✅ **Visual: o design system v2** (`ds/`, 2026-12-17): tirado da tela A2 do Editor (EDT-032, as duas referências
+  Orra misturadas). Fundo em degradê vertical em duas luzes; painéis foscos de um nível; grafite para o trilho e o que
+  está ativo; título grande em semibold (preto + cinza). Testamos depois a janela de vidro da EDT-062 e voltamos a ele.
+- ✅ Dois cartões em degradê por tela, no máximo: **laranja** para o momento (a cena atual) e **verde** para a escolha
+  (o encaixe e as opções).
 - ✅ **Navegação como no 18:** em cima, os projetos abertos em abas, as seções e, à direita, Calibragem, Lixeira, o
   estado do Claude e Exportar; a lateral é só a navegação de dentro da aba (o trilho do Editor, os filtros das
   bibliotecas). As telas (posição dos elementos) são desenhadas pelo Rodrigo.

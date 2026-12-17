@@ -6,9 +6,9 @@ import { useApi } from './api'
 import { entrada } from './entrada'
 import { exemplo } from './exemplo'
 
-// A casca (EDT-062): uma janela de vidro esfumaçado solta sobre a floresta. Em cima, como no 18: os projetos abertos
-// em abas, as seções e, à direita, Calibragem, Lixeira, o estado do Claude e Exportar. A navegação de dentro de cada
-// aba fica na lateral dela (o trilho de ícones do Editor, a lista de filtros das bibliotecas).
+// A casca, no design system v2 (ds/, Orra/A2): o fundo claro em duas luzes e, em cima, como no 18, os projetos
+// abertos em abas, as seções e, à direita, Calibragem, Lixeira, o estado do Claude e Exportar. A navegação de dentro
+// de cada aba fica na lateral dela (o trilho grafite do Editor, os filtros das bibliotecas).
 const SECOES = [['projetos', 'Projetos'], ['banco', 'Banco'], ['motions', 'Motions'], ['presets', 'Presets'], ['transicoes', 'Transições'], ['sons', 'Sons']] as const
 const CANTO = [['calibragem', 'Calibragem', 'ajuste'], ['lixeira', 'Lixeira', 'lixeira']] as const
 const TELAS = ['editor', ...SECOES.map(([id]) => id), ...CANTO.map(([id]) => id)]
@@ -27,11 +27,10 @@ export default function App() {
   const c = claude.dados
   const editando = c?.estado === 'editando'
   return (
-    <div className="mundo">
-      <div className="janela" ref={janela}>
+    <div className="casca" ref={janela}>
+      <div className="fundo" />
         <header className="barra" data-surge>
-          <a href="#projetos" className="logo" aria-label="Projetos"><Icone nome="marca-q" /></a>
-          <span className="nome-app">Editor</span>
+          <a href="#projetos" className="marca" aria-label="Projetos"><Icone nome="marca" /><span>Editor</span></a>
           {aberto && (
             <a href="#editor" className={`aba-projeto${tela === 'editor' ? ' ativa' : ''}`}>
               {exemplo.nome}
@@ -47,11 +46,9 @@ export default function App() {
           <span className={`estado${editando ? '' : ' parado'}`} title={claude.erro ? 'O servidor local (:8724) ainda não responde' : ''}>
             <i className="ponto" />{editando ? `Claude editando · ${c?.detalhe ?? ''}` : claude.erro ? 'Servidor fora do ar' : 'Claude parado'}
           </span>
-          {tela === 'editor' && <button className="btn-branco">Exportar</button>}
+          {tela === 'editor' && <button className="btn-preto"><Icone nome="exportar" />Exportar</button>}
         </header>
         {tela === 'editor' ? <Editor key="editor" /> : <Biblioteca key={tela} tela={tela} />}
-        <button className="perguntar"><Icone nome="brilho" />Perguntar ao Claude</button>
-      </div>
     </div>
   )
 }

@@ -2,9 +2,9 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import Icone from '../Icone'
 import { exemplo, tempo, dois, type Comentario } from '../exemplo'
 
-// A tela do Editor (spec §4) no desenho da EDT-062, ainda sobre o projeto de exemplo (sem vídeo nem servidor).
-// Ordem do olhar: a prévia no centro; à direita, a cena atual (as opções e o encaixe) e os comentários; embaixo, a
-// linha do tempo. A lateral é a navegação de dentro do projeto: o trilho troca o que a lista mostra.
+// A tela do Editor (spec §4) no design system v2, ainda sobre o projeto de exemplo (sem vídeo nem servidor).
+// Ordem do olhar: a prévia; à direita, o cartão laranja (o momento: a cena atual) e o verde (a escolha: as opções e o
+// encaixe); depois os comentários; embaixo, a linha do tempo. O trilho grafite troca o que a lista mostra.
 const VISTAS = [['cenas', 'Cenas', 'cenas-v'], ['inserts', 'Inserts', 'camadas'], ['audio', 'Áudio', 'musica'], ['ajustes', 'Ajustes', 'engrenagem']] as const
 const OPCOES = [['Recomendada', 'd7030'], ['Alternativa 1', 'dcaixa'], ['Alternativa 2', 'd5050']]
 const VELOCIDADES = [0.5, 1, 1.5, 2]
@@ -57,6 +57,7 @@ export default function Editor() {
   }
 
   const itens = vista === 'inserts' ? p.cenas.filter((c) => c.insert) : p.cenas
+  const feitos = Math.round((atual.n / p.cenas.length) * 10)
   return (
     <div className={`editor${lista ? '' : ' sem-lista'}`}>
       <aside className="trilho" data-surge>
@@ -67,22 +68,23 @@ export default function Editor() {
       </aside>
 
       {lista && (
-        <section className="bloco p-lista" data-surge>
-          <h2>{VISTAS.find(([id]) => id === vista)?.[1]} <span>{vista === 'audio' || vista === 'ajustes' ? '' : itens.length}</span></h2>
+        <section className="painel p-lista" data-surge>
+          <h2>{VISTAS.find(([id]) => id === vista)?.[1]}</h2>
+          <p className="sub">{vista === 'cenas' ? `${p.cenas.length} cenas · ${tempo(p.duracao)}` : vista === 'inserts' ? `${itens.length} cenas com insert` : vista === 'audio' ? 'trilha, sons e voz' : 'o projeto todo'}</p>
           {vista === 'audio' || vista === 'ajustes' ? (
-            <ul className="campos">
+            <ul className="cenas">
               {(vista === 'audio'
                 ? [['Trilha', 'Calma · TRI-04'], ['Volume da trilha', '−18 dB'], ['Sons de apoio', '6 cliques · 2 whooshes'], ['Voz', 'limpa']]
                 : [['Formato', p.formato], ['Look', 'LUT neutra'], ['Legenda', 'Inter · 2 linhas'], ['Versão', p.versao]]
-              ).map(([k, v]) => <li key={k} className="campo-linha"><span>{k}</span><b>{v}</b><Icone nome="seta" /></li>)}
+              ).map(([k, v]) => <li key={k} className="linha-cena"><span className="cena-tx"><b>{v}</b><small>{k}</small></span><Icone nome="seta" /></li>)}
             </ul>
           ) : (
             <ul className="cenas">
               {itens.map((c) => (
                 <li key={c.n} className={`linha-cena${c.n === atual.n ? ' ativa' : ''}`} onClick={() => setT(c.inicio)}>
-                  <span className="num">{dois(c.n)}</span>
-                  <span className="tx">{c.disposicao} · {vista === 'inserts' ? c.insert : c.titulo}</span>
-                  <span className="dur">{tempo(c.fim - c.inicio)}</span>
+                  <span className="num">{c.n}</span>
+                  <span className="cena-tx"><b>{c.fala}</b><small>{c.disposicao}{vista === 'inserts' && ` · ${c.insert}`} · {tempo(c.fim - c.inicio)}</small></span>
+                  {coms.some((x) => !x.aplicado && x.t >= c.inicio && x.t < c.fim) && <i className="ponto" title="Comentário pendente" />}
                 </li>
               ))}
             </ul>
@@ -97,62 +99,65 @@ export default function Editor() {
             {tocando ? <span className="pausa"><i /><i /></span> : <Icone nome="tocar" />}
           </button>
           <span className="relogio">{tempo(t, true)} <small>/ {tempo(p.duracao, true)}</small></span>
-          <div className="velocidades">
+          <div className="seg-ctl">
             {VELOCIDADES.map((v) => <button key={v} className={vel === v ? 'ativo' : ''} onClick={() => setVel(v)}>{String(v).replace('.', ',')}×</button>)}
           </div>
         </div>
       </section>
 
       <div className="p-direita">
-        <section className="bloco p-cena" data-surge>
-          <h2>Cena {dois(atual.n)} <span>· {atual.disposicao}{atual.insert && ` · ${atual.insert}`}</span></h2>
+        <section className="card laranja" data-surge>
+          <div className="card-topo"><span>Cena atual</span><span className="tag">{atual.disposicao}</span></div>
+          <p className="numero"><b>{dois(atual.n)}</b><span>/ {p.cenas.length}</span></p>
+          <p className="frase">{atual.fala}</p>
+          <div className="tracos">{Array.from({ length: 10 }, (_, i) => <i key={i} className={i < feitos ? 'feito' : ''} />)}</div>
+        </section>
+
+        <section className="card verde" data-surge>
+          <div className="card-topo"><h2>Encaixe</h2><span className="tag">{atual.insert || 'só o ator'}</span></div>
           <div className="opcoes">
             {OPCOES.map(([rotulo, d], i) => (
               <button key={rotulo} className={`opcao${opcao === i ? ' ativa' : ''}`} onClick={() => setOpcao(i)}>
-                <span className={`diagrama ${d}`}><i /><i /><i />{opcao === i && <b className="marcado"><Icone nome="check" /></b>}</span>
+                <span className="miniatura"><span className={`diagrama ${d}`}><i /><i /><i /></span><b className="marcado"><Icone nome="check" /></b></span>
                 <span className="rot">{rotulo}</span>
               </button>
             ))}
           </div>
-          <div className="campos">
-            <button className="campo-linha"><span>Disposição</span><b>{atual.disposicao}</b><Icone nome="seta" /></button>
-            <button className="campo-linha"><span>Preset</span><b>{atual.preset}</b><Icone nome="seta" /></button>
+          <div className="ajustes">
+            <button className="ajuste"><Icone nome="layout" /><span>Disposição</span><b>{atual.disposicao}</b></button>
+            <button className="ajuste"><Icone nome="ajuste" /><span>Preset</span><b>{atual.preset}</b></button>
           </div>
-        </section>
-
-        <section className="bloco p-coms" data-surge>
-          <ul className="coms">
-            {coms.map((c, i) => (
-              <li key={`${c.t}-${i}`} className={Math.floor(t) === c.t ? 'agora' : ''} onClick={() => setT(c.t)}>
-                <b>{tempo(c.t)}</b><span>{c.texto}</span><small>{c.aplicado ? 'aplicado' : 'pendente'}</small>
-                <button className={`circulo${c.aplicado ? ' feito' : ''}`} aria-label="Marcar aplicado"
-                  onClick={(e) => { e.stopPropagation(); setComs((cs) => cs.map((x, j) => (j === i ? { ...x, aplicado: !x.aplicado } : x))) }}>
-                  {c.aplicado && <Icone nome="check" />}
-                </button>
-              </li>
-            ))}
-          </ul>
-          <div className="progresso">
-            <small>{aplicados} de {coms.length} aplicados</small>
-            <div className="tracos">{coms.map((c, i) => <i key={i} className={c.aplicado ? 'feito' : ''} />)}</div>
-          </div>
-          <label className="caixa">
-            <input value={texto} onChange={(e) => setTexto(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && comentar()}
-              placeholder={`Comentar em ${tempo(t)} — o que mudar aqui? @ mídia`} />
-            <Icone nome="emoji" />
-          </label>
-          <button className="btn-branco comentar" onClick={comentar}>Comentar</button>
         </section>
       </div>
 
-      <section className="p-tempo" data-surge>
+      <section className="painel p-coms" data-surge>
+        <h2>Comentários</h2>
+        <p className="sub">{aplicados} de {coms.length} aplicados · {p.versao}</p>
+        <ul className="coms">
+          {coms.map((c, i) => (
+            <li key={`${c.t}-${i}`} className={`${Math.floor(t) === c.t ? 'agora' : ''}${c.aplicado ? ' feito' : ''}`} onClick={() => setT(c.t)}>
+              <Icone nome="comentario" className="bolha" />
+              <span><b>{tempo(c.t)}</b><small>{c.texto}</small></span>
+              <button className={`circulo${c.aplicado ? ' feito' : ''}`} title={c.aplicado ? 'Aplicado' : 'Pendente'}
+                onClick={(e) => { e.stopPropagation(); setComs((cs) => cs.map((x, j) => (j === i ? { ...x, aplicado: !x.aplicado } : x))) }}>
+                <Icone nome="check" />
+              </button>
+            </li>
+          ))}
+        </ul>
+        <input className="campo" value={texto} onChange={(e) => setTexto(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && comentar()}
+          placeholder={`Comentar em ${tempo(t)}… @ para mídia`} />
+        <button className="btn-preto comentar" onClick={comentar}>Comentar</button>
+      </section>
+
+      <section className="painel p-tempo" data-surge>
         <div className="rotulos">{FAIXAS.map((f) => <span key={f}>{f}</span>)}</div>
         <div className="pista" onClick={buscar}>
           <div className="regua">{marcas.map((m) => <span key={m} style={{ left: pct(m) }}>{tempo(m)}</span>)}<span className="fim">{tempo(p.duracao)}</span></div>
           <div className="faixa f-coms">{coms.map((c, i) => <span key={i} className={`marco${c.aplicado ? ' feito' : ''}`} style={{ left: pct(c.t) }} title={c.texto}><Icone nome="comentario" /></span>)}</div>
           <div className="faixa f-cenas">
             {p.cenas.map((c) => (
-              <span key={c.n} className={`seg${c.n === atual.n ? ' ativo' : ''}`} style={{ left: pct(c.inicio), width: `calc(${pct(c.fim - c.inicio)} - 4px)` }}>{dois(c.n)}</span>
+              <span key={c.n} className={`seg${c.n === atual.n ? ' ativo' : ''}`} style={{ left: pct(c.inicio), width: `calc(${pct(c.fim - c.inicio)} - 4px)` }}>{c.n}</span>
             ))}
           </div>
           <div className="faixa f-onda"><svg viewBox="0 0 260 20" preserveAspectRatio="none">{fala.map((v, i) => <rect key={i} x={i + 0.2} y={10 - v * 9} width={0.55} height={v * 18} />)}</svg></div>
