@@ -58,7 +58,7 @@ primeira palavra e vai até a seguinte começar.
  "clipes": [{"id": "c1", "fonte": "f1", "inicio": 0.0, "fim": 2.49, "palavra_ini": "w00000", "palavra_fim": "w00010"}]}
 ```
 
-O Claude escolhe as `mantidas`; os `clipes` são calculados (bordas no silêncio e na voz). `mover` (opcional): trechos
+O Claude escolhe as `mantidas`; os `clipes` são calculados (bordas no silêncio e na voz). O criador muda as `mantidas` pelo app (`ed <slug> cortes tirar|manter <ini> <fim>`): os `clipes` são recalculados na hora. `mover` (opcional): trechos
 que tocam fora da ordem da fala; o clipe movido ganha `ordem`.
 
 ## cenas.json

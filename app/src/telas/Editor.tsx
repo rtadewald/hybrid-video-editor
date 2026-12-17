@@ -1,42 +1,61 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import Icone from '../Icone'
 import { useApi } from '../api'
 import { emCampo, palavraEm, tempo, useProjeto, useVivo, type Cena, type PalavraBruta } from '../projeto'
 import { Previa } from '../previa/Previa'
+import { blocosDaLegenda } from '../previa/legenda'
 import type { BibliotecaPrevia, ProjetoApi } from '../previa/tipos'
+import { LinhaBruto, LinhaCenas, Roteiro, cortesDoBruto, mapas, type Corte, type Selecao } from './Linhas'
 import './editor.css'
 
-// A tela do Editor (spec §4) sobre o projeto aberto (servidor/api.md). Em cima, as etapas da edição em abas (as do 18:
-// o pré-processamento, a direção, os inserts, as transições, o áudio e a legenda), o desfazer, as versões e o Exportar.
-// No meio, o vídeo à esquerda (com o seu controle) e, à direita, o painel da cena sob a agulha em três colunas: as duas
-// da etapa (nos Inserts, as Opções e o Encaixe) e os Comentários. Embaixo, a linha do tempo com os atalhos. Tudo o que
-// o criador muda vira um comando do motor (o mesmo `ed` do Claude, com autor "criador"). Laranja = onde se está (a
-// etapa, a cena, a palavra, a agulha); verde = o que está escolhido ou feito (a opção, o comentário aplicado, o que
-// você mudou).
+// A tela do Editor (spec §4) sobre o projeto aberto (servidor/api.md). Em cima, as etapas em abas (as do 18), o
+// desfazer, as versões e o Exportar. Cada etapa tem a sua disposição, a do 18:
+// · Pré-processamento: a linha vertical do bruto (onda, palavras, cortes) | o vídeo e o detalhe | velocidade, look e
+//   enquadramento. Sem linha do tempo horizontal.
+// · Direção: a linha vertical das cenas | o vídeo | a cena (disposição, insert, o que aparece) e os comentários.
+// · Inserts (o desenho do Rodrigo): o vídeo | o painel da cena (Opções · Encaixe · Comentários); a linha do tempo.
+// · Transições: as entradas da cena | o vídeo | os comentários; a linha do tempo com as entradas.
+// · Áudio: a voz e a trilha | o vídeo | o mixer e os comentários; a linha do tempo com a voz, os sons e a trilha.
+// · Legenda: a legenda | o vídeo | os comentários; a linha do tempo com os blocos.
+// Tudo o que o criador muda vira um comando do motor (o mesmo `ed` do Claude, com autor "criador"). Laranja = onde se
+// está (a etapa, a cena, a palavra, a agulha); verde = o que está escolhido ou feito.
 const ETAPAS = [
-  ['transcricao', 'Transcrição', 'chat'], ['cortes', 'Cortes', 'corte'], ['ajuste', 'Ajuste', 'ajuste'],
-  ['direcao', 'Direção', 'cenas-v'], ['inserts', 'Inserts', 'camadas'], ['transicoes', 'Transições', 'transicoes'],
-  ['audio', 'Áudio', 'musica'], ['legenda', 'Legenda', 'legenda'],
+  ['pre', 'Pré-processamento', 'corte'], ['direcao', 'Direção', 'cenas-v'], ['inserts', 'Inserts', 'camadas'],
+  ['transicoes', 'Transições', 'transicoes'], ['audio', 'Áudio', 'musica'], ['legenda', 'Legenda', 'legenda'],
 ] as const
 type Etapa = (typeof ETAPAS)[number][0]
-const POR_CENA: Etapa[] = ['direcao', 'inserts', 'transicoes', 'audio', 'legenda']
+const ANTIGAS: Record<string, Etapa> = { transcricao: 'pre', cortes: 'pre', ajuste: 'pre' }
 const QUADRO = 1 / 30
 const VELOCIDADES = [0.5, 1, 1.5, 2]
-const FAIXAS = ['Comentários', 'Cenas', 'Fala', 'Sons', 'Trilha']
-// os atalhos (os do 18 e da revisão do 19), mostrados acima da linha do tempo
-const ATALHOS = [['Espaço', 'tocar'], ['← →', 'quadro'], ['⇧ ← →', 'cena'], ['R', 'repetir a cena'], ['C', 'comentar'], ['F', 'tela cheia'], ['⌘Z', 'desfazer'], ['⌘B', 'lateral']]
+const BASE = [['Espaço', 'tocar'], ['C', 'comentar'], ['F', 'tela cheia'], ['⌘Z', 'desfazer']]
+const ATALHOS: Record<Etapa, string[][]> = {
+  pre: [['Espaço', 'tocar'], ['← →', '0,5 s'], ['⇧ ← →', '5 s'], ['E', 'ouvir a emenda'], ['Esc', 'sair do corte'], ['⌘ roda', 'zoom']],
+  direcao: [...BASE, ['← →', 'quadro'], ['⇧ ← →', 'cena'], ['S', 'dividir'], ['⌫', 'juntar'], ['R', 'repetir a cena']],
+  inserts: [...BASE, ['← →', 'quadro'], ['⇧ ← →', 'cena'], ['R', 'repetir a cena']],
+  transicoes: [...BASE, ['← →', 'quadro'], ['⇧ ← →', 'cena'], ['R', 'ver o corte']],
+  audio: [...BASE, ['← →', 'quadro'], ['⇧ ← →', 'cena'], ['R', 'repetir a cena']],
+  legenda: [...BASE, ['← →', 'quadro'], ['⇧ ← →', 'cena'], ['R', 'repetir a cena']],
+}
 const DIAGRAMA: Record<string, string> = {
   'full-ator': 'dfull', 'dividida-50-50': 'd5050', 'dividida-70-30': 'd7030', caixa: 'dcaixa', canto: 'dcanto',
   'insert-tela-cheia': 'dcheia', 'motion-tela-cheia': 'dcheia', comentario: 'dcaixa',
 }
+const VINHETAS: [string, string][] = [['nenhuma', 'Nenhuma'], ['leve', 'Leve'], ['media', 'Média'], ['forte', 'Forte']]
+const LIMPEZAS: [string, string][] = [['sem', 'Sem'], ['leve', 'Leve'], ['media', 'Média'], ['forte', 'Forte']]
+const CANAIS: [string, string][] = [['ator', 'Ator'], ['presets', 'Sons'], ['transicoes', 'Transições'], ['fundo', 'Trilha']]
 type Disposicao = { id: string; nome: string; aceita: string[] }
 type Catalogo = { formatos: Record<string, { disposicoes: Disposicao[] }>; tipos_de_insert: { id: string; nome: string }[] }
 type Midia = { codigo: string; nome: string; miniatura?: string }
 type Item = { codigo: string; nome: string }
+type Transicao = Item & { descricao?: string; url?: string; som?: { som: string } | null; efeito?: { tipo: string } }
+type Trilha = { codigo: string; id: string; nome: string; clima?: string; bpm?: number; duracao?: number; url: string }
+type Lut = { id: string; nome: string }
 type Exportacao = { estado: 'parada' | 'rodando' | 'pronta' | 'erro'; progresso?: number; arquivo?: string; erro?: string }
 type Ator = { x?: number; y?: number; escala?: number; dx?: number; dy?: number; zoom?: number }
+type Faixa = [string, React.ReactNode, string?]
+type CfgSlider = { min: number; max: number; passo?: number; de: number; gravar: (v: number) => void; mostrar?: (v: number) => string }
 
-const seg = (s: number) => `${s.toFixed(1).replace('.', ',')} s`
+const num = (x: number, casas = 2) => x.toFixed(casas).replace('.', ',')
 
 // Os dois controles do ator, conforme a disposição (os mesmos números que a prévia lê em `encaixe.ajustes.ator`): na
 // tela dividida, o deslocamento e o zoom sobre o enquadramento automático; no canto e na caixa, a altura e o tamanho.
@@ -61,53 +80,120 @@ export default function Editor({ slug }: { slug?: string | null }) {
   const catalogo = useApi<Catalogo>('catalogo').dados
   const banco = useApi<Midia[]>('banco').dados
   const presets = useApi<Item[]>('presets').dados
-  const transicoes = useApi<Item[]>('transicoes').dados
+  const transicoes = useApi<Transicao[]>('transicoes').dados
   const motions = useApi<BibliotecaPrevia['motions']>('motions').dados
   const sonsBib = useApi<BibliotecaPrevia['sons']>('sons').dados
+  const trilhas = useApi<Trilha[]>('trilhas').dados
+  const luts = useApi<Lut[]>('luts').dados
+  const picos = useApi<{ por_segundo: number; picos: number[] }>(slug ? `projetos/${encodeURIComponent(slug)}/picos` : 'nada').dados
   const exportacao = useVivo<Exportacao>(slug ? `projetos/${encodeURIComponent(slug)}/exportacao` : null, 2000).dados
   const [t, setT] = useState(0)
   const [tocando, setTocando] = useState(false)
   const [vel, setVel] = useState(1)
   const [etapa, setEtapaBruta] = useState<Etapa>(() => {
-    const e = localStorage.getItem(`etapa.${slug}`)
-    return ETAPAS.some(([id]) => id === e) ? (e as Etapa) : 'inserts'
+    const e = localStorage.getItem(`etapa.${slug}`) ?? ''
+    return ETAPAS.some(([id]) => id === e) ? (e as Etapa) : ANTIGAS[e] ?? 'inserts'
   })
-  const setEtapa = (e: Etapa) => { setEtapaBruta(e); localStorage.setItem(`etapa.${slug}`, e); setMenu(null) }
-  const [menu, setMenu] = useState<string | null>(null)
+  const [, setMenu] = useState<string | null>(null)
   const [texto, setTexto] = useState('')
   const [anexos, setAnexos] = useState<{ nome: string; dados: string }[]>([])
   const [rascunho, setRascunho] = useState<{ chave: string; v: string } | null>(null)
   const [arrasto, setArrasto] = useState<{ chave: string; v: number } | null>(null)
+  const [sel, setSel] = useState<Selecao>(null)
+  const [cortando, setCortando] = useState(false)
+  const [roteiro, setRoteiro] = useState(false)
+  const [amostra, setAmostra] = useState<string | null>(null)
+  const [copiado, setCopiado] = useState(false)
+  const setEtapa = (e: Etapa) => { setEtapaBruta(e); localStorage.setItem(`etapa.${slug}`, e); setMenu(null); setCortando(false) }
   const campo = useRef<HTMLInputElement>(null)
   const quadro = useRef<HTMLDivElement>(null)
   const ateFim = useRef<number | null>(null)
+  const tVivo = useRef(0)
+  tVivo.current = t
 
   const d = pj.dados
   const duracao = d?.duracao ?? 0
   const cenas = d?.cenas ?? []
   const atual: Cena | undefined = cenas.find((c) => t >= c.ini && t < c.fim) ?? cenas[cenas.length - 1]
   const travado = !!d?.trava
+  const trans: PalavraBruta[] = useMemo(() => d?.transcricao ?? [], [d?.transcricao])
+  const clipes = useMemo(() => d?.clipes ?? [], [d?.clipes])
+  const duracaoBruto = useMemo(() => Math.max(trans[trans.length - 1]?.fim ?? 0, ...clipes.map((c) => c.fim), picos ? picos.picos.length / picos.por_segundo : 0), [trans, clipes, picos])
+  const cortes = useMemo(() => cortesDoBruto(clipes, trans, duracaoBruto), [clipes, trans, duracaoBruto])
+  const mapa = useMemo(() => mapas(clipes), [clipes])
+  const agora = d?.palavras.length ? palavraEm(d.palavras, t) : null
+
+  // a trilha de fundo na prévia (fora do Pré-processamento, como no 18): em laço, −20 dB + o fader, como na exportação
+  const trilha = trilhas?.find((x) => x.codigo === d?.projeto.audio?.fundo)
+  const somTrilha = useRef<HTMLAudioElement | null>(null)
+  useEffect(() => {
+    if (!trilha?.url) { somTrilha.current = null; return }
+    const a = new Audio(trilha.url)
+    a.loop = true
+    somTrilha.current = a
+    return () => { a.pause() }
+  }, [trilha?.url])
+  const mudo = !!d?.projeto.audio?.fundo_mudo
+  const nivelFundo = d?.projeto.audio?.niveis?.fundo ?? 0
+  useEffect(() => {
+    const a = somTrilha.current
+    if (!a) return
+    a.volume = Math.min(1, 10 ** ((-20 + nivelFundo) / 20))
+    a.playbackRate = vel
+    if (tocando && etapa !== 'pre' && !mudo) {
+      if (a.paused) { a.currentTime = a.duration ? tVivo.current % a.duration : 0; a.play().catch(() => {}) }
+    } else a.pause()
+  }, [tocando, etapa, mudo, nivelFundo, vel, trilha?.url])
+  // ouvir uma trilha sozinha (pausa a prévia)
+  useEffect(() => {
+    if (!amostra) return
+    const a = new Audio(amostra)
+    a.onended = () => setAmostra(null)
+    a.play().catch(() => setAmostra(null))
+    return () => a.pause()
+  }, [amostra])
+
+  function cmd(args: (string | number)[]) { setMenu(null); if (!travado) pj.comando(args) }
+  function ir(s: number | null | undefined) { if (s != null) { ateFim.current = null; setT(Math.max(0, Math.min(duracao, s)) + 0.001) } }
+  const tocarTrecho = (ini: number, fim: number) => { ateFim.current = fim; setT(Math.max(0, ini) + 0.001); setTocando(true) }
 
   // os atalhos leem sempre o estado desta renderização
-  const vivo = useRef({ alternar: () => {}, passo: (_l: number, _c: boolean) => {}, repetir: () => {}, desfazer: () => {}, telaCheia: () => {} })
+  const vivo = useRef<Record<string, (lado?: number, extra?: boolean) => void>>({})
   vivo.current = {
-    alternar: () => { if (t >= duracao) setT(0); ateFim.current = null; setTocando((v) => !v) },
-    passo: (lado, cena) => {
+    alternar: () => { if (t >= duracao) setT(0); ateFim.current = null; setAmostra(null); setTocando((v) => !v) },
+    passo: (lado = 1, cena = false) => {
       setTocando(false)
+      if (etapa === 'pre') { ir(mapa.naSaida(Math.max(0, mapa.noBruto(t) + lado * (cena ? 5 : 0.5)))); return }
       if (cena) {
         const inis = cenas.map((c) => c.ini)
         const alvo = lado > 0 ? inis.find((x) => x > t + 0.05) : [...inis].reverse().find((x) => x < t - 0.05)
         setT(alvo != null ? alvo + 0.001 : lado < 0 ? 0 : t)
       } else setT(Math.max(0, Math.min(duracao, (Math.round(t / QUADRO) + lado) * QUADRO + 0.001)))
     },
-    repetir: () => { if (!atual) return; ateFim.current = atual.fim - 0.03; setT(atual.ini + 0.001); setTocando(true) },
+    repetir: () => {
+      if (!atual) return
+      if (etapa === 'transicoes' && atual.n > 1) tocarTrecho(atual.ini - 1.5, atual.ini + 1.5)
+      else tocarTrecho(atual.ini, atual.fim - 0.03)
+    },
+    emenda: () => {
+      if (etapa !== 'pre') return
+      const tb = mapa.noBruto(t)
+      const c = cortes.find((x) => x.ini >= tb - 0.05) ?? cortes[cortes.length - 1]
+      if (!c) return
+      setSel({ corte: c.n })
+      const x = mapa.naSaida(c.ini)
+      tocarTrecho(x - 2, x + 2)
+    },
+    dividir: () => { if (etapa === 'direcao' && atual && agora && agora.id !== atual.palavras[0] && agora.ini > atual.ini) cmd(['cena', atual.n, 'dividir', agora.id]) },
+    juntar: () => { if (etapa === 'direcao' && atual && atual.n < cenas.length) cmd(['cena', atual.n, 'juntar']) },
     desfazer: () => { if (!travado && d?.historico) pj.desfazer() },
     telaCheia: () => { const el = quadro.current; if (!el) return; if (document.fullscreenElement) document.exitFullscreen(); else el.requestFullscreen?.().catch(() => {}) },
+    esc: () => { setMenu(null); setCortando(false) },
   }
   useEffect(() => {
     const tecla = (e: KeyboardEvent) => {
       if (emCampo(e.target, e.key)) { if (e.key === 'Escape') (e.target as HTMLElement).blur(); return }
-      if (e.key === 'Escape') { setMenu(null); return }
+      if (e.key === 'Escape') { vivo.current.esc(); return }
       if ((e.metaKey || e.ctrlKey) && !e.shiftKey && !e.altKey && e.key.toLowerCase() === 'z') { e.preventDefault(); vivo.current.desfazer(); return }
       if (e.metaKey || e.ctrlKey || e.altKey) return
       const k = e.key.length === 1 ? e.key.toLowerCase() : e.key
@@ -116,7 +202,11 @@ export default function Editor({ slug }: { slug?: string | null }) {
         ArrowLeft: () => vivo.current.passo(-1, e.shiftKey),
         ArrowRight: () => vivo.current.passo(1, e.shiftKey),
         r: () => vivo.current.repetir(),
-        c: () => { setTocando(false); campo.current?.focus() },
+        e: () => vivo.current.emenda(),
+        s: () => vivo.current.dividir(),
+        Delete: () => vivo.current.juntar(),
+        Backspace: () => vivo.current.juntar(),
+        c: () => { if (campo.current) { setTocando(false); campo.current.focus() } },
         f: () => vivo.current.telaCheia(),
       } as Record<string, () => void>)[k]
       if (!f) return
@@ -140,6 +230,7 @@ export default function Editor({ slug }: { slug?: string | null }) {
       </nav>
       {d && (
         <div className="e-acoes">
+          {travado && <span className="travado"><i className="ponto" />Claude editando{d.trava?.detalhe ? ` · ${d.trava.detalhe}` : ''}</span>}
           <button className="icone-btn" title="Desfazer (⌘Z)" disabled={travado || !d.historico} onClick={() => pj.desfazer()}><Icone nome="desfazer" /></button>
           {d.versoes.length > 0 && (
             <select className="versoes" value="" onChange={(e) => e.target.value && pj.voltarVersao(Number(e.target.value))} disabled={travado} title="Voltar a uma versão">
@@ -160,7 +251,8 @@ export default function Editor({ slug }: { slug?: string | null }) {
   if (!slug) return <div className="editor-vazio painel" data-surge><h2>Nenhum projeto aberto</h2><p className="sub">Abra um projeto em <a href="#projetos">Projetos</a>.</p></div>
   if (!d) return <div className="editor-vazio painel" data-surge><h2>{pj.erro ? 'Não deu para abrir o projeto' : 'Abrindo…'}</h2>{pj.erro && <p className="sub">{pj.erro}</p>}</div>
 
-  const disps = Object.fromEntries((catalogo?.formatos[d.projeto.formato ?? '9:16']?.disposicoes ?? []).map((x) => [x.id, x]))
+  const pr = d.projeto
+  const disps = Object.fromEntries((catalogo?.formatos[pr.formato ?? '9:16']?.disposicoes ?? []).map((x) => [x.id, x]))
   const tipos = Object.fromEntries((catalogo?.tipos_de_insert ?? []).map((x) => [x.id, x.nome]))
   const nomePreset = Object.fromEntries((presets ?? []).map((x) => [x.codigo, x.nome]))
   const nomeTra = Object.fromEntries((transicoes ?? []).map((x) => [x.codigo, x.nome]))
@@ -173,12 +265,10 @@ export default function Editor({ slug }: { slug?: string | null }) {
   const resolvidos = coms.filter((c) => c.resolvido).length
   const nomeDisp = (id?: string | null) => (id ? disps[id]?.nome ?? id : '')
   const ef = atual?.efetiva ?? atual
-  const agora = d.palavras.length ? palavraEm(d.palavras, t) : null
   const sons = cenas.flatMap((c) => c.enriquecimento.sons.map((s) => ({ ...s, t: iniDe[s.palavra] })).filter((s) => s.t != null))
+  const palavraNaCena = agora && atual && agora.ini >= atual.ini - 0.001 ? agora : null
 
-  const cmd = (args: (string | number)[]) => { setMenu(null); if (!travado) pj.comando(args) }
   const aoTempo = (x: number) => { setT(x); if (ateFim.current != null && x >= ateFim.current) { ateFim.current = null; setTocando(false) } }
-  const ir = (s: number | null | undefined) => { if (s != null) { ateFim.current = null; setT(s + 0.001) } }
   const comentar = () => {
     if (!texto.trim() || !d.palavras.length) return
     const midias = [...texto.matchAll(/@(BAN-[\w.]+)/g)].map((m) => m[1])
@@ -197,15 +287,17 @@ export default function Editor({ slug }: { slug?: string | null }) {
   const sugestoes = arroba && banco ? banco.filter((m) => `${m.codigo} ${m.nome}`.toLowerCase().includes(arroba[1].toLowerCase())).slice(0, 6) : []
   const buscar = (e: React.MouseEvent<HTMLDivElement>) => {
     const r = e.currentTarget.getBoundingClientRect()
-    setT(Math.max(0, Math.min(duracao, ((e.clientX - r.left) / r.width) * duracao)))
+    ir(((e.clientX - r.left) / r.width) * duracao)
   }
+  const copiar = (s: string) => { navigator.clipboard?.writeText(s); setCopiado(true); setTimeout(() => setCopiado(false), 1400) }
 
+  // ---------------------------------------------------------------- peças
   // um campo de texto que só grava ao confirmar (Enter ou ao sair): o rascunho vive aqui até lá
-  const editavel = (chave: string, valor: string, gravar: (v: string) => void, area = false) => {
+  const editavel = (chave: string, valor: string, gravar: (v: string) => void, area = false, placeholder = '') => {
     const v = rascunho?.chave === chave ? rascunho.v : valor
     const confirmar = () => { if (rascunho?.chave === chave) { if (rascunho.v.trim() !== valor) gravar(rascunho.v.trim()); setRascunho(null) } }
     const props = {
-      className: 'campo claro', value: v, disabled: travado,
+      className: 'campo claro', value: v, disabled: travado, placeholder,
       onChange: (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => setRascunho({ chave, v: e.target.value }),
       onBlur: confirmar,
       onKeyDown: (e: React.KeyboardEvent) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); (e.target as HTMLElement).blur() } if (e.key === 'Escape') setRascunho(null) },
@@ -213,90 +305,240 @@ export default function Editor({ slug }: { slug?: string | null }) {
     return area ? <textarea rows={3} {...props} /> : <input {...props} />
   }
   // um grupo de opções em pílulas (o segmentado da referência); quebra a linha quando são muitas
-  const pilulas = (rotulo: string, opcoes: [string, string][], valor: string, aoEscolher: (v: string) => void) => (
+  const pilulas = (rotulo: string, opcoes: [string, string][], valor: string, aoEscolher: (v: string) => void, desligadas: string[] = []) => (
     <div className="bloco">
-      <label className="rotulo">{rotulo}</label>
+      {rotulo && <label className="rotulo">{rotulo}</label>}
       <div className="pilulas">
-        {opcoes.map(([v, r]) => <button key={v} className={v === valor ? 'ativa' : ''} disabled={travado} onClick={() => v !== valor && aoEscolher(v)}>{r}</button>)}
+        {opcoes.map(([v, r]) => <button key={v} className={v === valor ? 'ativa' : ''} disabled={travado || desligadas.includes(v)} onClick={() => v !== valor && aoEscolher(v)}>{r}</button>)}
       </div>
     </div>
   )
-  // um slider do ator: mexe solto e grava ao soltar (um comando só)
-  const slider = (chave: string, rotulo: string, cfg: { min: number; max: number; de: (a: Ator) => number; para: (v: number) => Ator }, ator: Ator, n: number, pontas: [string, string]) => {
-    const v = arrasto?.chave === chave ? arrasto.v : cfg.de(ator)
-    const gravar = () => { if (arrasto?.chave === chave) { cmd(['cena', n, 'ajuste', 'ator', JSON.stringify({ ...ator, ...cfg.para(arrasto.v) })]); setArrasto(null) } }
+  // um slider que mexe solto e grava ao soltar (um comando só)
+  const deslizar = (chave: string, rotulo: string, c: CfgSlider, pontas?: [string, string], desligado = false) => {
+    const v = arrasto?.chave === chave ? arrasto.v : c.de
+    const gravar = () => { if (arrasto?.chave === chave) { if (Math.abs(arrasto.v - c.de) > 1e-6) c.gravar(arrasto.v); setArrasto(null) } }
     return (
       <div className="bloco">
-        <label className="rotulo">{rotulo}</label>
-        <input type="range" className="slider" min={cfg.min} max={cfg.max} step={0.005} value={v} disabled={travado}
-          style={{ '--p': `${((v - cfg.min) / (cfg.max - cfg.min)) * 100}%` } as React.CSSProperties}
+        <label className="rotulo">{rotulo}{c.mostrar && <b>{c.mostrar(v)}</b>}</label>
+        <input type="range" className="slider" min={c.min} max={c.max} step={c.passo ?? 0.005} value={v} disabled={travado || desligado}
+          style={{ '--p': `${((v - c.min) / (c.max - c.min)) * 100}%` } as React.CSSProperties}
           onChange={(e) => setArrasto({ chave, v: Number(e.target.value) })} onPointerUp={gravar} onKeyUp={gravar} onBlur={gravar} />
-        <div className="pontas"><small>{pontas[0]}</small><small>{pontas[1]}</small></div>
+        {pontas && <div className="pontas"><small>{pontas[0]}</small><small>{pontas[1]}</small></div>}
+      </div>
+    )
+  }
+  const sliderAtor = (chave: string, rotulo: string, cfg: { min: number; max: number; de: (a: Ator) => number; para: (v: number) => Ator }, ator: Ator, n: number, pontas: [string, string]) =>
+    deslizar(chave, rotulo, { min: cfg.min, max: cfg.max, de: cfg.de(ator), gravar: (v) => cmd(['cena', n, 'ajuste', 'ator', JSON.stringify({ ...ator, ...cfg.para(v) })]) }, pontas)
+
+  const tituloCena = (sub?: string) => atual && (
+    <header className="cena-topo">
+      <h2 className="titulo-cena">Cena {atual.n}</h2>
+      <span className="meta">{sub ?? `#${atual.n} · ${nomeDisp(ef?.disposicao)}${ef?.tipo ? ` · ${tipos[ef.tipo] ?? ef.tipo}` : ''} · ${tempo(atual.fim - atual.ini, true)}`}</span>
+      <span className="setas">
+        <button title="Cena anterior (⇧←)" onClick={() => vivo.current.passo(-1, true)}><Icone nome="seta" className="esq" /></button>
+        <button title="Próxima cena (⇧→)" onClick={() => vivo.current.passo(1, true)}><Icone nome="seta" className="dir" /></button>
+      </span>
+    </header>
+  )
+
+  const video = (
+    <section className="p-video" data-surge>
+      <div className="quadro" ref={quadro}>
+        {presets && motions && sonsBib
+          ? <Previa dados={d as unknown as ProjetoApi} biblioteca={{ presets, motions, sons: sonsBib } as unknown as BibliotecaPrevia}
+              t={t} tocando={tocando} velocidade={vel} onTempo={aoTempo} onFim={() => setTocando(false)} />
+          : <div className="quadro-vazio">Carregando a prévia…</div>}
+      </div>
+      <div className="controle">
+        <button className="tocar" aria-label={tocando ? 'Pausar' : 'Tocar'} onClick={() => vivo.current.alternar()}>
+          {tocando ? <span className="pausa"><i /><i /></span> : <Icone nome="tocar" />}
+        </button>
+        <span className="relogio">{tempo(t)} <small>/ {tempo(duracao)}</small></span>
+        <input type="range" className="slider barra-tempo" min={0} max={duracao || 1} step={0.01} value={t}
+          style={{ '--p': pct(t) } as React.CSSProperties} onChange={(e) => ir(Number(e.target.value))} />
+        <button className="vel" title="Velocidade da prévia" onClick={() => setVel(VELOCIDADES[(VELOCIDADES.indexOf(vel) + 1) % VELOCIDADES.length])}>{String(vel).replace('.', ',')}×</button>
+        <button className="icone-btn sem-fundo" title="Tela cheia (F)" onClick={() => vivo.current.telaCheia()}><Icone nome="cheia" /></button>
+      </div>
+      {pj.erro && <p className="aviso" onClick={pj.limparErro}>{pj.erro}</p>}
+    </section>
+  )
+
+  const comentarios = (
+    <div className="coms-bloco">
+      <h3>Comentários <small>{resolvidos} de {coms.length} aplicados</small></h3>
+      <ul className="coms">
+        {coms.length === 0 && <li className="vazio-li">Nenhum comentário. Aperte C para comentar no instante da agulha.</li>}
+        {coms.map((c) => (
+          <li key={c.id} className={`${Math.abs(t - c.t) < 0.5 ? 'agora' : ''}${c.resolvido ? ' feito' : ''}`} onClick={() => ir(c.t)}>
+            <span className="com-tx">
+              <b>{tempo(c.t)}</b>
+              <small>{c.texto}</small>
+              {c.anexos.map((a) => <img key={a} src={`/midia/projetos/${encodeURIComponent(d.slug)}/${a}`} alt="" />)}
+            </span>
+            <button className={`circulo${c.resolvido ? ' feito' : ''}`} title={c.resolvido ? 'Aplicado' : 'Pendente'}
+              onClick={(e) => { e.stopPropagation(); pj.mudarComentario(c.id, { resolvido: !c.resolvido }) }}>
+              <Icone nome="check" />
+            </button>
+          </li>
+        ))}
+      </ul>
+      <div className="escrever">
+        {sugestoes.length > 0 && (
+          <ul className="menu acima">
+            {sugestoes.map((m) => <li key={m.codigo} onClick={() => setTexto(texto.replace(/@[\w-]*$/, `@${m.codigo} `))}><b>{m.codigo}</b> {m.nome}</li>)}
+          </ul>
+        )}
+        <input ref={campo} value={texto} onChange={(e) => setTexto(e.target.value)} onPaste={colar}
+          onKeyDown={(e) => { if (e.key === 'Enter' && !sugestoes.length) comentar() }}
+          placeholder={`Comentar em ${tempo(t)}…`} />
+        <button className="enviar" title="Comentar (Enter)" disabled={!texto.trim()} onClick={comentar}><Icone nome="exportar" /></button>
+      </div>
+      {anexos.length > 0 && <p className="anexos"><Icone nome="anexo" /> {anexos.length} print{anexos.length > 1 ? 's' : ''} <button onClick={() => setAnexos([])}>tirar</button></p>}
+    </div>
+  )
+
+  // a linha do tempo horizontal (Inserts, Transições, Áudio, Legenda): os atalhos em cima e as faixas da etapa
+  const linhaDoTempo = (faixas: Faixa[]) => (
+    <section className="painel p-tempo" data-surge style={{ '--n': faixas.length } as React.CSSProperties}>
+      <div className="linha-barra">
+        <span className="rotulo">Linha do tempo</span>
+        <div className="atalhos">{ATALHOS[etapa].map(([k, a]) => <span key={k}>{a}<kbd>{k}</kbd></span>)}</div>
+      </div>
+      <div className="rotulos">{faixas.map(([f]) => <span key={f}>{f}</span>)}</div>
+      <div className="pista" onClick={buscar}>
+        <div className="regua">{marcas.map((m) => <span key={m} style={{ left: pct(m) }}>{tempo(m)}</span>)}<span className="fim">{tempo(duracao)}</span></div>
+        {faixas.map(([f, corpo, classe]) => <div key={f} className={`faixa ${classe ?? ''}`}>{corpo}</div>)}
+        <div className="agulha" style={{ left: pct(t) }} />
+      </div>
+    </section>
+  )
+  const fComs: Faixa = ['Comentários', coms.map((c) => <span key={c.id} className={`marco${c.resolvido ? ' feito' : ''}`} style={{ left: pct(c.t) }} title={c.texto}><Icone nome="comentario" /></span>), 'f-coms']
+  const fCenas: Faixa = ['Cenas', cenas.map((c) => (
+    <span key={c.n} className={`seg${c.n === atual?.n ? ' ativo' : ''}${c.tipo ? ' com-insert' : ''}`} style={{ left: pct(c.ini), width: `calc(${pct(c.fim - c.ini)} - 4px)` }}>{c.n}</span>
+  )), 'f-cenas']
+  const fFala = (rotulo = 'Fala'): Faixa => [rotulo, (
+    <svg viewBox={`0 0 ${duracao || 1} 20`} preserveAspectRatio="none">
+      {d.palavras.map((w) => <rect key={w.id} x={w.ini} y={4} width={Math.max(0.02, w.fim - w.ini - 0.03)} height={12} rx={0.05} />)}
+    </svg>), 'f-onda']
+  const fSons: Faixa = ['Sons', sons.map((s, i) => <i key={i} style={{ left: pct(s.t) }} title={nomeSom[s.som] ?? s.som} />), 'f-sons']
+  const fTrilha: Faixa = ['Trilha', pr.audio?.fundo && <span className={`trilha-faixa${mudo ? ' muda' : ''}`}>{trilha?.nome ?? pr.audio.fundo}{nivelFundo ? ` · ${nivelFundo > 0 ? '+' : ''}${num(nivelFundo, 1)} dB` : ''}{mudo ? ' · muda' : ''}</span>, 'f-onda fraca']
+
+  // ---------------------------------------------------------------- as etapas
+
+  // PRÉ-PROCESSAMENTO: a linha vertical do bruto | o vídeo e o detalhe | velocidade, look, enquadramento
+  if (etapa === 'pre') {
+    const palavraSel = sel && 'palavra' in sel ? trans.find((w) => w.id === sel.palavra) : undefined
+    const corteSel = sel && 'corte' in sel ? cortes.find((c) => c.n === sel.corte) : undefined
+    const devolver = (c: Corte) => { if (c.palavras.length) cmd(['cortes', 'manter', c.palavras[0].id, c.palavras[c.palavras.length - 1].id]) }
+    const fonte = Object.values(d.fontes)[0]
+    const vertical = !fonte || fonte.altura >= fonte.largura
+    const velAtual = pr.velocidade ?? 1
+    const look = pr.look ?? { lut: null, intensidade: 1, vinheta: 'leve', nitidez: 'leve' }
+    const ms = (s: number) => `${Math.round(s * 1000)} ms`
+    const detalhe = (() => {
+      if (palavraSel) {
+        const w = palavraSel
+        return <>
+          <h3>“{w.texto}” <code>{w.id}</code><span className={`selo${w.fica ? ' fica' : ''}`}>{w.fica ? 'Fica' : 'Cortada'}</span></h3>
+          <p className="det-linha">{num(w.inicio, 3)} → {num(w.fim, 3)} s · {ms(w.fim - w.inicio)}{w.t != null && ` · no vídeo em ${tempo(w.t, true)}`}</p>
+          <div className="botoes">
+            {w.fica && w.t != null && <button className="btn-claro" onClick={() => tocarTrecho(w.t! - 0.3, w.t! + (w.fim - w.inicio) / velAtual + 0.3)}><Icone nome="tocar" />Ouvir</button>}
+            <button className="btn-claro" disabled={travado} onClick={() => cmd(['cortes', w.fica ? 'tirar' : 'manter', w.id, w.id])}>{w.fica ? 'Tirar esta palavra' : 'Devolver ao vídeo'}</button>
+            <button className="btn-claro" onClick={() => copiar(`${w.id} “${w.texto}” · ${num(w.inicio, 3)} → ${num(w.fim, 3)} s`)}>{copiado ? 'Copiado ✓' : 'Copiar referência'}</button>
+          </div>
+        </>
+      }
+      if (corteSel) {
+        const c = corteSel
+        const antes = [...trans].reverse().find((w) => w.fica && w.fim <= c.ini + 0.001)
+        const depois = trans.find((w) => w.fica && w.inicio >= c.fim - 0.001)
+        const x = mapa.naSaida(c.ini)
+        return <>
+          <h3><Icone nome="corte" />Corte {c.n}<span className="selo">{c.palavras.length ? `${c.palavras.length} palavra${c.palavras.length > 1 ? 's' : ''}` : 'pausa longa'}</span></h3>
+          <p className="det-linha">{num(c.ini, 3)} → {num(c.fim, 3)} s · −{num(c.fim - c.ini, 3)} s</p>
+          {antes && <p className="det-linha fraca">Começa {ms(c.ini - antes.fim)} depois do fim de “{antes.texto}”</p>}
+          {depois && <p className="det-linha fraca">Acaba {ms(depois.inicio - c.fim)} antes de “{depois.texto}”</p>}
+          {c.palavras.length > 0 && <p className="det-fora">“{c.palavras.map((w) => w.texto).join(' ')}”</p>}
+          <div className="botoes">
+            <button className="btn-claro" onClick={() => tocarTrecho(x - 2, x + 2)}><Icone nome="tocar" />Ouvir a emenda</button>
+            {c.palavras.length > 0 && <button className="btn-claro" disabled={travado} onClick={() => devolver(c)}>Devolver ao vídeo</button>}
+            <button className="btn-claro" onClick={() => copiar(`✂${c.n} · ${num(c.ini, 3)} → ${num(c.fim, 3)} s`)}>{copiado ? 'Copiado ✓' : 'Copiar referência'}</button>
+          </div>
+        </>
+      }
+      return <p className="sub">Selecione uma palavra ou um corte na linha para ver os tempos em milissegundos.</p>
+    })()
+    return (
+      <div className="editor e-pre">
+        {topo}
+        <LinhaBruto trans={trans} clipes={clipes} duracao={duracaoBruto} picos={picos} t={t} tocando={tocando} sel={sel} travado={travado}
+          onSel={setSel} onIr={ir} onCortar={(a, b) => { cmd(['cortes', 'tirar', a, b]); setCortando(false) }} onDevolver={devolver}
+          cortando={cortando} setCortando={setCortando} onRoteiro={() => setRoteiro(true)} />
+        <div className="centro">
+          {video}
+          <section className="painel detalhe" data-surge>{detalhe}</section>
+        </div>
+        <aside className="painel lado" data-surge>
+          <section>
+            <h3>Velocidade do ator</h3>
+            <p className="sub">Acelera a fala no vídeo todo (o tom da voz não muda).</p>
+            {pilulas('', [['1', '1×'], ['1.1', '1,1×'], ['1.2', '1,2×'], ['1.3', '1,3×']], String(velAtual), (v) => cmd(['velocidade', v]))}
+            {deslizar('vel', 'Ajuste fino', { min: 1, max: 1.5, passo: 0.05, de: velAtual, gravar: (v) => cmd(['velocidade', v.toFixed(2)]), mostrar: (v) => `${num(v)}×` })}
+          </section>
+          <section>
+            <h3>Look do ator</h3>
+            <p className="sub">Vale para o vídeo todo, só no ator. A prévia ainda não aplica a LUT; a vinheta, sim.</p>
+            {pilulas('LUT', [['-', 'Sem LUT'], ...(luts ?? []).map((l): [string, string] => [l.id, l.nome])], look.lut ?? '-', (v) => cmd(['look', 'lut', v]))}
+            {deslizar('int', 'Intensidade', { min: 0, max: 1, passo: 0.05, de: look.intensidade ?? 1, gravar: (v) => cmd(['look', 'intensidade', v.toFixed(2)]), mostrar: (v) => `${Math.round(v * 100)}%` }, undefined, !look.lut)}
+            {pilulas('Vinheta', VINHETAS, look.vinheta ?? 'nenhuma', (v) => cmd(['look', 'vinheta', v]))}
+          </section>
+          <section>
+            <h3>Enquadramento</h3>
+            {vertical
+              ? <p className="sub">O vídeo chegou vertical: não há recorte a ajustar.</p>
+              : <>
+                  <p className="sub">O vídeo chegou deitado: o recorte 9:16 segue o rosto. Aqui você desloca o recorte.</p>
+                  {deslizar('enq', 'Posição do recorte', { min: 0, max: 1, passo: 0.01, de: pr.enquadramento?.x ?? 0.5, gravar: (v) => cmd(['enquadramento', v.toFixed(2)]), mostrar: (v) => (Math.abs(v - 0.5) < 0.005 ? 'centro' : `${Math.round((v - 0.5) * 100)}%`) }, ['Esquerda', 'Direita'])}
+                </>}
+          </section>
+        </aside>
+        {roteiro && <Roteiro trans={trans} onIr={ir} onFechar={() => setRoteiro(false)} />}
       </div>
     )
   }
 
-  const linhaCena = (c: Cena, sub: string) => (
-    <li key={c.n} className={`linha-cena${c.n === atual?.n ? ' ativa' : ''}`} onClick={() => ir(c.ini)}>
-      <span className="num">{c.n}</span>
-      <span className="cena-tx"><b>{c.fala}</b><small>{sub}</small></span>
-      {c.autor === 'criador' && <i className="sua" title="Mudada por você" />}
-      {coms.some((x) => !x.resolvido && x.t >= c.ini && x.t < c.fim) && <i className="ponto" title="Comentário pendente" />}
-    </li>
+  // DIREÇÃO: a linha vertical das cenas | o vídeo | a cena e os comentários
+  if (etapa === 'direcao') return (
+    <div className="editor e-direcao">
+      {topo}
+      <LinhaCenas cenas={cenas} palavras={d.palavras} comentarios={coms} duracao={duracao} t={t} tocando={tocando} atual={atual}
+        nomeDisp={nomeDisp} nomeTipo={(id) => (id ? tipos[id] ?? id : '')} travado={travado} onIr={ir}
+        onInicio={(n, w) => cmd(['cena', n, 'inicio', w])} />
+      <div className="centro">{video}</div>
+      <aside className="painel lado" data-surge>
+        {atual ? <>
+          {tituloCena()}
+          <section>
+            <blockquote className="fala">“{atual.fala}”</blockquote>
+            {pilulas('Disposição', Object.values(disps).map((x) => [x.id, x.nome]), atual.disposicao, (v) => cmd(['cena', atual.n, 'disposicao', v]))}
+            {pilulas('Insert', [['-', 'Só o ator'], ...Object.entries(tipos)], atual.tipo ?? '-', (v) => cmd(['cena', atual.n, 'tipo', v]))}
+            <div className="bloco"><label className="rotulo">O que aparece</label>{editavel(`aparece-${atual.n}`, atual.aparece ?? '', (v) => cmd(['cena', atual.n, 'aparece', v]), true)}</div>
+            <div className="botoes">
+              <button className="btn-claro" onClick={() => vivo.current.repetir()}><Icone nome="tocar" />Ver a cena</button>
+              <button className="btn-claro" disabled={travado || !palavraNaCena || palavraNaCena.id === atual.palavras[0]} onClick={() => vivo.current.dividir()}>Dividir em “{palavraNaCena?.texto ?? '…'}”</button>
+              <button className="btn-claro" disabled={travado || atual.n === cenas.length} onClick={() => vivo.current.juntar()}>Juntar com a próxima</button>
+            </div>
+          </section>
+        </> : <p className="sub">Este vídeo ainda não tem cenas: o Claude escreve a direção.</p>}
+        {comentarios}
+      </aside>
+    </div>
   )
 
-  // ---------- as duas colunas da etapa: [título, conteúdo] (uma só ocupa as duas)
-  const trans: PalavraBruta[] = d.transcricao ?? []
-  const palavraNaCena = agora && atual && agora.ini >= atual.ini - 0.001 ? agora : null
-  const colunas: [string, React.ReactNode][] = (() => {
-    if (etapa === 'transcricao') {
-      const pars: PalavraBruta[][] = []
-      trans.forEach((w, i) => { const ant = trans[i - 1]; if (!ant || w.inicio - ant.fim > 0.7) pars.push([]); pars[pars.length - 1].push(w) })
-      return [[`O bruto · riscado o que saiu`, (
-        <div className="texto-bruto">
-          {pars.map((p, i) => <p key={i}>{p.map((w) => (
-            <span key={w.id} className={`${w.fica ? '' : 'cortada'}${w.id === agora?.id ? ' agora' : ''}`} onClick={() => ir(w.t)}>{w.texto} </span>
-          ))}</p>)}
-        </div>)]]
-    }
-    if (etapa === 'cortes') {
-      const pos = Object.fromEntries(trans.map((w, i) => [w.id, i]))
-      const fala = (a: number, b: number, fica: boolean) => trans.slice(a, b).filter((w) => w.fica === fica).map((w) => w.texto).join(' ')
-      const ultimo = d.clipes[d.clipes.length - 1]
-      const resto = ultimo ? fala((pos[ultimo.palavra_fim ?? ''] ?? trans.length) + 1, trans.length, false) : ''
-      return [['Os trechos que ficam', (
-        <ul className="cenas">
-          {d.clipes.map((c, i) => {
-            const a = pos[c.palavra_ini ?? ''] ?? 0, b = pos[c.palavra_fim ?? ''] ?? a
-            const antes = i === 0 ? 0 : (pos[d.clipes[i - 1].palavra_fim ?? ''] ?? -1) + 1
-            const fora = fala(antes, a, false), pausa = i ? c.inicio - d.clipes[i - 1].fim : 0
-            return (
-              <div key={c.id ?? i} style={{ display: 'contents' }}>
-                {fora ? <li className="fora"><Icone nome="corte" /><span>{fora}</span></li> : pausa > 0.05 && <li className="fora pausa"><Icone nome="corte" /><span>pausa de {seg(pausa)}</span></li>}
-                <li className={`linha-cena${t >= c.ini && t < c.fim_saida ? ' ativa' : ''}`} onClick={() => ir(c.ini)}>
-                  <span className="num">{i + 1}</span>
-                  <span className="cena-tx"><b>{fala(a, b + 1, true)}</b><small>{tempo(c.inicio, true)}–{tempo(c.fim, true)} no bruto · {seg(c.fim - c.inicio)}</small></span>
-                </li>
-              </div>
-            )
-          })}
-          {resto && <li className="fora"><Icone nome="corte" /><span>{resto}</span></li>}
-        </ul>)]]
-    }
-    if (etapa === 'ajuste') {
-      const pr = d.projeto
-      const linhas: [string, string][] = [
-        ['Enquadramento', pr.enquadramento ? (pr.enquadramento.x === 0.5 ? 'no centro' : `${Math.round(pr.enquadramento.x * 100)}% da largura`) : 'pelo rosto'],
-        ['Velocidade', `${String(pr.velocidade ?? 1).replace('.', ',')}×`],
-        ['LUT', pr.look?.lut ?? 'nenhuma'], ['Intensidade', `${Math.round((pr.look?.intensidade ?? 1) * 100)}%`],
-        ['Vinheta', pr.look?.vinheta ?? '—'], ['Nitidez', pr.look?.nitidez ?? '—'],
-        ['Voz', pr.audio?.voz ? `limpeza ${pr.audio.voz.limpeza} · timbre ${pr.audio.voz.timbre}` : '—'],
-        ['Legenda', pr.legenda?.ligada ? `ligada · ${pr.legenda.modo ?? 'palavra'}` : 'desligada'],
-      ]
-      return [['O ator, o vídeo todo', <dl className="fatos">{linhas.map(([k, v]) => <div key={k} style={{ display: 'contents' }}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>]]
-    }
-    if (!atual) return []
-    if (etapa === 'inserts') {
+  // INSERTS (o desenho do Rodrigo): o vídeo à esquerda | o painel da cena em três colunas; a linha do tempo
+  if (etapa === 'inserts') {
+    const colunas: [string, React.ReactNode][] = (() => {
+      if (!atual) return []
       if (!(atual.efetiva?.tipo ?? atual.tipo)) return [['Opções', <p className="sub">Esta cena é só o ator. Dê um insert a ela na Direção.</p>], ['Encaixe', null]]
       const ctl = controlesDoAtor(atual.disposicao)
       const ator = ((atual.encaixe.ajustes ?? {}).ator ?? {}) as Ator
@@ -324,175 +566,176 @@ export default function Editor({ slug }: { slug?: string | null }) {
         ['Encaixe', <>
           {pilulas('Disposição', Object.values(disps).map((x) => [x.id, x.nome]), atual.disposicao, (v) => cmd(['cena', atual.n, 'disposicao', v]))}
           {permitidos.length > 0 && pilulas('Preset', [['padrao', `Padrão · ${atual.encaixe_linha?.padrao ?? ''}`], ...permitidos.filter((c) => c !== atual.encaixe_linha?.padrao).map((c): [string, string] => [c, nomePreset[c] ?? c])], presetV === atual.encaixe_linha?.padrao ? 'padrao' : presetV, (v) => cmd(['cena', atual.n, 'preset', v]))}
-          {ctl && slider(`pos-${atual.n}`, 'Posição do ator', ctl.pos, ator, atual.n, ['Mais baixo', 'Mais alto'])}
-          {ctl && slider(`tam-${atual.n}`, 'Tamanho do ator', ctl.tam, ator, atual.n, ['Menor', 'Maior'])}
+          {ctl && sliderAtor(`pos-${atual.n}`, 'Posição do ator', ctl.pos, ator, atual.n, ['Mais baixo', 'Mais alto'])}
+          {ctl && sliderAtor(`tam-${atual.n}`, 'Tamanho do ator', ctl.tam, ator, atual.n, ['Menor', 'Maior'])}
           {ctl && Object.keys(ator).length > 0 && <button className="btn-claro" disabled={travado} onClick={() => cmd(['cena', atual.n, 'ajuste', 'ator', '-'])}>Voltar ao enquadramento automático</button>}
         </>],
       ]
-    }
-    if (etapa === 'direcao') return [
-      ['Cenas', <ul className="cenas">{cenas.map((c) => linhaCena(c, `${nomeDisp(c.efetiva?.disposicao ?? c.disposicao)} · ${(c.efetiva?.aparece ?? c.aparece) || 'só o ator'}`))}</ul>],
-      ['Direção', <>
-        {pilulas('Disposição', Object.values(disps).map((x) => [x.id, x.nome]), atual.disposicao, (v) => cmd(['cena', atual.n, 'disposicao', v]))}
-        {pilulas('Insert', [['-', 'Só o ator'], ...Object.entries(tipos)], atual.tipo ?? '-', (v) => cmd(['cena', atual.n, 'tipo', v]))}
-        <div className="bloco"><label className="rotulo">O que aparece</label>{editavel(`aparece-${atual.n}`, atual.aparece ?? '', (v) => cmd(['cena', atual.n, 'aparece', v]), true)}</div>
-        <div className="botoes">
-          <button className="btn-claro" disabled={travado || !palavraNaCena || palavraNaCena.id === atual.palavras[0]} onClick={() => palavraNaCena && cmd(['cena', atual.n, 'dividir', palavraNaCena.id])}>Dividir em “{palavraNaCena?.texto ?? '…'}”</button>
-          <button className="btn-claro" disabled={travado || atual.n === cenas.length} onClick={() => cmd(['cena', atual.n, 'juntar'])}>Juntar com a próxima</button>
-        </div>
-      </>],
-    ]
-    if (etapa === 'transicoes') return [
-      ['Cenas', <ul className="cenas">{cenas.map((c) => linhaCena(c, c.enriquecimento.entrada ? `${c.enriquecimento.entrada} · ${nomeTra[c.enriquecimento.entrada] ?? ''}` : 'corte seco'))}</ul>],
-      ['Entrada', (
-        <ul className="escolhas">
-          {[['-', 'Corte seco'] as [string, string], ...(transicoes ?? []).map((x): [string, string] => [x.codigo, `${x.codigo} · ${x.nome}`])].map(([v, r]) => (
-            <li key={v} className={(atual.enriquecimento.entrada ?? '-') === v ? 'ativo' : ''} onClick={() => cmd(['cena', atual.n, 'entrada', v])}>{r}</li>
-          ))}
-        </ul>)],
-    ]
-    if (etapa === 'audio') return [
-      ['Cenas', <ul className="cenas">{cenas.map((c) => linhaCena(c, c.enriquecimento.sons.length ? c.enriquecimento.sons.map((s) => nomeSom[s.som] ?? s.som).join(', ') : 'sem som'))}</ul>],
-      ['Sons da cena', <>
-        <ul className="escolhas">
-          {atual.enriquecimento.sons.length === 0 && <li className="vazio-li">Nenhum som nesta cena.</li>}
-          {atual.enriquecimento.sons.map((s, i) => (
-            <li key={i} className="fixo" onClick={() => ir(iniDe[s.palavra])}>
-              <span>{nomeSom[s.som] ?? s.som} <small>em “{d.palavras.find((w) => w.id === s.palavra)?.texto ?? s.palavra}”</small></span>
-              <button disabled={travado} title="Tirar" onClick={(e) => { e.stopPropagation(); cmd(['cena', atual.n, 'som', `-${i + 1}`]) }}><Icone nome="fechar" /></button>
-            </li>
-          ))}
-        </ul>
-        <div className="escolha">
-          <button className="ajuste" disabled={travado || !palavraNaCena} onClick={() => setMenu(menu === 'som' ? null : 'som')}><Icone nome="mais" /><span>Som em “{palavraNaCena?.texto ?? '…'}”</span></button>
-          {menu === 'som' && palavraNaCena && (
-            <ul className="menu">
-              {((sonsBib ?? []) as unknown as Item[]).map((x) => <li key={x.codigo} onClick={() => cmd(['cena', atual.n, 'som', `+${x.codigo}`, palavraNaCena.id])}>{x.codigo} · {x.nome}</li>)}
-            </ul>
-          )}
-        </div>
-        <p className="sub">Trilha: {d.projeto.audio?.fundo ?? 'nenhuma'}</p>
-      </>],
-    ]
-    // legenda: as palavras da cena, as que você mudou em verde; à direita, a que está sob a agulha
-    return [
-      ['Texto da cena', (
-        <div className="texto-bruto">
-          <p>{d.palavras.filter((w) => w.ini >= atual.ini - 0.001 && w.ini < atual.fim).map((w) => (
-            <span key={w.id} className={`${ajustesLeg[w.id] ? 'mudada' : ''}${w.id === agora?.id ? ' agora' : ''}`} onClick={() => ir(w.ini)}>{ajustesLeg[w.id]?.texto ?? w.texto} </span>
-          ))}</p>
-        </div>)],
-      ['Palavra', agora ? <>
-        <div className="bloco"><label className="rotulo">Sob a agulha</label>{editavel(`leg-${agora.id}`, ajustesLeg[agora.id]?.texto ?? agora.texto, (v) => cmd(['legenda', agora.id, v || '-']))}</div>
-        {ajustesLeg[agora.id] && <button className="btn-claro" disabled={travado} onClick={() => cmd(['legenda', agora.id, '-'])}>Voltar a “{agora.texto}”</button>}
-        <p className="sub">Legenda {d.projeto.legenda?.ligada ? 'ligada' : 'desligada'} · {Object.keys(ajustesLeg).length} palavras mudadas</p>
-      </> : null],
-    ]
-  })()
+    })()
+    return (
+      <div className="editor e-inserts">
+        {topo}
+        {video}
+        <section className="painel p-cena" data-surge>
+          {tituloCena() ?? <header className="cena-topo"><h2 className="titulo-cena">Inserts</h2><span className="meta">sem cenas ainda</span></header>}
+          <div className="colunas">
+            {colunas.map(([rot, corpo]) => <div key={rot} className="coluna"><h3>{rot}</h3><div className="coluna-corpo">{corpo}</div></div>)}
+            <div className="coluna coms-col">{comentarios}</div>
+          </div>
+        </section>
+        {linhaDoTempo([fComs, fCenas, fFala(), fSons, fTrilha])}
+      </div>
+    )
+  }
 
-  const porCena = POR_CENA.includes(etapa) && atual
-  const titulo = porCena
-    ? <><h2 className="titulo-cena">Cena {atual!.n}</h2><span className="meta">#{atual!.n} · {nomeDisp(ef?.disposicao)}{ef?.tipo ? ` · ${tipos[ef.tipo] ?? ef.tipo}` : ''} · {tempo(atual!.fim - atual!.ini, true)}</span></>
-    : <><h2 className="titulo-cena">{ETAPAS.find(([id]) => id === etapa)?.[1]}</h2><span className="meta">{
-        etapa === 'transcricao' ? `${trans.length} palavras · ${trans.filter((w) => !w.fica).length} cortadas`
-        : etapa === 'cortes' ? `${d.clipes.length} trechos · ${tempo(duracao)} no vídeo` : 'o vídeo todo'}</span></>
-
-  return (
-    <div className="editor">
-      {topo}
-      <section className="p-video" data-surge>
-        <div className="quadro" ref={quadro}>
-          {presets && motions && sonsBib
-            ? <Previa dados={d as unknown as ProjetoApi} biblioteca={{ presets, motions, sons: sonsBib } as unknown as BibliotecaPrevia}
-                t={t} tocando={tocando} velocidade={vel} onTempo={aoTempo} onFim={() => setTocando(false)} />
-            : <div className="quadro-vazio">Carregando a prévia…</div>}
-        </div>
-        <div className="controle">
-          <button className="tocar" aria-label={tocando ? 'Pausar' : 'Tocar'} onClick={() => vivo.current.alternar()}>
-            {tocando ? <span className="pausa"><i /><i /></span> : <Icone nome="tocar" />}
-          </button>
-          <span className="relogio">{tempo(t)} <small>/ {tempo(duracao)}</small></span>
-          <input type="range" className="slider barra-tempo" min={0} max={duracao || 1} step={0.01} value={t}
-            style={{ '--p': pct(t) } as React.CSSProperties} onChange={(e) => ir(Number(e.target.value))} />
-          <button className="vel" title="Velocidade" onClick={() => setVel(VELOCIDADES[(VELOCIDADES.indexOf(vel) + 1) % VELOCIDADES.length])}>{String(vel).replace('.', ',')}×</button>
-          <button className="icone-btn sem-fundo" title="Tela cheia (F)" onClick={() => vivo.current.telaCheia()}><Icone nome="cheia" /></button>
-        </div>
-        {pj.erro && <p className="aviso" onClick={pj.limparErro}>{pj.erro}</p>}
-      </section>
-
-      <section className="painel p-cena" data-surge>
-        <header className="cena-topo">
-          {titulo}
-          {travado && <span className="travado"><i className="ponto" />Claude editando{d.trava?.detalhe ? ` · ${d.trava.detalhe}` : ''}</span>}
-          {porCena && (
-            <span className="setas">
-              <button title="Cena anterior (⇧←)" onClick={() => vivo.current.passo(-1, true)}><Icone nome="seta" className="esq" /></button>
-              <button title="Próxima cena (⇧→)" onClick={() => vivo.current.passo(1, true)}><Icone nome="seta" className="dir" /></button>
-            </span>
-          )}
-        </header>
-        <div className={`colunas${colunas.length === 1 ? ' larga' : ''}`}>
-          {colunas.map(([rot, corpo]) => (
-            <div key={rot} className="coluna"><h3>{rot}</h3><div className="coluna-corpo">{corpo}</div></div>
-          ))}
-          <div className="coluna coms-col">
-            <h3>Comentários <small>{resolvidos} de {coms.length} aplicados</small></h3>
-            <ul className="coms">
-              {coms.length === 0 && <li className="vazio-li">Nenhum comentário. Aperte C para comentar no instante da agulha.</li>}
-              {coms.map((c) => (
-                <li key={c.id} className={`${Math.abs(t - c.t) < 0.5 ? 'agora' : ''}${c.resolvido ? ' feito' : ''}`} onClick={() => ir(c.t)}>
-                  <span className="com-tx">
-                    <b>{tempo(c.t)}</b>
-                    <small>{c.texto}</small>
-                    {c.anexos.map((a) => <img key={a} src={`/midia/projetos/${encodeURIComponent(d.slug)}/${a}`} alt="" />)}
+  // TRANSIÇÕES: as entradas da cena | o vídeo | os comentários; a linha do tempo com as entradas
+  if (etapa === 'transicoes') {
+    const ant = atual ? cenas[atual.n - 2] : undefined
+    const entrada = atual?.enriquecimento.entrada ?? '-'
+    const fEntradas: Faixa = ['Entradas', cenas.slice(1).map((c) => {
+      const tr = c.enriquecimento.entrada
+      return <span key={c.n} className={`entrada${tr ? ' com' : ''}${c.n === atual?.n ? ' ativo' : ''}`} style={{ left: pct(c.ini) }} title={`${tempo(c.ini, true)} · ${tr ? `${tr} · ${nomeTra[tr] ?? ''}` : 'corte seco'}`}>{tr ? nomeTra[tr] ?? tr : ''}</span>
+    }), 'f-entradas']
+    return (
+      <div className="editor e-lado">
+        {topo}
+        <section className="painel lado largo" data-surge>
+          {atual && tituloCena(ant ? `entrada · ${nomeDisp(ant.efetiva?.disposicao ?? ant.disposicao)} → ${nomeDisp(ef?.disposicao)} · ${tempo(atual.ini, true)}` : 'a primeira cena não tem entrada')}
+          {atual && ant ? <>
+            <div className="botoes">
+              <button className="btn-claro" onClick={() => vivo.current.repetir()}><Icone nome="tocar" />Ver o corte <kbd>R</kbd></button>
+              {entrada !== '-' && <button className="btn-claro" disabled={travado} onClick={() => cmd(['cena', atual.n, 'entrada', '-'])}>Voltar ao corte seco</button>}
+            </div>
+            <div className="cartoes">
+              {[{ codigo: '-', nome: 'Corte seco', descricao: 'Sem efeito nem som: o plano novo entra direto.' } as Transicao, ...(transicoes ?? [])].map((x) => (
+                <button key={x.codigo} className={`cartao${entrada === x.codigo ? ' ativo' : ''}`} disabled={travado} title={x.descricao ?? ''}
+                  onClick={() => entrada !== x.codigo && cmd(['cena', atual.n, 'entrada', x.codigo])}>
+                  <span className="cartao-mini">
+                    {x.url
+                      ? <video src={x.url} muted loop playsInline preload="metadata" onMouseEnter={(e) => { e.currentTarget.play().catch(() => {}) }} onMouseLeave={(e) => { e.currentTarget.pause(); e.currentTarget.currentTime = 0 }} />
+                      : <span className="corte-seco" />}
                   </span>
-                  <button className={`circulo${c.resolvido ? ' feito' : ''}`} title={c.resolvido ? 'Aplicado' : 'Pendente'}
-                    onClick={(e) => { e.stopPropagation(); pj.mudarComentario(c.id, { resolvido: !c.resolvido }) }}>
-                    <Icone nome="check" />
+                  <span className="cartao-nome">{entrada === x.codigo && <Icone nome="check" />}{x.nome}{x.som && <small> · som</small>}</span>
+                </button>
+              ))}
+            </div>
+          </> : <p className="sub">Escolha uma cena depois da primeira na linha do tempo.</p>}
+        </section>
+        {video}
+        <aside className="painel lado" data-surge>{comentarios}</aside>
+        {linhaDoTempo([fComs, fCenas, fEntradas, fSons])}
+      </div>
+    )
+  }
+
+  // ÁUDIO: a voz e a trilha | o vídeo | o mixer e os comentários
+  if (etapa === 'audio') {
+    const au = pr.audio ?? {}
+    const niveis = au.niveis ?? {}
+    return (
+      <div className="editor e-lado">
+        {topo}
+        <section className="painel lado largo" data-surge>
+          <section>
+            <h3>Voz</h3>
+            {pilulas('Limpeza de ruído', LIMPEZAS, au.voz?.limpeza ?? 'leve', () => {}, LIMPEZAS.map(([v]) => v).filter((v) => v !== (au.voz?.limpeza ?? 'leve')))}
+            <p className="sub">A limpeza roda no preparar (DeepFilterNet): para outra, peça ao Claude. Timbre: {au.voz?.timbre ?? 'natural'}.</p>
+          </section>
+          <section className="trilhas">
+            <h3>Trilha de fundo</h3>
+            <ul className="escolhas">
+              <li className={!au.fundo ? 'ativo' : ''} onClick={() => au.fundo && cmd(['audio', 'fundo', '-'])}><span>Sem trilha</span></li>
+              {(trilhas ?? []).map((x) => (
+                <li key={x.codigo} className={au.fundo === x.codigo ? 'ativo' : ''} onClick={() => au.fundo !== x.codigo && cmd(['audio', 'fundo', x.codigo])}>
+                  <button className="ouvir" title={amostra === x.url ? 'Parar' : 'Ouvir sozinha'} onClick={(e) => { e.stopPropagation(); setTocando(false); setAmostra(amostra === x.url ? null : x.url) }}>
+                    {amostra === x.url ? <span className="pausa escura"><i /><i /></span> : <Icone nome="tocar" />}
                   </button>
+                  <span>{x.nome}<small> · {[x.clima, x.bpm && `${Math.round(x.bpm)} BPM`, x.duracao && tempo(x.duracao)].filter(Boolean).join(' · ')}</small></span>
                 </li>
               ))}
             </ul>
-            <div className="escrever">
-              {sugestoes.length > 0 && (
-                <ul className="menu acima">
-                  {sugestoes.map((m) => <li key={m.codigo} onClick={() => setTexto(texto.replace(/@[\w-]*$/, `@${m.codigo} `))}><b>{m.codigo}</b> {m.nome}</li>)}
-                </ul>
-              )}
-              <input ref={campo} value={texto} onChange={(e) => setTexto(e.target.value)} onPaste={colar}
-                onKeyDown={(e) => { if (e.key === 'Enter' && !sugestoes.length) comentar() }}
-                placeholder={`Comentar em ${tempo(t)}…`} />
-              <button className="enviar" title="Comentar (Enter)" disabled={!texto.trim()} onClick={comentar}><Icone nome="exportar" /></button>
+          </section>
+        </section>
+        {video}
+        <aside className="painel lado" data-surge>
+          <section>
+            <h3>Mixer</h3>
+            <div className="mixer">
+              {CANAIS.map(([k, rot]) => {
+                const chave = `nivel-${k}`
+                const v = arrasto?.chave === chave ? arrasto.v : niveis[k] ?? 0
+                const gravar = () => { if (arrasto?.chave === chave) { if (arrasto.v !== (niveis[k] ?? 0)) cmd(['audio', 'nivel', k, arrasto.v]); setArrasto(null) } }
+                const semTrilha = k === 'fundo' && !au.fundo
+                return (
+                  <div key={k} className={`canal${semTrilha || (k === 'fundo' && mudo) ? ' apagado' : ''}`}>
+                    <b>{v > 0 ? '+' : ''}{num(v, 1)}</b>
+                    <input type="range" className="fader" min={-12} max={6} step={0.5} value={v} disabled={travado || semTrilha}
+                      onChange={(e) => setArrasto({ chave, v: Number(e.target.value) })} onPointerUp={gravar} onKeyUp={gravar} onBlur={gravar}
+                      onDoubleClick={() => (niveis[k] ?? 0) !== 0 && cmd(['audio', 'nivel', k, 0])} title="Duplo clique volta a 0 dB" />
+                    <small>{rot}</small>
+                    {k === 'fundo' && <button className={`mudo${mudo ? ' ligado' : ''}`} disabled={travado || semTrilha} title={mudo ? 'Tirar o mudo' : 'Deixar a trilha muda'} onClick={() => cmd(['audio', 'mudo', mudo ? 'nao' : 'sim'])}><Icone nome="volume" /></button>}
+                  </div>
+                )
+              })}
             </div>
-            {anexos.length > 0 && <p className="anexos"><Icone nome="anexo" /> {anexos.length} print{anexos.length > 1 ? 's' : ''} <button onClick={() => setAnexos([])}>tirar</button></p>}
-          </div>
-        </div>
-      </section>
+            <p className="sub">Em dB, em volta do nível medido nas referências; o MP4 sai a −14 LUFS. A prévia ainda não aplica os faders de sons e transições.</p>
+          </section>
+          {comentarios}
+        </aside>
+        {linhaDoTempo([fComs, fFala('Voz'), fSons, fTrilha])}
+      </div>
+    )
+  }
 
-      <section className="painel p-tempo" data-surge>
-        <div className="linha-barra">
-          <span className="rotulo">Linha do tempo</span>
-          <div className="atalhos">{ATALHOS.map(([k, a]) => <span key={k}>{a}<kbd>{k}</kbd></span>)}</div>
-        </div>
-        <div className="rotulos">{FAIXAS.map((f) => <span key={f}>{f}</span>)}</div>
-        <div className="pista" onClick={buscar}>
-          <div className="regua">{marcas.map((m) => <span key={m} style={{ left: pct(m) }}>{tempo(m)}</span>)}<span className="fim">{tempo(duracao)}</span></div>
-          <div className="faixa f-coms">{coms.map((c) => <span key={c.id} className={`marco${c.resolvido ? ' feito' : ''}`} style={{ left: pct(c.t) }} title={c.texto}><Icone nome="comentario" /></span>)}</div>
-          <div className="faixa f-cenas">
-            {cenas.map((c) => (
-              <span key={c.n} className={`seg${c.n === atual?.n ? ' ativo' : ''}${c.tipo ? ' com-insert' : ''}`} style={{ left: pct(c.ini), width: `calc(${pct(c.fim - c.ini)} - 4px)` }}>{c.n}</span>
-            ))}
-          </div>
-          <div className="faixa f-onda">
-            <svg viewBox={`0 0 ${duracao || 1} 20`} preserveAspectRatio="none">
-              {d.palavras.map((w) => <rect key={w.id} x={w.ini} y={4} width={Math.max(0.02, w.fim - w.ini - 0.03)} height={12} rx={0.05} />)}
-            </svg>
-          </div>
-          <div className="faixa f-sons">{sons.map((s, i) => <i key={i} style={{ left: pct(s.t) }} title={nomeSom[s.som] ?? s.som} />)}</div>
-          <div className="faixa f-onda fraca">{d.projeto.audio?.fundo && <span className="trilha-faixa">{d.projeto.audio.fundo}</span>}</div>
-          <div className="agulha" style={{ left: pct(t) }} />
+  // LEGENDA: a legenda | o vídeo | os comentários; a linha do tempo com os blocos
+  const lg = pr.legenda ?? { ligada: true, modo: 'palavra' }
+  const cenaEm = (s: number) => cenas.find((c) => s >= c.ini && s < c.fim)
+  const blocos = blocosDaLegenda(d.palavras, lg.modo ?? 'palavra', ajustesLeg, (s) => cenaEm(s)?.efetiva?.disposicao ?? cenaEm(s)?.disposicao ?? 'full-ator')
+  const blocoAgora = blocos.find((b) => t >= b.ini && t < b.fim)
+  const mudadas = d.palavras.filter((w) => ajustesLeg[w.id])
+  const fLegenda: Faixa = ['Legenda', blocos.map((b) => (
+    <span key={b.id} className={`bloco-leg${ajustesLeg[b.id] ? ' mudado' : ''}${b === blocoAgora ? ' ativo' : ''}${lg.ligada ? '' : ' apagado'}`}
+      style={{ left: pct(b.ini), width: `max(1px, calc(${pct(b.fim - b.ini)} - 1px))` }} title={`${tempo(b.ini, true)} · ${b.texto}`}>{b.texto}</span>
+  )), 'f-legenda']
+  return (
+    <div className="editor e-lado">
+      {topo}
+      <section className="painel lado largo" data-surge>
+        <header className="cena-topo">
+          <h2 className="titulo-cena">Legenda</h2>
+          <span className="meta">{blocos.length} blocos · {mudadas.length} mudadas à mão</span>
+          <label className="chave"><input type="checkbox" checked={lg.ligada} disabled={travado} onChange={(e) => cmd(['legenda', 'ligada', e.target.checked ? 'sim' : 'nao'])} /><span>{lg.ligada ? 'Ligada' : 'Desligada'}</span></label>
+        </header>
+        <div className={`lado-corpo${lg.ligada ? '' : ' apagado'}`}>
+          <section>
+            {pilulas('Ritmo', [['palavra', 'Palavra a palavra'], ['frase', 'Frase curta']], lg.modo ?? 'palavra', (v) => cmd(['legenda', 'modo', v]))}
+            <p className="sub">SF Pro bold branca com sombra, na altura da disposição de cada cena.{lg.modo === 'frase' ? ' Na frase curta, mudar uma palavra a deixa num bloco só dela.' : ''}</p>
+          </section>
+          {agora && (
+            <section>
+              <h3>Sob a agulha <small>{blocoAgora ? `${tempo(blocoAgora.ini, true)} → ${tempo(blocoAgora.fim, true)}` : 'entre blocos'}</small></h3>
+              {editavel(`leg-${agora.id}`, ajustesLeg[agora.id]?.texto ?? agora.texto, (v) => cmd(['legenda', agora.id, v || '-']), false, '(escondida)')}
+              <div className="botoes">
+                {ajustesLeg[agora.id]?.texto === ''
+                  ? <button className="btn-claro" disabled={travado} onClick={() => cmd(['legenda', agora.id, '-'])}>Mostrar</button>
+                  : <button className="btn-claro" disabled={travado} onClick={() => cmd(['legenda', agora.id, ''])}>Esconder</button>}
+                {ajustesLeg[agora.id] && ajustesLeg[agora.id].texto !== '' && <button className="btn-claro" disabled={travado} onClick={() => cmd(['legenda', agora.id, '-'])}>Voltar a “{agora.texto}”</button>}
+              </div>
+            </section>
+          )}
+          {mudadas.length > 0 && (
+            <section>
+              <h3>Mudadas à mão</h3>
+              <div className="chips">
+                {mudadas.map((w) => <button key={w.id} className={w.id === agora?.id ? 'ativo' : ''} onClick={() => ir(w.ini)}>{ajustesLeg[w.id].texto || <s>{w.texto}</s>}</button>)}
+              </div>
+            </section>
+          )}
         </div>
       </section>
+      {video}
+      <aside className="painel lado" data-surge>{comentarios}</aside>
+      {linhaDoTempo([fComs, fCenas, fLegenda])}
     </div>
   )
 }

@@ -165,19 +165,31 @@ Tarja e destaque decorativo são desta camada.
 ✅ Nove, no primeiro marco: **Projetos · Editor · Banco · Presets · Motions · Transições · Sons** (com as Trilhas) **·
 Calibragem · Lixeira.**
 
-**Editor** (a principal; desenho de Rodrigo, 17/12):
+**Editor** (a principal; 17/12: cada etapa com a disposição dela, a do 18):
 
-- ✅ em cima, as **etapas em abas**, as do 18: Transcrição · Cortes · Ajuste · Direção · Inserts · Transições · Áudio ·
-  Legenda; à direita, desfazer, versões e Exportar;
-- ✅ à esquerda, o **vídeo** (9:16) com o seu controle (tocar, tempo, barra, velocidade, tela cheia);
-- ✅ à direita, o **painel da cena** sob a agulha ("Cena 4 · #4 · Dividida 70/30 · vídeo oficial", setas para a anterior
-  e a próxima) em três colunas: as duas da etapa e os **Comentários** (instante, texto, prints, a caixa embaixo). Nos
-  Inserts: **Opções** (as miniaturas, a escolhida marcada) e **Encaixe** (disposição e preset em pílulas, posição e
-  tamanho do ator em sliders). Transcrição, Cortes e Ajuste valem para o vídeo todo e ocupam as duas colunas;
-- ✅ embaixo, a **linha do tempo** com as faixas Comentários, Cenas, Fala, Sons e Trilha, e os atalhos acima dela;
-- ✅ **atalhos** (os do 18 e da revisão do 19): Espaço toca · ←/→ um quadro · ⇧←/→ cena anterior/seguinte · R repete a
-  cena · C comenta no instante · F tela cheia · ⌘Z desfaz · ⌘B recolhe a lateral · Esc fecha o menu ou solta o campo.
-  Num campo de texto as teclas são do campo; num slider, as setas são dele.
+- ✅ em cima, as **etapas em abas**: Pré-processamento (a Transcrição, os Cortes e o Ajuste do 18 juntos, como lá) ·
+  Direção · Inserts · Transições · Áudio · Legenda; à direita, desfazer, versões e Exportar. O vídeo (9:16, com tocar,
+  tempo, barra, velocidade, tela cheia) está em todas;
+- ✅ **Pré-processamento**, sem linha do tempo: à esquerda a **linha vertical do bruto** (a onda, as palavras e os cortes
+  hachurados, de cima para baixo; zoom; "Cortar trecho" arrastando na onda; ✕ devolve um corte; o Roteiro com o que
+  saiu riscado); no meio o vídeo e o **detalhe** da palavra ou do corte em ms (ouvir, ouvir a emenda, tirar, devolver);
+  à direita **velocidade**, **look** (LUT, intensidade, vinheta) e **enquadramento** (só quando o bruto vem deitado);
+- ✅ **Direção**, sem linha do tempo: à esquerda a **linha vertical das cenas** (a fala, os blocos na cor da disposição,
+  a troca entre cenas arrastável até o começo de uma palavra); no meio o vídeo; à direita a cena (a fala, disposição,
+  insert, o que aparece, dividir, juntar) e os Comentários;
+- ✅ **Inserts** (desenho de Rodrigo): o vídeo à esquerda e o **painel da cena** em três colunas: **Opções** (as
+  miniaturas), **Encaixe** (disposição e preset em pílulas, posição e tamanho do ator) e **Comentários**;
+- ✅ **Transições**: as entradas da cena (os cartões com o vídeo de cada uma, o escolhido com o anel verde; R mostra o
+  corte) | o vídeo | Comentários; **Áudio**: a voz (a limpeza, só leitura) e a trilha (ouvir sozinha) | o vídeo | o
+  **mixer** (ator, sons, transições, trilha em dB; mudo) e Comentários; **Legenda**: ligada, o ritmo (palavra ou frase)
+  e a palavra sob a agulha (mudar, esconder, voltar) | o vídeo | Comentários;
+- ✅ nessas quatro, embaixo, a **linha do tempo** com as faixas da etapa (Comentários e Cenas, mais Fala/Sons/Trilha nos
+  Inserts, Entradas nas Transições, Voz/Sons/Trilha no Áudio, os blocos na Legenda) e os atalhos acima dela;
+- ✅ **atalhos**: Espaço toca · ←/→ um quadro (no Pré-processamento, 0,5 s; com ⇧, 5 s) · ⇧←/→ cena · R repete a cena ·
+  C comenta · F tela cheia · ⌘Z desfaz · ⌘B recolhe a lateral · E ouve a próxima emenda · S divide e ⌫ junta (Direção)
+  · Esc fecha o menu ou sai do corte. Num campo de texto as teclas são do campo; num slider, as setas são dele.
+- ⏳ Ainda não: a LUT e os faders de sons/transições na prévia, ducking da trilha, trocar limpeza/timbre pelo app, bordas
+  dos cortes em ms, sorteio de transições, juntar/separar blocos da legenda.
 
 ⏳ A UX do Editor ainda não está ideal (Rodrigo, 17/12): o que vale é o **design system**; a tela será refinada no uso.
 

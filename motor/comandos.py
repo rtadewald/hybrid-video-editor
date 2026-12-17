@@ -10,8 +10,8 @@ import unicodedata
 from datetime import datetime
 from pathlib import Path
 
-from . import biblioteca
-from .base import Recusa, gravar_json, ler_json
+from . import biblioteca, cortes as cortes_m
+from .base import BIBLIOTECA, Recusa, gravar_json, ler_json
 from .projeto import (Projeto, cena_nova, catalogo, desfazer, disposicoes, efetiva, historico, salvar_versao,
                       tipos_de_insert, versoes, voltar_versao)
 
@@ -31,10 +31,17 @@ ed <slug> cena N preset PRE-…|padrao       um dos permitidos da tabela de enca
 ed <slug> cena N entrada TRA-…|-           a transição de entrada (- = corte seco)
 ed <slug> cena N som +SOM-… <palavra> | som -K
 ed <slug> cena N palavras <ini> <fim>      estica ou encolhe a cena
+ed <slug> cena N inicio <palavra>          move a troca com a cena anterior: a cena passa a começar nesta palavra
 ed <slug> cena N dividir <palavra>         a cena acaba antes da palavra; nasce outra (full-ator) a partir dela
 ed <slug> cena N juntar                    junta com a cena seguinte
 ed <slug> cena N ajuste <chave> <valor|->  ajuste fino do encaixe (só --autor criador)
 ed <slug> legenda <palavra> "<texto>"|-    troca o texto de uma palavra na legenda
+ed <slug> legenda ligada sim|nao | legenda modo palavra|frase
+ed <slug> cortes tirar <ini> <fim> | cortes manter <ini> <fim>   tira ou devolve as palavras de ini a fim (os clipes se refazem)
+ed <slug> velocidade <1–1,5>               a fala acelerada no vídeo todo (o tom não muda)
+ed <slug> look lut <id|-> | look intensidade <0–1> | look vinheta nenhuma|leve|media|forte
+ed <slug> enquadramento <0–1>              onde fica o recorte 9:16 num bruto deitado (0,5 = centro)
+ed <slug> audio fundo <TRI-…|-> | audio mudo sim|nao | audio nivel ator|presets|transicoes|fundo <dB −12 a +6>
 ed <slug> comentarios | comentario <id> resolver
 ed <slug> estado <valor>
 ed <slug> trava ligar ["o que está fazendo"] | trava soltar   enquanto o Claude edita, o criador só assiste e comenta
@@ -273,6 +280,22 @@ def _cmd_cena(p: Projeto, n: int, args: list[str], autor: str) -> str:
         if len(resto) != 2:
             raise Recusa('`palavras <ini> <fim>`: os IDs da primeira e da última palavra da cena.')
         cena['palavras'] = list(resto)
+    elif cmd == 'inicio':
+        falta('a palavra')
+        ws = [w['id'] for w in p['palavras']['palavras']]
+        if n == 1:
+            raise Recusa('A cena 1 começa no começo do vídeo: mova a troca da cena 2.')
+        ant = cenas[n - 2]
+        a, b = ws.index(ant['palavras'][0]), ws.index(cena['palavras'][1])
+        if resto[0] not in ws or not a < ws.index(resto[0]) <= b:
+            raise Recusa(f'`inicio` pede uma palavra depois do começo da cena {n - 1} e até o fim da cena {n} ({ws[a + 1]}..{ws[b]}).')
+        fica = _fica(p)
+        k = ws.index(resto[0]) - 1
+        while fica and not fica[k] and k > a:  # a cena anterior acaba numa palavra que ficou
+            k -= 1
+        ant['palavras'] = [ant['palavras'][0], ws[k]]
+        ant['autor'] = autor
+        cena['palavras'] = [resto[0], cena['palavras'][1]]
     elif cmd == 'dividir':
         falta('a palavra')
         ws = [w['id'] for w in p['palavras']['palavras']]
@@ -354,6 +377,100 @@ def _resumo(p: Projeto) -> str:
         *(f'pendências ({len(pend)}):' + ''.join(f'\n  {x}' for x in pend[:8]) + (f'\n  … e mais {len(pend) - 8}' if len(pend) > 8 else '') for _ in [0] if pend)])
 
 
+VINHETAS = ('nenhuma', 'leve', 'media', 'forte')
+NIVEIS = ('ator', 'presets', 'transicoes', 'fundo')
+
+
+def _numero(v: str, o_que: str, a: float, b: float) -> float:
+    try:
+        x = float(str(v).replace(',', '.'))
+    except ValueError:
+        raise Recusa(f'{o_que}: {v!r} não é um número (vai de {a:g} a {b:g}).')
+    if not a <= x <= b:
+        raise Recusa(f'{o_que} vai de {a:g} a {b:g}: {v!r} está fora.')
+    return round(x, 3)
+
+
+def _sim(v: str, o_que: str) -> bool:
+    if v not in ('sim', 'nao', 'não'):
+        raise Recusa(f'`{o_que} sim|nao`')
+    return v == 'sim'
+
+
+def _cortes(p: Projeto, pasta: Path, resto: list[str]) -> str:
+    """Tira ou devolve uma faixa de palavras e refaz os clipes (bordas no silêncio e na voz), como o `cortes.py aplicar`."""
+    ws = p['palavras']['palavras']
+    pos = {w['id']: i for i, w in enumerate(ws)}
+    if len(resto) != 3 or resto[0] not in ('tirar', 'manter') or resto[1] not in pos or resto[2] not in pos:
+        raise Recusa('`cortes tirar <palavra inicial> <palavra final>` ou `cortes manter <ini> <fim>` (IDs da transcrição).')
+    a, b = sorted((pos[resto[1]], pos[resto[2]]))
+    fica = _fica(p) or [True] * len(ws)
+    for i in range(a, b + 1):
+        fica[i] = resto[0] == 'manter'
+    if not any(fica):
+        raise Recusa('Assim não sobra nenhuma palavra no vídeo.')
+    mantidas, ini = [], None
+    for i, ok in enumerate(fica + [False]):
+        if ok and ini is None:
+            ini = i
+        elif not ok and ini is not None:
+            mantidas.append([ws[ini]['id'], ws[i - 1]['id']])
+            ini = None
+    bruto = next(f for f in p['projeto']['fontes'] if f.get('papel') == 'bruto')
+    voz = next((x for x in (pasta / 'midia' / 'voz' / 'f1_leve.wav', pasta / 'midia' / 'audio.wav') if x.exists()), None)
+    antes = p['cortes']
+    r = cortes_m.montar(ws, p['palavras'].get('silencios', []), mantidas, bruto['duracao'], voz, antes.get('parametros'), antes.get('mover'))
+    r.pop('fica')
+    p['cortes'] = {**r, 'duvidas': antes.get('duvidas') or []}
+    n = b - a + 1
+    return f'{"Tiradas" if resto[0] == "tirar" else "Devolvidas"} {n} palavra(s): {" ".join(w["texto"] for w in ws[a:b + 1])[:80]}'
+
+
+def _do_projeto(p: Projeto, cmd: str, resto: list[str]) -> str:
+    """Os ajustes do vídeo todo, em projeto.json: velocidade, look, enquadramento, áudio e o jeito da legenda."""
+    pr = p['projeto']
+    if cmd == 'velocidade':
+        if len(resto) != 1:
+            raise Recusa('`velocidade <1–1,5>`')
+        pr['velocidade'] = _numero(resto[0], 'A velocidade', 1, 1.5)
+        return f'velocidade: {pr["velocidade"]:g}×'
+    if cmd == 'enquadramento':
+        if len(resto) != 1:
+            raise Recusa('`enquadramento <0–1>` (0,5 = centro)')
+        pr.setdefault('enquadramento', {})['x'] = _numero(resto[0], 'O enquadramento', 0, 1)
+        return f'enquadramento: {pr["enquadramento"]["x"]:g}'
+    if cmd == 'look':
+        look = pr.setdefault('look', {'lut': None, 'intensidade': 1, 'vinheta': 'leve', 'nitidez': 'leve'})
+        if len(resto) != 2 or resto[0] not in ('lut', 'intensidade', 'vinheta'):
+            raise Recusa('`look lut <id|->` · `look intensidade <0–1>` · `look vinheta nenhuma|leve|media|forte`')
+        k, v = resto
+        if k == 'lut':
+            luts = sorted(x.stem for x in (BIBLIOTECA / 'luts').glob('*.cube'))
+            if v != '-' and v not in luts:
+                raise Recusa(f'LUT {v!r} não existe. Vale: {", ".join(luts) or "(nenhuma)"} ou -')
+            look['lut'] = None if v == '-' else v
+        elif k == 'intensidade':
+            look['intensidade'] = _numero(v, 'A intensidade', 0, 1)
+        else:
+            if v not in VINHETAS:
+                raise Recusa(f'Vinheta {v!r} não existe. Vale: {", ".join(VINHETAS)}')
+            look['vinheta'] = v
+        return f'look {k}: {look[k]}'
+    if cmd == 'audio':
+        au = pr.setdefault('audio', {})
+        if resto[:1] == ['fundo'] and len(resto) == 2:
+            au['fundo'] = None if resto[1] == '-' else _codigo(resto[1], 'trilha', p.registro)
+            return f'trilha: {au["fundo"] or "nenhuma"}'
+        if resto[:1] == ['mudo'] and len(resto) == 2:
+            au['fundo_mudo'] = _sim(resto[1], 'audio mudo')
+            return f'trilha {"muda" if au["fundo_mudo"] else "com som"}'
+        if resto[:1] == ['nivel'] and len(resto) == 3 and resto[1] in NIVEIS:
+            au.setdefault('niveis', {k: 0.0 for k in NIVEIS})[resto[1]] = _numero(resto[2], 'O nível', -12, 6)
+            return f'nível {resto[1]}: {au["niveis"][resto[1]]:+g} dB'
+        raise Recusa('`audio fundo <TRI-…|->` · `audio mudo sim|nao` · `audio nivel ator|presets|transicoes|fundo <dB>`')
+    raise Recusa(f'Não conheço o comando `{cmd}`.')
+
+
 def executar(pasta: Path, args: list[str], autor: str = 'claude', a_pedido: bool = False, registro: dict | None = None) -> str:
     """Roda um comando do `ed` no projeto de `pasta` e devolve a resposta."""
     p = Projeto(pasta, registro)
@@ -387,6 +504,24 @@ def executar(pasta: Path, args: list[str], autor: str = 'claude', a_pedido: bool
             return r
         p.gravar(comando, autor, a_pedido)
         return linha_da_cena(p, n) + r
+    if cmd in ('velocidade', 'enquadramento', 'look', 'audio'):
+        r = _do_projeto(p, cmd, resto)
+        p.gravar(comando, autor, a_pedido)
+        return r
+    if cmd == 'cortes':
+        r = _cortes(p, pasta, resto)
+        p.gravar(comando, autor, a_pedido)
+        return r
+    if cmd == 'legenda' and resto[:1] in (['ligada'], ['modo']):
+        lg = p['projeto'].setdefault('legenda', {'ligada': True, 'modo': 'palavra'})
+        if resto[0] == 'ligada' and len(resto) == 2:
+            lg['ligada'] = _sim(resto[1], 'legenda ligada')
+        elif resto[0] == 'modo' and len(resto) == 2 and resto[1] in ('palavra', 'frase'):
+            lg['modo'] = resto[1]
+        else:
+            raise Recusa('`legenda ligada sim|nao` · `legenda modo palavra|frase`')
+        p.gravar(comando, autor)
+        return f'legenda: {"ligada" if lg["ligada"] else "desligada"} · {lg.get("modo", "palavra")}'
     if cmd == 'legenda':
         if len(resto) != 2:
             raise Recusa('`legenda <palavra> "<texto>"` (ou `-` para voltar ao texto da transcrição).')

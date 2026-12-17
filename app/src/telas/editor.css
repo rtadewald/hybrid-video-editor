@@ -68,3 +68,166 @@ dl.fatos dd{font-weight:500}
 .anexos .ic{width:14px;height:14px}
 .anexos button{text-decoration:underline;color:var(--cinza)}
 .seg.com-insert:not(.ativo){background:#e3f1e6;color:#2f5a3a}
+
+/* os painéis de lado de cada etapa (o trabalho da etapa, o detalhe, os comentários) */
+.lado{display:flex;flex-direction:column;gap:22px;padding:20px 22px;min-height:0;min-width:0;overflow:auto;scrollbar-width:none}
+.lado section,.lado-corpo{display:flex;flex-direction:column;gap:12px}
+.lado-corpo{gap:22px}
+.lado h3,.detalhe h3{display:flex;align-items:center;gap:8px;font-size:15px;font-weight:500;letter-spacing:-.2px}
+.lado h3 small{font-size:11px;font-weight:400;color:var(--cinza)}
+.lado .cena-topo{align-items:center;gap:12px}
+.lado .titulo-cena{font-size:24px}
+.lado .sub{margin-top:0;line-height:1.5}
+.bloco .rotulo{display:flex;justify-content:space-between;gap:8px}
+.bloco .rotulo b{font-weight:500;color:var(--tinta);font-variant-numeric:tabular-nums}
+.btn-claro{display:inline-flex;align-items:center;gap:6px}
+.btn-claro .ic{width:13px;height:13px}
+.btn-claro.ligado{background:var(--tinta);color:#fff}
+.btn-claro kbd{padding:0 5px;border-radius:4px;background:#fff;font:500 10.5px var(--fonte)}
+blockquote.fala{font-size:13px;line-height:1.55;color:#3b3b3e;padding-left:12px;border-left:2px solid rgba(0,0,0,.12)}
+.apagado{opacity:.5}
+.coms-bloco{flex:1;min-height:240px;display:flex;flex-direction:column}
+.coluna .coms-bloco{min-height:0}
+.coms-bloco h3{flex:none;display:flex;align-items:baseline;gap:8px;font-size:15px;font-weight:500;letter-spacing:-.2px;margin-bottom:6px}
+.coms-bloco h3 small{font-size:11px;font-weight:400;color:var(--cinza)}
+
+/* Pré-processamento: o detalhe embaixo do vídeo */
+.detalhe{flex:none;height:174px;width:100%;max-width:620px;padding:16px 22px;overflow:auto;display:flex;flex-direction:column;gap:8px;scrollbar-width:none}
+.detalhe h3 .ic{width:15px;height:15px}
+.detalhe code{font:11px ui-monospace,monospace;color:var(--cinza)}
+.detalhe .sub{margin:auto 0;text-align:center}
+.selo{height:20px;padding:0 9px;border-radius:10px;font-size:10.5px;font-weight:500;text-transform:uppercase;letter-spacing:.4px;background:rgba(0,0,0,.07);color:#55555a;display:inline-flex;align-items:center}
+.selo.fica{background:var(--verde);color:#fff}
+.det-linha{font-size:12.5px;font-variant-numeric:tabular-nums}
+.det-linha.fraca{color:var(--cinza);font-size:12px}
+.det-fora{font-size:12.5px;color:var(--suave);text-decoration:line-through;line-height:1.45}
+
+/* a linha vertical (Pré-processamento e Direção): o tempo corre de cima para baixo */
+.lv{display:flex;flex-direction:column;min-height:0;min-width:0;overflow:hidden}
+.lv-topo{flex:none;display:flex;flex-direction:column;gap:10px;padding:16px 16px 10px;border-bottom:1px solid rgba(0,0,0,.07)}
+.lv-linha{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.lv-resumo{flex:1;font-size:12.5px;color:var(--cinza);white-space:nowrap}
+.lv-resumo b{color:var(--tinta);font-weight:600}
+.lv-zoom{display:flex;gap:4px}
+.lv-zoom button{width:30px;height:30px;border-radius:15px;background:#fff;display:grid;place-items:center;font-size:16px;line-height:1}
+.lv-zoom .ic{width:13px;height:13px}
+.lv-dica{font-size:11.5px;color:var(--acento)}
+.lv-dica.fraca{color:var(--cinza)}
+.lv-colunas{position:relative;height:14px;font-size:10.5px;color:var(--cinza);text-transform:uppercase;letter-spacing:.5px}
+.lv-colunas span{position:absolute;top:0}
+.lv-colunas .ic{width:13px;height:13px}
+.lv-corpo{position:relative;flex:1;min-height:0}
+.lv-onda{position:absolute;top:0;pointer-events:none}
+.lv-rolagem{position:absolute;inset:0;overflow:hidden auto;scrollbar-width:none}
+.lv-conteudo{position:relative;user-select:none}
+.lv-faixa{position:absolute;top:0;bottom:0;left:0;cursor:ns-resize}
+.lv-faixa.cortando{cursor:crosshair}
+.lv-marca{position:absolute;left:8px;font-size:10px;color:var(--cinza);font-variant-numeric:tabular-nums;transform:translateY(-50%);pointer-events:none;white-space:nowrap}
+.lv-barra{position:absolute;left:136px;width:5px;border-radius:2px;background:#3b3b3e;pointer-events:none}
+.lv-barra.fora{background:#cfcfd3}
+.lv-palavra{position:absolute;z-index:1;height:17px;padding:0 6px;border-radius:5px;font-size:12px;line-height:17px;white-space:nowrap;color:var(--tinta);max-width:calc(100% - 160px);overflow:hidden;text-overflow:ellipsis}
+.lv-palavra:hover{background:rgba(0,0,0,.06)}
+.lv-palavra.fora{color:var(--suave);text-decoration:line-through}
+.lv-palavra.agora{background:var(--acento);color:#fff}
+.lv-palavra.sel{box-shadow:0 0 0 1.5px var(--tinta)}
+.lv-corte{position:absolute;left:0;right:0;z-index:2;display:flex;align-items:center;gap:7px;padding:0 6px 0 12px;font-size:11.5px;color:var(--cinza);cursor:pointer;
+  background:repeating-linear-gradient(135deg,rgba(0,0,0,.03) 0 6px,rgba(0,0,0,.075) 6px 7px);border-block:1px solid rgba(0,0,0,.1)}
+.lv-corte .ic{width:13px;height:13px;flex:none}
+.lv-corte b{color:var(--tinta);font-weight:600}
+.lv-corte small{white-space:nowrap}
+.lv-corte s{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.lv-corte.sel{box-shadow:inset 0 0 0 1.5px var(--tinta)}
+.lv-corte.aberto{display:block;padding:0;z-index:0;pointer-events:none;background:repeating-linear-gradient(135deg,rgba(0,0,0,.02) 0 6px,rgba(0,0,0,.06) 6px 7px)}
+.lv-chip{pointer-events:auto;position:sticky;top:4px;float:right;margin:4px 6px;display:inline-flex;align-items:center;gap:6px;height:26px;padding:0 4px 0 10px;border-radius:13px;background:#fff;color:var(--tinta);box-shadow:0 2px 8px rgba(0,0,0,.08)}
+.lv-acoes{display:flex;gap:2px;margin-left:auto}
+.lv-acoes button{width:24px;height:24px;border-radius:12px;display:grid;place-items:center;color:var(--tinta)}
+.lv-acoes button:hover{background:rgba(0,0,0,.08)}
+.lv-acoes .ic{width:12px;height:12px}
+.ic.cima{transform:rotate(180deg)}
+.lv-sel-faixa{position:absolute;left:0;right:0;z-index:3;background:rgba(240,83,28,.12);border-block:1.5px solid var(--acento);pointer-events:none}
+.lv-sel-faixa span{position:absolute;right:8px;top:4px;font-size:11px;color:var(--acento);font-weight:500}
+.lv-agulha{position:absolute;left:0;right:0;height:0;z-index:4;border-top:1.5px solid var(--acento);pointer-events:none}
+.lv-agulha span{position:absolute;right:6px;top:-9px;padding:1px 6px;border-radius:6px;background:var(--acento);color:#fff;font-size:10px;font-variant-numeric:tabular-nums}
+.lv-carregando{position:absolute;left:50px;top:12px;font-size:11.5px;color:var(--cinza)}
+
+/* Direção: as cenas na linha vertical, na cor da disposição */
+.ld-fala{position:absolute;height:17px;font-size:11.5px;line-height:17px;white-space:nowrap;color:#55555a;overflow:hidden;pointer-events:none}
+.ld-fala .agora{color:var(--acento);font-weight:600}
+.ld-cena{position:absolute;display:flex;flex-direction:column;gap:2px;padding:5px 9px;border-radius:10px;overflow:hidden;background:#fff;border:1px solid rgba(0,0,0,.06);font-size:11.5px;cursor:pointer}
+.ld-cena b{display:flex;align-items:center;gap:6px;font-weight:500;white-space:nowrap}
+.ld-num{display:grid;place-items:center;min-width:18px;height:18px;padding:0 4px;border-radius:9px;background:var(--tinta);color:#fff;font-size:10.5px}
+.ld-cena.ativa{box-shadow:0 0 0 1.5px var(--acento)}
+.ld-cena.ativa .ld-num{background:var(--acento)}
+.ld-cena small{color:var(--cinza)}
+.ld-cena em{font-style:normal;color:#55555a;line-height:1.35}
+.ld-cena .sua{width:7px;height:7px;border-radius:50%;background:var(--verde)}
+.d-dividida-50-50,.d-dividida-70-30{background:#e9eef7}
+.d-caixa,.d-canto{background:#efeaf8}
+.d-insert-tela-cheia{background:#e5f1e8}
+.d-motion-tela-cheia{background:#f6efdb}
+.d-comentario{background:#f6e7e1}
+.ld-borda{position:absolute;height:10px;z-index:2;cursor:ns-resize}
+.ld-borda:hover{border-bottom:2px solid var(--tinta)}
+.ld-com{position:absolute;width:18px;height:18px;display:grid;place-items:center;color:var(--acento)}
+.ld-com .ic{width:15px;height:15px;fill:var(--acento)}
+.ld-com.feito{color:var(--verde)}.ld-com.feito .ic{fill:var(--verde)}
+.ld-guia{position:absolute;left:0;right:0;z-index:3;border-top:1.5px dashed var(--tinta);pointer-events:none}
+.ld-guia span{position:absolute;right:40px;top:-20px;padding:2px 8px;border-radius:7px;background:var(--tinta);color:#fff;font-size:11px}
+
+/* o roteiro dos cortes */
+.modal-fundo{position:fixed;inset:0;z-index:20;display:grid;place-items:center;background:rgba(0,0,0,.3)}
+.modal{width:min(760px,92vw);max-height:min(72vh,720px);display:flex;flex-direction:column;gap:14px;padding:22px 24px;background:rgba(246,246,248,.97)}
+.modal header{display:flex;align-items:center;gap:12px}
+.modal header .sub{margin:0}
+.modal header .icone-btn{margin-left:auto}
+.roteiro{overflow:auto;display:flex;flex-direction:column;gap:2px;scrollbar-width:none}
+.roteiro li{display:grid;grid-template-columns:52px 1fr;gap:12px;padding:8px 10px;border-radius:10px;font-size:13.5px;line-height:1.55;cursor:pointer}
+.roteiro li:hover{background:#fff}
+.roteiro .quando{padding-top:2px;color:var(--cinza);font-size:12px;font-variant-numeric:tabular-nums}
+.roteiro .fora{color:var(--suave);text-decoration:line-through}
+.roteiro .toda-fora{opacity:.6}
+
+/* Transições: os cartões das entradas (a escolhida com o anel verde) */
+.cartoes{display:grid;grid-template-columns:repeat(auto-fill,minmax(112px,1fr));gap:14px 10px}
+.cartao{display:flex;flex-direction:column;gap:8px;text-align:left;min-width:0}
+.cartao:disabled{cursor:default}
+.cartao-mini{position:relative;aspect-ratio:9/16;border-radius:12px;overflow:hidden;background:#161616;transition:box-shadow .2s,transform .2s}
+.cartao-mini video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.corte-seco{position:absolute;inset:0;background:linear-gradient(90deg,#2a2a2c 50%,#55555a 50%)}
+.cartao:hover .cartao-mini{transform:translateY(-2px)}
+.cartao.ativo .cartao-mini{box-shadow:0 0 0 2.5px var(--verde),0 0 0 5px rgba(31,157,85,.18)}
+.cartao-nome{display:flex;align-items:center;gap:5px;font-size:12px;line-height:1.3}
+.cartao-nome .ic{width:13px;height:13px;color:var(--verde);stroke-width:2.4}
+.cartao-nome small{color:var(--cinza)}
+.cartao.ativo .cartao-nome{font-weight:600}
+
+/* Áudio: a lista das trilhas e o mixer */
+.escolhas li .ouvir{width:28px;height:28px;border-radius:14px;background:var(--tinta);color:#fff;opacity:1;flex:none}
+.escolhas li .ouvir:hover{background:#2c2c2c}
+.escolhas li .ouvir .ic{width:10px;height:10px;margin-left:2px}
+.pausa.escura i{height:10px}
+.mixer{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;justify-items:center;padding:6px 0}
+.canal{display:flex;flex-direction:column;align-items:center;gap:8px}
+.canal b{font-size:12px;font-weight:500;font-variant-numeric:tabular-nums}
+.canal small{font-size:11px;color:var(--cinza)}
+.fader{writing-mode:vertical-lr;direction:rtl;width:26px;height:150px;accent-color:var(--tinta);cursor:pointer}
+.fader:disabled{cursor:default}
+.mudo{width:28px;height:28px;border-radius:14px;display:grid;place-items:center;background:#fff}
+.mudo.ligado{background:var(--tinta);color:#fff}
+.mudo .ic{width:14px;height:14px}
+
+/* Legenda: a chave, as palavras mudadas */
+.chave{margin-left:auto;display:flex;align-items:center;gap:8px;font-size:12px;cursor:pointer;white-space:nowrap}
+.chave input{width:16px;height:16px;accent-color:var(--verde)}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chips button{height:28px;padding:0 12px;border-radius:14px;background:#fff;font-size:12px;color:var(--verde);font-weight:500}
+.chips button.ativo{box-shadow:0 0 0 1.5px var(--acento)}
+
+/* as faixas da linha do tempo de cada etapa */
+.f-entradas .entrada{position:absolute;top:3px;bottom:3px;transform:translateX(-50%);min-width:6px;max-width:130px;padding:0 6px;border-radius:7px;background:rgba(0,0,0,.1);font-size:10.5px;display:flex;align-items:center;white-space:nowrap;overflow:hidden;color:#55555a}
+.f-entradas .entrada.com{background:#fff;box-shadow:inset 0 0 0 1px rgba(0,0,0,.1)}
+.f-entradas .entrada.ativo{box-shadow:0 0 0 1.5px var(--acento)}
+.f-legenda .bloco-leg{position:absolute;top:3px;bottom:3px;display:flex;align-items:center;padding:0 3px;border-radius:5px;background:#fff;font-size:10.5px;overflow:hidden;white-space:nowrap;color:#55555a}
+.f-legenda .bloco-leg.mudado{color:var(--verde);font-weight:600;box-shadow:inset 0 0 0 1px var(--verde)}
+.f-legenda .bloco-leg.ativo{background:var(--acento);color:#fff;box-shadow:none}
+.trilha-faixa.muda{text-decoration:line-through}

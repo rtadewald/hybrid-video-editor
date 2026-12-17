@@ -547,6 +547,34 @@ def _vigiar() -> None:
 ROTAS = []
 
 
+PICOS_POR_SEGUNDO = 200  # um pico a cada 5 ms, como no 18: dá para ver milissegundos com zoom
+
+
+def picos(slug: str) -> dict:
+    """A forma de onda do bruto (a linha vertical do Pré-processamento): a amplitude máxima a cada 5 ms, em 0–255, com a
+    raiz para a fala baixa aparecer ao lado da alta (o `midia.picos` do 18). Calculada uma vez e guardada em
+    `midia/picos.json`."""
+    import array
+    import wave
+    p = pasta_do(slug)
+    cache = p / 'midia' / 'picos.json'
+    audio = p / 'midia' / 'audio.wav'
+    if cache.exists() and (not audio.exists() or cache.stat().st_mtime >= audio.stat().st_mtime):
+        return ler_json(cache)
+    if not audio.exists():
+        raise Erro('O projeto não tem midia/audio.wav', 404)
+    with wave.open(str(audio), 'rb') as w:
+        taxa, canais, n = w.getframerate(), w.getnchannels(), w.getnframes()
+        x = array.array('h', w.readframes(n))
+    if canais > 1:
+        x = x[::canais]
+    janela = max(1, taxa // PICOS_POR_SEGUNDO)
+    out = [round((max(max(x[i:i + janela]), -min(x[i:i + janela])) / 32768) ** 0.5 * 255) for i in range(0, len(x) - janela + 1, janela)]
+    d = {'por_segundo': PICOS_POR_SEGUNDO, 'picos': out}
+    gravar_json(cache, d)
+    return d
+
+
 def rota(metodo: str, padrao: str):
     def registrar(f):
         ROTAS.append((metodo, re.compile(f'^{padrao}$'), f))
@@ -562,6 +590,7 @@ rota('PATCH', f'/api/projetos/{S}/comentarios/{S}')(lambda h, s, c: mudar_coment
 rota('DELETE', f'/api/projetos/{S}/comentarios/{S}')(lambda h, s, c: apagar_comentario(s, c))
 rota('POST', f'/api/projetos/{S}/exportar')(lambda h, s: exportar(s))
 rota('GET', f'/api/projetos/{S}/exportacao')(lambda h, s: exportacao(s))
+rota('GET', f'/api/projetos/{S}/picos')(lambda h, s: picos(s))
 rota('GET', '/api/claude')(lambda h: claude())
 rota('GET', '/api/catalogo')(lambda h: catalogo())
 rota('GET', '/api/encaixe')(lambda h: encaixe.tabela())

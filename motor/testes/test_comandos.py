@@ -168,3 +168,52 @@ def test_legenda_e_resumo(ed, pasta):
     r = ed()
     assert '3 cenas' in r and 'cena 2: falta a mídia ou o motion' in r
     assert ed('validar').startswith('0 erro(s)\n1 pendência(s)')
+
+
+def test_ajustes_do_video_todo(ed, pasta):
+    """Velocidade, look, enquadramento, áudio e o jeito da legenda: em projeto.json, validados e desfazíveis."""
+    ed('velocidade', '1,2', autor='criador')
+    ed('look', 'vinheta', 'forte', autor='criador')
+    ed('look', 'intensidade', '0.5', autor='criador')
+    ed('enquadramento', '0.3', autor='criador')
+    ed('audio', 'nivel', 'fundo', '-4.5', autor='criador')
+    ed('audio', 'mudo', 'sim', autor='criador')
+    ed('legenda', 'modo', 'frase', autor='criador')
+    ed('legenda', 'ligada', 'nao', autor='criador')
+    pr = json.loads((pasta / 'projeto.json').read_text())
+    assert pr['velocidade'] == 1.2 and pr['look']['vinheta'] == 'forte' and pr['look']['intensidade'] == 0.5
+    assert pr['enquadramento'] == {'x': 0.3} and pr['audio']['niveis']['fundo'] == -4.5 and pr['audio']['fundo_mudo'] is True
+    assert pr['legenda'] == {'ligada': False, 'modo': 'frase'}
+    for args in (('velocidade', '2'), ('look', 'vinheta', 'roxa'), ('audio', 'nivel', 'fundo', '9'), ('audio', 'fundo', 'BAN-001'),
+                 ('look', 'lut', 'nao-existe'), ('legenda', 'modo', 'linha')):
+        with pytest.raises(Recusa):
+            ed(*args)
+    ed('desfazer')
+    assert json.loads((pasta / 'projeto.json').read_text())['legenda']['ligada'] is True
+
+
+def test_cortes_tirar_e_manter(ed, pasta):
+    """Tirar e devolver palavras refaz as mantidas e os clipes; as cenas seguem presas às palavras."""
+    ed('cortes', 'tirar', 'w00003', 'w00004', autor='criador')
+    c = json.loads((pasta / 'cortes.json').read_text())
+    assert c['mantidas'] == [['w00000', 'w00002'], ['w00005', 'w00005'], ['w00008', 'w00011']]
+    ed('cortes', 'manter', 'w00003', 'w00007', autor='criador')
+    c = json.loads((pasta / 'cortes.json').read_text())
+    assert c['mantidas'] == [['w00000', 'w00011']] and len(c['clipes']) >= 1
+    with pytest.raises(Recusa):
+        ed('cortes', 'tirar', 'w00000', 'w00011')
+    with pytest.raises(Recusa):
+        ed('cortes', 'tirar', 'w00003')
+
+
+def test_mover_a_troca_entre_cenas(ed, pasta):
+    """`cena N inicio <palavra>` move a troca: a cena N começa na palavra e a anterior acaba na que ficou antes dela."""
+    ed('cena', '2', 'inicio', 'w00002', autor='criador')
+    c = cenas(pasta)
+    assert c[0]['palavras'] == ['w00000', 'w00001'] and c[1]['palavras'] == ['w00002', 'w00005']
+    ed('cena', '3', 'inicio', 'w00009', autor='criador')  # w6 e w7 saíram: a cena 2 acaba na w8
+    c = cenas(pasta)
+    assert c[1]['palavras'] == ['w00002', 'w00008'] and c[2]['palavras'] == ['w00009', 'w00011']
+    for args in (('cena', '1', 'inicio', 'w00001'), ('cena', '2', 'inicio', 'w00000'), ('cena', '2', 'inicio', 'w00010')):
+        with pytest.raises(Recusa):
+            ed(*args)

@@ -12,6 +12,7 @@ chama os mesmos comandos do `ed` (`motor/comandos.py`) e avisa a interface das m
 | `GET /api/projetos` | `[{slug, nome, categoria, formato, estado, duracao, versao, cenas, pendentes, capa, atualizado}]` (`pendentes`: comentários abertos; `capa`: URL de um quadro, `capa.jpg` tirado do proxy na primeira vez, ou `null`) |
 | `GET /api/projetos/<slug>` | o projeto inteiro, já com os tempos calculados (abaixo) |
 | `POST /api/projetos/<slug>/comando` | `{args: ["cena","4","opcao","2"], a_pedido?: false}` → `{texto}`; roda `comandos.executar` com `autor="criador"`. Recusa (423) se `trava` está ligada |
+| `GET /api/projetos/<slug>/picos` | a onda do bruto para a linha vertical: `{por_segundo: 200, picos: [0–255]}` (guardada em `midia/picos.json`) |
 | `POST /api/projetos/<slug>/desfazer` | o desfazer do criador |
 | `POST /api/projetos/<slug>/versoes/<n>/voltar` | volta à versão n |
 | `POST /api/projetos/<slug>/comentarios` | `{palavra, texto, midias: ["BAN-…"], anexos: [{nome, dados (base64 ou data URL)}]}` → o comentário criado (os anexos vão para `comentarios/<id>-<k>.<ext>`; no comentário, o caminho relativo ao projeto: o arquivo é `/midia/projetos/<slug>/<anexo>`) |

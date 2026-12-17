@@ -99,7 +99,14 @@ h2{font-size:17px;font-weight:500;letter-spacing:-.2px}
 .abas button.ativa{background:var(--acento);color:#fff;box-shadow:0 4px 14px rgba(240,83,28,.28)}
 
 /* EDITOR: as etapas em cima; o vídeo e o painel da cena; embaixo, a linha do tempo */
-.editor{--alto-tempo:206px;display:grid;grid-template-columns:max(250px,calc((100vh - 400px) * .5625 + 10px)) minmax(0,1fr);grid-template-rows:44px minmax(0,1fr) var(--alto-tempo);gap:16px;min-height:0}
+.editor{--alto-tempo:206px;--w-video:max(250px,calc((100vh - 400px) * .5625 + 10px));display:grid;grid-template-columns:var(--w-video) minmax(0,1fr);grid-template-rows:44px minmax(0,1fr) var(--alto-tempo);gap:16px;min-height:0}
+/* cada etapa com a sua disposição (a do 18): com a linha do tempo embaixo, ou com a linha vertical à esquerda */
+.editor.e-lado{grid-template-columns:minmax(340px,1fr) var(--w-video) clamp(280px,22vw,360px)}
+.editor.e-pre,.editor.e-direcao{grid-template-rows:44px minmax(0,1fr)}
+.editor.e-pre{--w-video:max(220px,calc((100vh - 390px) * .5625 + 10px));grid-template-columns:minmax(300px,min(32vw,520px)) minmax(0,1fr) clamp(280px,22vw,360px)}
+.editor.e-direcao{--w-video:max(250px,calc((100vh - 190px) * .5625 + 10px));grid-template-columns:minmax(300px,min(34vw,500px)) minmax(0,1fr) clamp(300px,24vw,400px)}
+.centro{display:flex;flex-direction:column;align-items:center;gap:16px;min-height:0;min-width:0}
+.centro > .p-video{width:var(--w-video);max-width:100%;flex:1}
 .e-topo{grid-column:1/-1;display:flex;align-items:center;justify-content:space-between;gap:16px;min-width:0}
 .e-acoes{display:flex;align-items:center;gap:8px;flex:none}
 
@@ -209,10 +216,10 @@ h2{font-size:17px;font-weight:500;letter-spacing:-.2px}
 .linha-barra .rotulo{font-size:10.5px;letter-spacing:.5px;text-transform:uppercase;white-space:nowrap}
 .atalhos{display:flex;gap:14px;font-size:11.5px;color:var(--cinza);overflow:hidden;white-space:nowrap}
 .atalhos kbd{margin-left:6px;padding:1px 6px;border-radius:5px;background:#fff;border:1px solid rgba(0,0,0,.1);font:500 10.5px var(--fonte);color:var(--tinta)}
-.rotulos{display:grid;grid-template-rows:24px repeat(5,1fr);padding-left:20px;font-size:11px;color:var(--cinza);letter-spacing:.4px;text-transform:uppercase}
+.rotulos{display:grid;grid-template-rows:24px repeat(var(--n,5),1fr);padding-left:20px;font-size:11px;color:var(--cinza);letter-spacing:.4px;text-transform:uppercase}
 .rotulos span{align-self:center}
 .rotulos::before{content:""}
-.pista{position:relative;display:grid;grid-template-rows:24px repeat(5,1fr);cursor:pointer;user-select:none}
+.pista{position:relative;display:grid;grid-template-rows:24px repeat(var(--n,5),1fr);cursor:pointer;user-select:none}
 .regua{position:relative;font-size:11px;color:var(--cinza);font-variant-numeric:tabular-nums}
 .regua span{position:absolute;top:6px;transform:translateX(-50%)}
 .regua span:first-child{transform:none}
