@@ -1,0 +1,93 @@
+/* ------------------------------------------------------------------ COR (17/12)
+   A base continua neutra; a cor entra onde ajuda a ler: laranja onde se está e no que pede ação, verde no que está
+   escolhido ou pronto, e os tons de giz das disposições nas cenas. Nada de cor só de enfeite. */
+
+/* o fundo ganha duas luzes coloridas bem fracas (um pêssego embaixo, um menta no alto) */
+.fundo{background:
+  radial-gradient(38% 42% at 4% 102%,rgba(255,150,100,.22) 0%,rgba(255,150,100,0) 100%),
+  radial-gradient(30% 36% at 98% -4%,rgba(120,210,160,.16) 0%,rgba(120,210,160,0) 100%),
+  radial-gradient(42% 38% at 40% 14%,rgba(240,240,242,.95) 0%,rgba(240,240,242,0) 100%),
+  radial-gradient(60% 50% at 70% 100%,rgba(196,197,200,.8) 0%,rgba(196,197,200,0) 100%),
+  linear-gradient(180deg,var(--fundo-1) 0%,#d6d6d8 55%,var(--fundo-2) 100%)}
+
+/* a lateral: a marca em laranja, o ícone da seção aberta em laranja, o Claude parado em verde (pronto) */
+.marca .ic{fill:var(--acento)}
+.nav-item.ativo .ic{color:var(--acento)}
+.nav-item.ativo{box-shadow:0 6px 18px rgba(0,0,0,.25)}
+.estado .ponto{background:#4ade80;box-shadow:0 0 0 3px rgba(74,222,128,.15)}
+
+/* foco: o anel laranja (antes, preto) */
+.campo:focus,.busca:focus-within,.escrever:focus-within{box-shadow:0 0 0 2px var(--acento-anel),0 0 0 1px var(--acento)}
+
+/* filtros e pílulas: o escolhido continua grafite, com a contagem em laranja */
+.filtro.ativo .conta{color:#ffb38f}
+.grupo > small{color:#8a8a90}
+.seg-ctl button.ativo,.pilulas button.ativa{box-shadow:0 3px 10px rgba(0,0,0,.18)}
+
+/* a ação principal da tela em degradê: Exportar (laranja), o MP4 pronto (verde) */
+.btn-acao{background:var(--grad-laranja);box-shadow:0 6px 18px rgba(240,83,28,.3)}
+.btn-acao:hover{background:var(--grad-laranja);filter:brightness(1.06)}
+.btn-acao.pronto{background:var(--grad-verde);box-shadow:0 6px 18px rgba(31,157,85,.28)}
+.btn-acao:disabled{filter:saturate(.6);opacity:.85}
+
+/* cartões: sobem um pouco e ganham sombra ao passar o mouse */
+.item,.preset{transition:background .2s,box-shadow .25s,transform .25s,opacity .2s}
+.item:hover,.preset:hover{transform:translateY(-2px);box-shadow:0 10px 24px rgba(0,0,0,.08)}
+.lista .item:hover{transform:none;box-shadow:none}
+
+/* estados: os projetos e o resto ganham cor pelo que significam */
+.tag.estado-andando{border-color:transparent;background:rgba(255,255,255,.88);color:#3b3b3e}
+.tag.estado-voce{border-color:transparent;background:var(--acento);color:#fff}
+.tag.estado-pronto{border-color:transparent;background:var(--verde);color:#fff}
+.projeto .pend{background:var(--grad-laranja);box-shadow:0 4px 10px rgba(240,83,28,.35)}
+
+/* listas com play: o que toca fica em laranja */
+.lista .item.tocando{box-shadow:inset 3px 0 0 var(--acento)}
+.lista .item.tocando .tocar{background:var(--acento)}
+.escolhas li.ativo{box-shadow:0 0 0 1.5px var(--verde)}
+
+/* sliders: o valor em grafite, a bolinha com um aro laranja ao mexer */
+.slider:active::-webkit-slider-thumb{box-shadow:0 0 0 5px var(--acento-anel)}
+.fader{accent-color:var(--acento)}
+
+/* Presets: o padrão em verde */
+.preset.padrao{box-shadow:0 0 0 2px var(--verde),0 8px 20px rgba(31,157,85,.12)}
+.preset.padrao .marcado{background:var(--verde)}
+.padrao-tx{color:var(--verde-tx);font-weight:600}
+.preset .botoes button:hover{background:var(--acento)}
+
+/* o vídeo do Editor: o botão de tocar em laranja quando toca */
+.tocar.tocando,.p-video .tocar:has(.pausa){background:var(--acento)}
+
+/* as cenas na cor da disposição (linha das cenas e linha do tempo) */
+.d-dividida-50-50,.d-dividida-70-30{background:var(--d-dividida)}
+.d-caixa,.d-canto{background:var(--d-canto)}
+.d-insert-tela-cheia{background:var(--d-cheia)}
+.d-motion-tela-cheia{background:var(--d-motion)}
+.d-comentario{background:var(--d-comentario)}
+.ld-cena.d-dividida-50-50 small,.ld-cena.d-dividida-70-30 small{color:var(--d-dividida-tx)}
+.ld-cena.d-caixa small,.ld-cena.d-canto small{color:var(--d-canto-tx)}
+.ld-cena.d-insert-tela-cheia small{color:var(--d-cheia-tx)}
+.ld-cena.d-motion-tela-cheia small{color:var(--d-motion-tx)}
+.seg.d-dividida-50-50,.seg.d-dividida-70-30{color:var(--d-dividida-tx)}
+.seg.d-caixa,.seg.d-canto{color:var(--d-canto-tx)}
+.seg.d-insert-tela-cheia{color:var(--d-cheia-tx)}
+.seg.d-motion-tela-cheia{color:var(--d-motion-tx)}
+.seg.ativo{background:var(--acento);color:#fff;box-shadow:0 4px 12px rgba(240,83,28,.3)}
+.f-sons i{background:#e0892f;width:3px}
+.f-onda rect{fill:#6b6b72}
+.trilha-faixa{position:absolute;inset:3px 0;display:flex;align-items:center;padding:0 10px;border-radius:7px;background:var(--verde-claro);color:var(--verde-tx);font-size:11px;font-weight:500}
+
+/* linha vertical do bruto: os cortes num laranja bem fraco, para não confundir com o que fica */
+.lv-corte{background:repeating-linear-gradient(135deg,rgba(240,83,28,.04) 0 6px,rgba(240,83,28,.11) 6px 7px);border-block-color:rgba(240,83,28,.18)}
+.lv-corte .ic{color:var(--acento)}
+
+/* títulos de seção dos painéis: um traço laranja antes, discreto */
+.lado h3::before,.coluna h3::before{content:"";width:3px;height:13px;border-radius:2px;background:var(--acento);align-self:center}
+
+/* o vazio: o título com um ponto de cor */
+.vazio b::before{content:"";display:block;width:42px;height:42px;margin:0 auto 14px;border-radius:50%;background:var(--grad-laranja);box-shadow:0 10px 24px rgba(240,83,28,.25)}
+
+/* as etapas numeradas, como no 18 (01 a 06) */
+.abas button .n{font-size:10.5px;font-weight:600;font-variant-numeric:tabular-nums;color:var(--suave);letter-spacing:.3px}
+.abas button.ativa .n{color:rgba(255,255,255,.7)}

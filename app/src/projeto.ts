@@ -1,6 +1,7 @@
 // O projeto aberto, como a API entrega (servidor/api.md), e o que a interface faz com ele: recarregar quando um
 // arquivo muda (eventos do servidor), mandar comandos do criador e mexer nos comentários.
 import { useCallback, useEffect, useState } from 'react'
+import { cache } from './api'
 
 export type MidiaInfo = { codigo: string; nome: string; tipo: string; formato?: string; duracao?: number; miniatura?: string; url?: string }
 export type OpcaoInfo = { midias: MidiaInfo[]; motion: { codigo: string; nome: string; previa?: string } | null }
@@ -93,12 +94,13 @@ export function palavraEm(palavras: Palavra[], t: number) {
 
 /** Um JSON do servidor relido a cada `ms` e a cada evento de projeto (o estado do Claude, a exportação). */
 export function useVivo<T>(caminho: string | null, ms = 3000) {
-  const [dados, setDados] = useState<T | null>(null)
+  const [dados, setDados] = useState<T | null>(() => (caminho ? (cache.get(caminho) as T) ?? null : null))
   const [erro, setErro] = useState(false)
   useEffect(() => {
     if (!caminho) { setDados(null); return }
     let vivo = true
-    const ler = () => fetch(`/api/${caminho}`).then((r) => (r.ok ? r.json() : Promise.reject())).then((d) => { if (vivo) { setDados(d); setErro(false) } }).catch(() => vivo && setErro(true))
+    setDados((cache.get(caminho) as T) ?? null)
+    const ler = () => fetch(`/api/${caminho}`).then((r) => (r.ok ? r.json() : Promise.reject())).then((d) => { cache.set(caminho, d); if (vivo) { setDados(d); setErro(false) } }).catch(() => vivo && setErro(true))
     ler()
     const i = setInterval(ler, ms)
     const parar = ouvirEventos(ler)

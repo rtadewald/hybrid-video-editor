@@ -136,17 +136,19 @@ export default function Presets() {
 }
 
 function CartaoPreset({ p, codigo, padrao, fora, acoes, ator }: { p?: Preset; codigo: string; padrao?: boolean; fora?: boolean; acoes?: ReactNode; ator: number }) {
-  // a receita animada em cinza; ao passar o mouse, o clipe gravado do preset (se houver) por cima
+  // a ref (o trecho do vídeo de onde o preset saiu) parada no quadro do meio; ao passar o mouse, o mock da receita
+  // anima por cima, do começo. Sem ref, o mock fica à vista e só anima no mouse.
   const [sobre, setSobre] = useState(false)
   return (
-    <div className={`preset${padrao ? ' padrao' : ''}${fora ? ' fora' : ''}`} title={p?.descricao} onMouseEnter={() => setSobre(true)} onMouseLeave={() => setSobre(false)}>
+    <div className={`preset${padrao ? ' padrao' : ''}${fora ? ' fora' : ''}${sobre ? ' sobre' : ''}`} title={p?.descricao} onMouseEnter={() => setSobre(true)} onMouseLeave={() => setSobre(false)}>
       <div className="quadro-preset">
-        <Palco receita={p?.receita} ator={ator} />
-        {sobre && p?.previa && <video src={p.previa} muted loop autoPlay playsInline />}
+        {p?.previa && <video src={`${p.previa}#t=${((p.receita?.duracao_ref ?? 2) * 0.6).toFixed(2)}`} muted playsInline preload="metadata" />}
+        {(sobre || !p?.previa) && <div className={`mock${p?.previa ? ' por-cima' : ''}`}><Palco receita={p?.receita} ator={ator} parado={!sobre} /></div>}
+        {p?.previa && <span className="selo-ref">{sobre ? 'mock' : 'ref'}</span>}
       </div>
       <span className="marcado"><Icone nome="check" /></span>
       <b>{p?.nome ?? codigo}</b>
-      <small><span className="cod">{codigo}</span>{padrao && <span>padrão</span>}</small>
+      <small><span className="cod">{codigo}</span>{padrao && <span className="padrao-tx">padrão</span>}</small>
       {acoes && <div className="botoes">{acoes}</div>}
     </div>
   )
@@ -154,11 +156,11 @@ function CartaoPreset({ p, codigo, padrao, fora, acoes, ator }: { p?: Preset; co
 
 // A prévia de um preset: um retângulo cinza por card da receita, entrando e saindo como ela manda, em laço. As medidas
 // da receita são em % da área (x e largura da largura; y e altura da altura).
-function Palco({ receita, ator }: { receita?: Receita; ator: number }) {
+function Palco({ receita, ator, parado }: { receita?: Receita; ator: number; parado?: boolean }) {
   const ref = useRef<HTMLDivElement>(null)
   useEffect(() => {
     const el = ref.current
-    if (!el || !receita?.cards?.length) return
+    if (!el || !receita?.cards?.length || parado) return
     const W = el.clientWidth, H = el.clientHeight
     const ref_ = receita.duracao_ref ?? 2
     const L = ref_ + 0.9
@@ -186,7 +188,7 @@ function Palco({ receita, ator }: { receita?: Receita; ator: number }) {
       return filho.animate(quadros, { duration: L * 1000, iterations: Infinity })
     })
     return () => anims.forEach((a) => a.cancel())
-  }, [receita, ator])
+  }, [receita, ator, parado])
   // a receita "dividida" mede na área do insert (em cima); a "vertical", no quadro inteiro
   const area = receita?.formato === 'dividida' && ator > 0 ? 1 - ator : 1
   return (

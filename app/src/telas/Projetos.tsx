@@ -6,6 +6,7 @@ import Biblioteca, { Aviso, Grupo, casa } from './Biblioteca'
 // Projetos: os vídeos em edição, com a capa 9:16, o estado e o que espera o criador. Clicar abre no Editor.
 type Projeto = { slug: string; nome: string; categoria?: string; formato?: string; estado?: string; duracao?: number; versao?: number | string; cenas?: number; pendentes?: number; capa?: string | null; atualizado?: string }
 
+// a cor do estado: em andamento (claro), entregue = esperando o criador (laranja), aprovado (verde)
 const ESTADOS: Record<string, string> = { preparado: 'Preparado', cortado: 'Cortado', inserts: 'Inserts', enriquecimento: 'Enriquecimento', entregue: 'Entregue', aprovado: 'Aprovado' }
 const rotulo = (e?: string) => (e ? ESTADOS[e] ?? e : 'Sem estado')
 
@@ -39,7 +40,7 @@ export default function Projetos() {
             <a key={p.slug || 'exemplo'} href={p.slug ? `#editor/${p.slug}` : '#editor'} className="item projeto">
               <span className="capa">
                 {p.capa && <img src={p.capa} alt="" loading="lazy" />}
-                <span className={`tag ${p.estado === 'aprovado' ? 'escura' : 'clara'}`}>{rotulo(p.estado)}</span>
+                <span className={`tag ${p.estado === 'aprovado' ? 'estado-pronto' : p.estado === 'entregue' ? 'estado-voce' : 'estado-andando'}`}>{rotulo(p.estado)}</span>
                 {(p.pendentes ?? 0) > 0 && <span className="pend" title="Comentários abertos">{p.pendentes}</span>}
               </span>
               <b>{p.nome}</b>

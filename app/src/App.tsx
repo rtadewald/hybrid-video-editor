@@ -9,7 +9,7 @@ import Transicoes from './telas/Transicoes'
 import Sons from './telas/Sons'
 import Calibragem from './telas/Calibragem'
 import Lixeira from './telas/Lixeira'
-import { useApi } from './api'
+import { aquecer, useApi } from './api'
 import { entrada } from './entrada'
 import { emCampo, useVivo } from './projeto'
 
@@ -35,6 +35,8 @@ const BIBLIOTECAS: Record<string, () => React.JSX.Element> = { projetos: Projeto
 const rota = () => { const r = location.hash.slice(1).split('/')[0]; return TELAS.includes(r) ? r : 'editor' }
 const slugDaRota = () => { const [r, s] = location.hash.slice(1).split('/'); return r === 'editor' && s ? decodeURIComponent(s) : undefined }
 
+aquecer(['projetos', 'banco', 'catalogo', 'encaixe', 'presets', 'motions', 'transicoes', 'sons', 'trilhas', 'luts', 'lixeira'])
+
 export default function App() {
   const [tela, setTela] = useState(rota)
   const [slug, setSlug] = useState(() => slugDaRota() ?? lerAbertos()[0])
@@ -55,7 +57,14 @@ export default function App() {
     }
     addEventListener('keydown', tecla); return () => removeEventListener('keydown', tecla)
   }, [])
-  useLayoutEffect(() => { if (janela.current) entrada(janela.current, 120) }, [tela])
+  // a entrada: a casca inteira só ao abrir o app; ao trocar de tela, só a página (a lateral fica parada)
+  const pagina = useRef<HTMLDivElement>(null)
+  const primeira = useRef(true)
+  useLayoutEffect(() => {
+    const alvo = primeira.current ? janela.current : pagina.current
+    primeira.current = false
+    if (alvo) entrada(alvo, primeira.current ? 120 : 0)
+  }, [tela])
   const c = claude.dados
   const editando = c?.estado === 'editando'
   const nome = (s: string) => resumos?.find((r) => r.slug === s)?.nome ?? s
@@ -93,7 +102,7 @@ export default function App() {
           <i className="ponto" /><span>{editando ? <>Claude editando{c?.detalhe && <small> · {c.detalhe}</small>}</> : claude.erro ? 'Servidor fora do ar' : 'Claude parado'}</span>
         </span>
       </nav>
-      <div className="pagina">
+      <div className="pagina" ref={pagina}>
         {tela === 'editor' ? <Editor key={slug ?? 'nenhum'} slug={slug} /> : (() => { const Tela = BIBLIOTECAS[tela]; return <Tela key={tela} /> })()}
       </div>
     </div>

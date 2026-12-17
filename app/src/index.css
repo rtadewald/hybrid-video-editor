@@ -18,6 +18,11 @@
     radial-gradient(70% 80% at 5% 10%,#a9e94e 0%,rgba(169,233,78,0) 70%),
     radial-gradient(80% 90% at 100% 100%,#0f6a50 0%,rgba(15,106,80,0) 70%),
     linear-gradient(160deg,#7fd94a 0%,#41c35a 45%,#1d9a58 100%);
+  --acento-tx:#c2410c; --acento-claro:rgba(240,83,28,.1); --acento-anel:rgba(240,83,28,.32);
+  --verde-claro:rgba(31,157,85,.11); --verde-tx:#15803d;
+  /* as disposições, em tons de giz (a mesma cor na linha das cenas e na linha do tempo) */
+  --d-full:#ffffff; --d-dividida:#dfe8f7; --d-dividida-tx:#3a5a8c; --d-canto:#e9e2f7; --d-canto-tx:#5e4a8a;
+  --d-cheia:#dcefe3; --d-cheia-tx:#2f6b47; --d-motion:#f6ecd2; --d-motion-tx:#7a5a12; --d-comentario:#f6e2da; --d-comentario-tx:#8a4330;
   --raio:24px; --fonte:"Inter",system-ui,sans-serif;
 }
 *{box-sizing:border-box;margin:0;padding:0}
@@ -270,10 +275,11 @@ h2{font-size:17px;font-weight:500;letter-spacing:-.2px}
 
 /* entrada: cada bloco surge com um fade leve, um de cada vez; o de dentro vem logo atrás */
 .surge{opacity:0}
-.surge.entra{animation:surge .7s cubic-bezier(.2,.7,.2,1) both}
+.surge.entra{animation:surge .35s ease-out both}
 .surge.entra.bloco{animation-name:surge-bloco}
-@keyframes surge{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
-@keyframes surge-bloco{from{opacity:0;translate:0 10px;filter:blur(3px)}to{opacity:1;translate:0 0;filter:none}}
+/* só a opacidade: nada se desloca ao trocar de tela (o que está no lugar fica no lugar) */
+@keyframes surge{from{opacity:0}to{opacity:1}}
+@keyframes surge-bloco{from{opacity:0}to{opacity:1}}
 @media (prefers-reduced-motion:reduce){.surge{opacity:1}.surge.entra{animation:none}}
 
 @media (max-width:1400px){

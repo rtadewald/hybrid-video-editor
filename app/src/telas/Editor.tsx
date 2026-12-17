@@ -224,8 +224,8 @@ export default function Editor({ slug }: { slug?: string | null }) {
   const topo = (
     <header className="e-topo" data-surge>
       <nav className="abas">
-        {ETAPAS.map(([id, rotulo, ic]) => (
-          <button key={id} className={etapa === id ? 'ativa' : ''} onClick={() => setEtapa(id)}><Icone nome={ic} />{rotulo}</button>
+        {ETAPAS.map(([id, rotulo, ic], i) => (
+          <button key={id} className={etapa === id ? 'ativa' : ''} onClick={() => setEtapa(id)}><span className="n">{String(i + 1).padStart(2, '0')}</span><Icone nome={ic} />{rotulo}</button>
         ))}
       </nav>
       {d && (
@@ -239,8 +239,8 @@ export default function Editor({ slug }: { slug?: string | null }) {
             </select>
           )}
           {exportacao?.estado === 'pronta' && exportacao.arquivo
-            ? <a className="btn-preto" href={exportacao.arquivo} target="_blank" rel="noreferrer" title="Exportar de novo: clique com Alt" onClick={(e) => { if (e.altKey) { e.preventDefault(); exportar() } }}><Icone nome="exportar" />Abrir o MP4</a>
-            : <button className="btn-preto" disabled={rodando} onClick={exportar} title={exportacao?.erro ?? ''}>
+            ? <a className="btn-preto btn-acao pronto" href={exportacao.arquivo} target="_blank" rel="noreferrer" title="Exportar de novo: clique com Alt" onClick={(e) => { if (e.altKey) { e.preventDefault(); exportar() } }}><Icone nome="exportar" />Abrir o MP4</a>
+            : <button className="btn-preto btn-acao" disabled={rodando} onClick={exportar} title={exportacao?.erro ?? ''}>
                 <Icone nome="exportar" />{rodando ? `Exportando ${Math.round((exportacao?.progresso ?? 0) * 100)}%` : exportacao?.estado === 'erro' ? 'Exportar (falhou)' : 'Exportar'}
               </button>}
         </div>
@@ -414,7 +414,7 @@ export default function Editor({ slug }: { slug?: string | null }) {
   )
   const fComs: Faixa = ['Comentários', coms.map((c) => <span key={c.id} className={`marco${c.resolvido ? ' feito' : ''}`} style={{ left: pct(c.t) }} title={c.texto}><Icone nome="comentario" /></span>), 'f-coms']
   const fCenas: Faixa = ['Cenas', cenas.map((c) => (
-    <span key={c.n} className={`seg${c.n === atual?.n ? ' ativo' : ''}${c.tipo ? ' com-insert' : ''}`} style={{ left: pct(c.ini), width: `calc(${pct(c.fim - c.ini)} - 4px)` }}>{c.n}</span>
+    <span key={c.n} className={`seg d-${c.efetiva?.disposicao ?? c.disposicao}${c.n === atual?.n ? ' ativo' : ''}${c.tipo ? ' com-insert' : ''}`} style={{ left: pct(c.ini), width: `calc(${pct(c.fim - c.ini)} - 4px)` }}>{c.n}</span>
   )), 'f-cenas']
   const fFala = (rotulo = 'Fala'): Faixa => [rotulo, (
     <svg viewBox={`0 0 ${duracao || 1} 20`} preserveAspectRatio="none">
