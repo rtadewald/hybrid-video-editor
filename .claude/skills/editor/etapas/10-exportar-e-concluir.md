@@ -1,0 +1,44 @@
+# 10 · Export and wrap up
+
+## Export (only when he asks)
+
+Approving is not asking for the export. When he asks:
+
+```bash
+uv run servidor/exportar.py <slug>        # or the app's Exportar button
+```
+
+With the app (:5240) and the server (:8724) up: it photographs `render.html?projeto=<slug>` frame by frame in 4K (the
+same drawing as the preview), mixes the audio at −14 LUFS and writes `projetos/<slug>/final/<slug>.mp4`; progress in
+`projetos/<slug>/exportacao.json`. If the project changed after the version he approved, warn and ask first. Deliver the
+path and `open -R "<arquivo>"`. Check free disk space (`df -h .`) before a long video.
+
+⏳ not in the 24 yet: the transcript `.md` beside the final, exporting the outputs (body + endings, CTAs) and the
+entrances/LUT in the export (the 19's `render.py --final --saidas` and `encaixar.py` are the model).
+
+## Approved (only when he says)
+
+`ed <slug> estado aprovado`. The approved project becomes an example of the heuristic (spec §5): each scene with its
+direction, preset, sounds, entrance and `trocado de X` where he swapped an alternative or a preset by hand.
+⏳ not in the 24 yet: turning an approved 24 project into a Calibragem example (`biblioteca/exemplos/<id>.json` with its
+REF code, read by `/api/calibragem`; the 19's `calibragem.py de-projeto` is the model). Until then, tell him it is
+approved but not yet in the Calibragem.
+
+## Learnings (in the final message)
+
+The goal is a skill that is **better and shorter** for the next video, not a pile of cases.
+
+1. Gather what happened: the comments of every version (`ed <slug> comentarios` and `comentarios.json`, resolved
+   included), what he changed by hand (`ed <slug> historico`, `autor: criador`), what he said in the chat, what you
+   fixed yourself.
+2. Find the cause of each error, grouping those with the same cause: missing from the skill; in the skill and not
+   followed (not clear, or not where the decision happens); a tool defect; a new taste.
+3. Propose the rewrite: **the principle, not the case** — written for an agent without this conversation (no project
+   name, no words of the speech, no comment ids); remove what no longer holds or became code; merge repeats. Execution
+   rules go to the step's file in `etapas/`; **direction is learned from the examples** (the approved video itself), so
+   only a principle that repeats across videos goes to `03-direcao.md`.
+4. Show him, in one message (the list in the body, never before a question box): each specific error (what went wrong,
+   the cause, the general rule) and where it goes. Save only what he approves.
+
+Also: improve the description and the tag of the bank items this video used (`biblioteca/banco/<id>/item.json`: what
+appears and what it illustrated; one tag from the existing ones), so they can be found again.

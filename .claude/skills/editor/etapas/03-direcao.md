@@ -1,0 +1,116 @@
+# 03 · Direction (phase 1: the inserts layer)
+
+You write **what appears on screen at each moment of the cut speech**: the inserts layer of spec §3. No preset, sound,
+entrance or decoration here: that is phase 2 (`05-enriquecimento.md`). There are no per-category direction guides: the
+direction comes from the **approved examples of the video's category** in the Calibragem.
+
+```bash
+uv run ferramentas/ed.py <slug> trava ligar "direção"
+uv run ferramentas/cortes.py ver <slug>        # the cut speech
+```
+
+## 1. Read the examples — the light view only
+
+Each example is `biblioteca/exemplos/<id>.json` (also `GET :8724/api/calibragem`), with `categoria` (`VSL` or
+`Reels/Ad`), the code REF-… (in `biblioteca/codigos.json`) and `cenas` [{n, fala, disposicao, tipo, aparece (what to
+insert: what appears and the effect), insert (the media actually used), midias, motion, preset, texto_na_tela, zoom_ator,
+camera, duracao, ini, fim}]; beside it, `exemplos/<id>/roteiro.md` (the same direction in running text). Category of the
+project → examples: `vsl` → `VSL`; facecam, voiceover, nativo, ad, cta → `Reels/Ad`.
+
+In the direction you read **only fala + disposição + tipo + aparece/insert** of each scene. Preset, sounds, entrance,
+on-screen text and zoom are noise at this point: don't load them. Run this (from the 24's root; the category, then
+optional terms that filter by speech or intent — the kind of moment: `ferramenta`, `nome`, `prova`, `lista`, `preço`…):
+
+```bash
+python3 - 'Reels/Ad' [termos…] <<'PY'
+import glob, json, sys
+cat, termos = sys.argv[1], [t.lower() for t in sys.argv[2:]]
+ref = {v['id']: k for k, v in json.load(open('biblioteca/codigos.json')).items() if v['tipo'] == 'exemplo'}
+for f in sorted(glob.glob('biblioteca/exemplos/*.json')):
+    e, i = json.load(open(f)), f.rsplit('/', 1)[1][:-5]
+    if e.get('categoria') != cat:
+        continue
+    print(f"\n## {ref.get(i)} · {e['nome']}")
+    for c in e['cenas']:
+        linha = (f"{ref.get(i)}·p{c['n']} [{c.get('disposicao')} · {c.get('tipo') or '—'}: {c.get('aparece') or '—'}"
+                 f" | usado: {c.get('insert') or '—'}] \"{c['fala']}\"")
+        if not termos or any(t in linha.lower() for t in termos):
+            print(linha)
+PY
+```
+
+Read **all** examples of the category without terms once (a long VSL: at least its first ~80 scenes and the offer), then
+query by terms for each kind of moment. Note the 2–3 most similar to this video (style, kind of proof, length).
+
+## 2. Model each sentence on a similar moment
+
+Split the speech into scenes, one per change of what appears. For each, find how a similar moment was solved (same kind
+of speech: hook, tool name, proof, list, opinion, price, CTA) and model on it: the same disposição, the same kind of
+insert, the same kind of material. Cite the scene you modeled on (`REF-47·p3`) in the recommended option's `nota`, with
+the why in a few words. **Invent only when nothing similar exists**, and say which scenes at delivery.
+
+## 3. Write the inserts layer, then apply it
+
+Think in the format of spec §3 (it is how you explain a scene to the creator):
+
+```
+#1 [Canto · vídeo oficial: o agente abre o Mail e escreve o e-mail sozinho]
+"A OpenAI acabou de lançar uma IA que usa o seu computador mais rápido do que você."
+#2 [Full ator]
+"O nome dela é"
+#3 [Motion tela cheia · lettering: «Skydive»]
+"Skydive."
+```
+
+and write it as `projetos/<slug>/direcao.json`:
+
+```json
+{"cenas": [
+ {"palavras": ["w00000", "w00012"], "disposicao": "canto", "tipo": "video-oficial",
+  "aparece": "o agente abre o Mail e escreve o e-mail sozinho",
+  "opcoes": [{"midias": ["BAN-3265.6"], "nota": "como REF-47·p18: a ferramenta na tela, provando"}]},
+ {"palavras": ["w00013", "w00015"], "disposicao": "full-ator"},
+ {"palavras": ["w00016", "w00016"], "disposicao": "motion-tela-cheia", "tipo": "lettering",
+  "aparece": "o nome Skydive sozinho na tela", "opcoes": [{"motion": "MOT-118", "campos": {"texto": "Skydive"}}]}
+]}
+```
+
+```bash
+uv run ferramentas/ed.py <slug> cenas aplicar projetos/<slug>/direcao.json
+uv run ferramentas/ed.py <slug> cenas          # check: every word covered, times, disposições
+```
+
+- Scene keys: `palavras` [first, last] (in order, no overlap, covering the whole cut speech), `disposicao`, `tipo`,
+  `aparece`, `opcoes`. `opcoes` may stay empty here and be filled in `04-inserts.md`; `validar` lists what is missing.
+- `disposicao` and `tipo` come from `ed catalogo`. `full-ator` has no tipo and no option.
+- `aparece` (PT-BR, he reads it): what happens on screen, concretely and in order — the exact material when you know it
+  (the site, the screen, the moment of the film, the detail that matters), not the layout the disposição already says.
+  Vague (`uma notícia sobre…`) becomes a search in the dark.
+- **Lettering and elements that carry content** (the tool's name, the follower's question) belong to this layer (a
+  `lettering` scene, MOT-118 `lettering-palavras`, the default). Tarja and decorative highlight belong to phase 2.
+- Fixing one scene afterwards: `cena N disposicao|tipo|aparece|palavras|inicio|dividir|juntar` (`ed ajuda`).
+
+## The disposições
+
+`dividida-50-50` is the default split (insert on top, him below). **`dividida-70-30` was rejected by the creator**: don't
+use it unless he asks. `canto` and `caixa` put the proof on the whole screen with him small; `insert-tela-cheia` and
+`motion-tela-cheia` without him; `comentario` (the follower's card) ⏳ still open in spec §9 — confirm with him before
+using it. The tabela de encaixe decides which media fit each one (a portrait media has no line in `dividida-50-50`).
+
+## General principles (the examples carry the taste)
+
+- **Every sentence proven on screen with something real**, chosen for it, at the instant the thing happens. If you must
+  explain why the visual fits the sentence, it is wrong. He stays on camera for what is his: opinion, turn, call to action.
+- **The cited detail big and readable** on a phone, when it is said (a number, a name, a line).
+- **Tool or brand mentioned → the brand itself** on the word: the product in use, the official video, the site; the name,
+  when introduced, as lettering alone on screen, the page after.
+- **Real before motion**: real video > page > motion. Motion is for the abstract (concept, numbers, comparison); apps and
+  AI at work are shown for real.
+- **The Claude shown is the desktop app** (white screen) or MOT-128 `claude-code-app`; never the black terminal or a
+  generic prompt box.
+- **Pacing**: change screens at the end of a sentence or at a pause, never mid-word; one idea per screen; never the same
+  material twice in a row; a list, one item per word; a long sentence over one recording, cut between its moments.
+- A lettering or card scene starts on the word itself; nothing appears before it is said.
+- Truthful: no generated image pretending to be a product, no invented numbers.
+
+Then update the lock (`trava ligar "inserts 0/N"`) and go to `04-inserts.md`.

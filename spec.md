@@ -51,7 +51,9 @@ meio; ajuste pequeno custando um render; o projeto pesado em vídeo longo.
 7. **Exportar:** o MP4 4K sai quando o criador pedir, com o mesmo desenho da prévia.
 8. **Concluir:** o vídeo aprovado vira exemplo da heurística (§5).
 
-⏳ Os passos finos de cada etapa serão definidos com calma, etapa por etapa (pedido de Rodrigo).
+✅ Os passos de cada etapa estão na skill do 24 (`.claude/skills/editor/`: o `SKILL.md` curto e um `etapas/NN-*.md` por
+etapa, no molde do 19), 17/12; a direção sai dos exemplos da Calibragem da categoria (sem guias por categoria). ⏳ Os
+finos seguem sendo ajustados com o uso, etapa por etapa.
 
 ### 2.3 Catálogo fechado de encaixe
 
