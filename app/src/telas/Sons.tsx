@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import Icone from '../Icone'
 import { useApi } from '../api'
-import Biblioteca, { Aviso, Grupo, casa, segundos } from './Biblioteca'
+import Biblioteca, { Aviso, Grupo, casa, segundos, Cod } from './Biblioteca'
 
 // Sons (com as Trilhas): duas abas no filtro; uma lista com play/pause (um só <audio> para a tela), o nome, o código e
 // a duração. Nos sons de apoio, a família (Clique, Whoosh…) filtra também.
@@ -50,7 +50,7 @@ export default function Sons() {
               <b>{s.nome}</b>
               {(s.familia ?? s.clima) && <span className="tag clara">{s.familia ?? s.clima}</span>}
               {s.bpm ? <small>{Math.round(s.bpm)} bpm</small> : null}
-              <span className="cod">{s.codigo}</span>
+              <Cod c={s.codigo} nome={s.nome} />
               <small>{segundos(s.duracao)}</small>
             </li>
           ))}

@@ -1,70 +1,207 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import Icone from '../Icone'
 import { useApi } from '../api'
-import Biblioteca, { Aviso, casa } from './Biblioteca'
+import { tempo } from '../projeto'
+import Biblioteca, { Aviso, Cod, Grupo, casa } from './Biblioteca'
 
-// Calibragem: os exemplos da heurística (spec §5), um vídeo aprovado decomposto cena a cena. À esquerda, os exemplos;
-// no centro, a decomposição do escolhido: a fala, a disposição, o insert, o preset, os sons, a entrada e o "trocado de".
-type Som = string | { som?: string; codigo?: string; nome?: string; palavra?: string; em?: string }
-type CenaEx = { n?: number; fala?: string; disposicao?: string; tipo?: string | null; insert?: string; aparece?: string; midia?: string | string[]; midias?: string[]; motion?: string; preset?: string | null; sons?: Som[] | string; entrada?: string | null; trocado_de?: string | null }
-type Exemplo = { id?: string; slug?: string; nome?: string; titulo?: string; origem?: string; formato?: string; categoria?: string; cenas?: CenaEx[] }
-
-const idDe = (e: Exemplo, i: number) => e.id ?? e.slug ?? String(i)
-const nomeDe = (e: Exemplo, i: number) => e.nome ?? e.titulo ?? e.slug ?? e.id ?? `Exemplo ${i + 1}`
-const lista = (v: unknown) => (Array.isArray(v) ? v : v ? [v] : []) as unknown[]
-const sons = (s: CenaEx['sons']) => lista(s).map((x) => typeof x === 'string' ? x : [(x as { nome?: string; som?: string; codigo?: string }).nome ?? (x as { som?: string }).som ?? (x as { codigo?: string }).codigo, (x as { palavra?: string; em?: string }).em ?? (x as { palavra?: string }).palavra].filter(Boolean).join(' em ')).join(' · ')
-const insert = (c: CenaEx) => {
-  const o_que = c.aparece ?? c.insert
-  const cods = [...lista(c.midias ?? c.midia), ...lista(c.motion)].join(', ')
-  return [c.tipo, cods, o_que].filter(Boolean).join(' · ')
+// Calibragem (spec §5): os vídeos aprovados que ensinam a direção, como no 18/19. Os filtros são as categorias; os
+// vídeos, cartões com a capa 9:16 (como os projetos). O clique abre o vídeo num modal: o vídeo à esquerda, o trecho sob
+// a agulha decomposto no meio (a fala, o que inserir, o insert usado, a disposição, as mídias, o preset), a direção em
+// texto corrido à direita (o roteiro.md, com o trecho atual marcado) e, embaixo, a linha do tempo com as cenas na cor
+// da disposição, os elementos e a fala. Só leitura: o exemplo é o que foi aprovado. Cada exemplo tem o seu código
+// (REF-47) e cada cena também (REF-47·p3), copiáveis para citar no chat.
+type CenaEx = {
+  n: number; fala?: string; disposicao?: string; tipo?: string | null; aparece?: string; insert?: string; midias?: string[]
+  motion?: string; preset?: string | null; ini?: number; fim?: number; duracao?: number; quadro?: string; texto_na_tela?: string[]
+  zoom_ator?: string; camera?: string
 }
+type Elemento = { ini: number; fim: number; texto: string }
+type Exemplo = {
+  id: string; codigo?: string; nome: string; categoria?: string; formato?: string; origem?: string; duracao?: number; miniatura?: string
+  video?: string; palavras?: string; roteiro?: string | null; cenas: CenaEx[]; elementos?: Elemento[]
+}
+type Palavra = { id: string; texto: string; inicio: number; fim: number }
+
+const DISP: Record<string, string> = {
+  'full-ator': 'Full ator', 'dividida-50-50': 'Dividida 50/50', 'dividida-70-30': 'Dividida 70/30', caixa: 'Caixa', canto: 'Canto',
+  'insert-tela-cheia': 'Insert tela cheia', 'motion-tela-cheia': 'Motion tela cheia', comentario: 'Comentário',
+}
+const SEM = 'Sem categoria'
 
 export default function Calibragem() {
-  const api = useApi<Exemplo[] | Record<string, Exemplo>>('calibragem')
-  const exemplos = useMemo(() => { const d = api.dados; return !d ? [] : Array.isArray(d) ? d : Object.entries(d).map(([id, e]) => ({ id, ...e })) }, [api.dados])
-  const [aberto, setAberto] = useState<string | null>(null)
+  const api = useApi<Exemplo[]>('calibragem')
+  const exemplos = useMemo(() => api.dados ?? [], [api.dados])
+  const [cat, setCat] = useState('todas')
   const [busca, setBusca] = useState('')
-  const sel = exemplos.find((e, i) => idDe(e, i) === aberto) ?? exemplos[0]
-  const cenas = (sel?.cenas ?? []).filter((c) => casa(busca, c.fala, c.disposicao, insert(c), c.preset, sons(c.sons), c.entrada, c.trocado_de))
+  const [aberto, setAberto] = useState<string | null>(null)
+  const cats = [...new Set(exemplos.map((e) => e.categoria ?? SEM))].sort()
+  const itens = exemplos
+    .filter((e) => cat === 'todas' || (e.categoria ?? SEM) === cat)
+    .filter((e) => casa(busca, e.nome, e.codigo, e.categoria, ...e.cenas.map((c) => c.fala)))
+  const sel = exemplos.find((e) => e.id === aberto)
 
   const filtros = (
-    <div className="grupo lista-exemplos">
-      <small>Exemplos</small>
-      {exemplos.length === 0 && <button className="filtro" disabled><span>{api.carregando ? 'Carregando…' : 'Nenhum ainda'}</span></button>}
-      {exemplos.map((e, i) => (
-        <button key={idDe(e, i)} className={`filtro${e === sel ? ' ativo' : ''}`} onClick={() => setAberto(idDe(e, i))}>
-          <span>{nomeDe(e, i)}</span>
-          <small>{[e.categoria ?? e.origem, e.formato, `${e.cenas?.length ?? 0} cenas`].filter(Boolean).join(' · ')}</small>
-        </button>
-      ))}
-    </div>
+    <Grupo titulo="Categoria" valor={cat} onValor={setCat}
+      opcoes={[['todas', 'Todas', exemplos.length], ...cats.map((c): [string, string, number] => [c, c, exemplos.filter((e) => (e.categoria ?? SEM) === c).length])]} />
   )
-
   return (
     <Biblioteca titulo="Calibragem" filtros={filtros} busca={busca} onBusca={setBusca}>
-      <Aviso estado={api} total={exemplos.length} vazio="Os vídeos aprovados viram exemplos aqui, cena por cena: a fala, a disposição, o insert, o preset e o que o criador trocou." />
-      {sel && (cenas.length === 0 ? (
-        <div className="vazio" data-surge><b>{busca ? 'Nada com essa busca' : 'Exemplo sem cenas'}</b><span>{busca ? 'Tente outra palavra.' : 'Este exemplo ainda não foi decomposto.'}</span></div>
-      ) : (
-        <section className="painel bloco-tabela" data-surge>
-          <table className="tabela">
-            <thead><tr><th>Cena</th><th>Fala</th><th>Disposição</th><th>Insert</th><th>Preset</th><th>Sons</th><th>Entrada</th><th>Trocado de</th></tr></thead>
-            <tbody>
-              {cenas.map((c, i) => (
-                <tr key={i}>
-                  <td><span className="num">{c.n ?? i + 1}</span></td>
-                  <td className="fala">{c.fala ? `“${c.fala}”` : <span className="tenue">—</span>}</td>
-                  <td>{c.disposicao ?? <span className="tenue">—</span>}</td>
-                  <td>{insert(c) || <span className="tenue">—</span>}</td>
-                  <td>{c.preset ?? <span className="tenue">—</span>}</td>
-                  <td>{sons(c.sons) || <span className="tenue">—</span>}</td>
-                  <td>{c.entrada ?? <span className="tenue">—</span>}</td>
-                  <td className={c.trocado_de ? 'trocado' : ''}>{c.trocado_de ?? <span className="tenue">—</span>}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </section>
-      ))}
+      <Aviso estado={api} total={itens.length} filtrado={exemplos.length > 0} vazio="Os vídeos aprovados viram exemplos aqui, cena por cena." />
+      {itens.length > 0 && (
+        <div className="grade retrato" data-surge>
+          {itens.map((e) => (
+            <button key={e.id} className="item projeto" onClick={() => setAberto(e.id)}>
+              <span className="capa">
+                {e.miniatura && <img src={e.miniatura} alt="" loading="lazy" />}
+                <span className="tag estado-pronto">Aprovado</span>
+              </span>
+              <b>{e.nome}</b>
+              <span className="linha-meta"><Cod c={e.codigo} nome={e.nome} /><small>{[e.categoria, e.duracao ? tempo(e.duracao) : null, `${e.cenas.length} cenas`].filter(Boolean).join(' · ')}</small></span>
+            </button>
+          ))}
+        </div>
+      )}
+      {sel && <ModalExemplo ex={sel} onFechar={() => setAberto(null)} />}
     </Biblioteca>
+  )
+}
+
+function ModalExemplo({ ex, onFechar }: { ex: Exemplo; onFechar: () => void }) {
+  const video = useRef<HTMLVideoElement>(null)
+  const roteiroRef = useRef<HTMLDivElement>(null)
+  const pista = useRef<HTMLDivElement>(null)
+  const [t, setT] = useState(0)
+  const [tocando, setTocando] = useState(false)
+  const [palavras, setPalavras] = useState<Palavra[]>([])
+  const dur = ex.duracao || ex.cenas[ex.cenas.length - 1]?.fim || 1
+  // a linha do tempo abre mostrando ~40 s por tela (os rótulos das cenas legíveis); ⌘+roda aproxima ou afasta
+  const [zoom, setZoom] = useState(() => Math.max(1, dur / 40))
+  useEffect(() => {
+    if (!ex.palavras) return
+    fetch(ex.palavras).then((r) => r.json()).then((d) => setPalavras(d.palavras ?? [])).catch(() => {})
+  }, [ex.palavras])
+  const atual = ex.cenas.find((c) => t >= (c.ini ?? 0) && t < (c.fim ?? 0)) ?? ex.cenas[0]
+  const idx = atual ? ex.cenas.indexOf(atual) : 0
+  // o roteiro em blocos, um por "## Trecho N" (o trecho N é a cena N)
+  const blocos = useMemo(() => (ex.roteiro ?? '').split(/\n(?=## Trecho )/).filter((b) => b.startsWith('## Trecho')), [ex.roteiro])
+  const ir = (s: number) => { const v = video.current; if (v) v.currentTime = Math.max(0, s) + 0.01; setT(s) }
+  const irCena = (i: number) => { const c = ex.cenas[Math.max(0, Math.min(ex.cenas.length - 1, i))]; if (c?.ini != null) ir(c.ini) }
+  const alternar = () => { const v = video.current; if (!v) return; if (v.paused) v.play().catch(() => {}); else v.pause() }
+  useEffect(() => {
+    const tecla = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onFechar()
+      else if (e.key === ' ') { e.preventDefault(); alternar() }
+      else if (e.key === 'ArrowRight') { e.preventDefault(); irCena(idx + 1) }
+      else if (e.key === 'ArrowLeft') { e.preventDefault(); irCena(idx - 1) }
+    }
+    addEventListener('keydown', tecla)
+    return () => removeEventListener('keydown', tecla)
+  })
+  // o bloco do roteiro e a cena da linha do tempo acompanham a agulha
+  useEffect(() => {
+    roteiroRef.current?.querySelector('.md-agora')?.scrollIntoView({ block: 'nearest', behavior: 'smooth' })
+    pista.current?.querySelector('.ex-cena.ativo')?.scrollIntoView({ inline: 'nearest', block: 'nearest', behavior: 'smooth' })
+  }, [atual?.n])
+  const pct = (s: number) => `${(s / dur) * 100}%`
+  const buscar = (e: React.MouseEvent<HTMLDivElement>) => {
+    const r = e.currentTarget.getBoundingClientRect()
+    ir(((e.clientX - r.left) / r.width) * dur)
+  }
+  const passo = dur / zoom > 300 ? 60 : dur / zoom > 100 ? 15 : dur / zoom > 20 ? 5 : 1
+  const marcas = Array.from({ length: Math.floor(dur / passo) + 1 }, (_, i) => i * passo).filter((m) => m < dur - passo / 3)
+  const codCena = (c: CenaEx) => ex.codigo ? `${ex.codigo}·p${c.n}` : undefined
+
+  return (
+    <div className="modal-fundo" onClick={onFechar}>
+      <div className="painel modal-exemplo" onClick={(e) => e.stopPropagation()}>
+        <header className="ex-topo">
+          <h2>{ex.nome}</h2>
+          <Cod c={ex.codigo} nome={ex.nome} />
+          <span className="tag estado-pronto">Aprovado</span>
+          {ex.categoria && <span className="tag clara">{ex.categoria}</span>}
+          <span className="sub">{ex.cenas.length} cenas · {tempo(dur)}</span>
+          <button className="icone-btn" title="Fechar (Esc)" onClick={onFechar}><Icone nome="fechar" /></button>
+        </header>
+        <div className="ex-corpo">
+          <div className="ex-video">
+            <div className="quadro" onClick={alternar}>
+              <video ref={video} src={ex.video} playsInline onTimeUpdate={(e) => setT(e.currentTarget.currentTime)} onPlay={() => setTocando(true)} onPause={() => setTocando(false)} />
+              {!tocando && <span className="ex-play"><Icone nome="tocar" /></span>}
+            </div>
+            <div className="ex-controle">
+              <button title="Trecho anterior (←)" onClick={() => irCena(idx - 1)}><Icone nome="seta" className="esq" /></button>
+              <button className="tocar" title="Tocar (espaço)" onClick={alternar}>{tocando ? <span className="pausa"><i /><i /></span> : <Icone nome="tocar" />}</button>
+              <button title="Próximo trecho (→)" onClick={() => irCena(idx + 1)}><Icone nome="seta" className="dir" /></button>
+              <span className="relogio">{tempo(t)} <small>/ {tempo(dur)}</small></span>
+            </div>
+          </div>
+          {atual && (
+            <section className="ex-trecho">
+              <header>
+                <h3>Trecho {atual.n}</h3>
+                <Cod c={codCena(atual)} nome={`trecho ${atual.n} de ${ex.nome}`} />
+                <span className="quando">{tempo(atual.ini ?? 0, true)} → {tempo(atual.fim ?? 0, true)} · {(atual.duracao ?? 0).toFixed(1).replace('.', ',')} s</span>
+              </header>
+              <div className="ex-chips">
+                <span className={`chip-disp d-${atual.disposicao}`}>{DISP[atual.disposicao ?? ''] ?? atual.disposicao}</span>
+                {atual.tipo && <span className="tag clara">{atual.tipo}</span>}
+                {atual.midias?.map((m) => <Cod key={m} c={m} />)}
+                {atual.motion && <Cod c={atual.motion} />}
+                {atual.preset && <Cod c={atual.preset} />}
+              </div>
+              <dl className="ex-campos">
+                <dt>Transcrição</dt><dd className="fala-ex">“{atual.fala}”</dd>
+                {atual.aparece && <><dt>{atual.disposicao === 'full-ator' ? 'O ator' : 'O que inserir'}</dt><dd>{atual.aparece}</dd></>}
+                {atual.insert && <><dt>Insert usado</dt><dd>{atual.insert}</dd></>}
+                {atual.texto_na_tela && <><dt>Texto na tela</dt><dd>{atual.texto_na_tela.join(' · ')}</dd></>}
+                {atual.camera && <><dt>Câmera</dt><dd>{atual.camera}</dd></>}
+              </dl>
+              {atual.quadro && atual.disposicao !== 'full-ator' && <img className="ex-quadro" src={atual.quadro} alt="" />}
+            </section>
+          )}
+          <section className="ex-roteiro">
+            <header><h3>Direção</h3><small>o roteiro aprovado, em texto corrido</small></header>
+            <div className="md" ref={roteiroRef}>
+              {blocos.length === 0 && <p className="tenue">Sem o texto corrido da direção.</p>}
+              {blocos.map((b, i) => {
+                const c = ex.cenas[i]
+                return (
+                  <div key={i} className={`md-bloco${c && c === atual ? ' md-agora' : ''}`} onClick={() => c?.ini != null && ir(c.ini)}>
+                    {b.trim().split('\n').map((l, j) => {
+                      if (j === 0) return <b key={j} className="md-titulo">{l.replace(/^## /, '')}</b>
+                      const m = /^\*\*(.+?):\*\*\s*(.*)$/.exec(l)
+                      return m ? <p key={j}><i>{m[1]}</i> {m[2]}</p> : l.trim() ? <p key={j}>{l}</p> : null
+                    })}
+                  </div>
+                )
+              })}
+            </div>
+          </section>
+        </div>
+        <div className="ex-linha">
+          <div className="ex-rotulos"><span /><span>Cenas</span><span>Elementos</span><span>Fala</span></div>
+          <div className="ex-rolagem" onWheel={(e) => { if (e.metaKey || e.ctrlKey) { e.preventDefault(); setZoom((z) => Math.min(40, Math.max(1, z * (e.deltaY < 0 ? 1.25 : 0.8)))) } }}>
+            <div className="ex-pista" ref={pista} style={{ width: `${zoom * 100}%` }} onClick={buscar}>
+              <div className="regua">{marcas.map((m) => <span key={m} style={{ left: pct(m) }}>{tempo(m)}</span>)}</div>
+              <div className="faixa">
+                {ex.cenas.map((c) => (
+                  <span key={c.n} className={`ex-cena d-${c.disposicao}${c === atual ? ' ativo' : ''}`} style={{ left: pct(c.ini ?? 0), width: `calc(${pct((c.fim ?? 0) - (c.ini ?? 0))} - 2px)` }}
+                    title={`${c.n} · ${DISP[c.disposicao ?? ''] ?? c.disposicao}${c.aparece ? ` · ${c.aparece}` : ''}`}>
+                    {DISP[c.disposicao ?? ''] ?? c.disposicao}
+                  </span>
+                ))}
+              </div>
+              <div className="faixa">
+                {(ex.elementos ?? []).map((e, i) => <span key={i} className="ex-el" style={{ left: pct(e.ini), width: `calc(${pct(e.fim - e.ini)} - 2px)` }} title={e.texto}>{e.texto}</span>)}
+              </div>
+              <div className="faixa">
+                {palavras.map((w) => <span key={w.id} className={`ex-palavra${t >= w.inicio && t < w.fim ? ' agora' : ''}`} style={{ left: pct(w.inicio), width: pct(w.fim - w.inicio) }}>{w.texto}</span>)}
+              </div>
+              <div className="agulha" style={{ left: pct(t) }} />
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
   )
 }

@@ -10,6 +10,7 @@
     uv run ferramentas/ed.py <slug> cena 4 disposicao dividida-70-30
     uv run ferramentas/ed.py <slug> cena 4 midia BAN-110
     uv run ferramentas/ed.py <slug> desfazer
+    uv run ferramentas/ed.py codigo BAN-080 REF-47·p3   o que é cada código citado
     uv run ferramentas/ed.py ajuda            todos os comandos
 
 Um valor fora do catálogo é recusado (código de saída 1) com as opções válidas. Os comandos moram em `motor/comandos.py`.
@@ -35,6 +36,9 @@ def main() -> None:
     args = [a for a in args if a != '--a-pedido']
     if not args or args[0] in ('ajuda', '-h', '--help'):
         print(comandos.AJUDA)
+    elif args[0] == 'codigo':
+        from motor import biblioteca
+        print('\n\n'.join(biblioteca.resolver(c) for c in args[1:]) or 'ed codigo <BAN-…|MOT-…|PRE-…|TRA-…|SOM-…|TRI-…|REF-…[·pN]> …')
     elif args[0] == 'catalogo':
         print(comandos.texto_do_catalogo())
     else:

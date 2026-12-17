@@ -60,6 +60,21 @@ export default function App() {
     }
     addEventListener('keydown', tecla); return () => removeEventListener('keydown', tecla)
   }, [])
+  // qualquer código da biblioteca na tela (.cod[data-copiar]) é copiável: na captura, antes do clique do cartão
+  useEffect(() => {
+    const clique = (e: MouseEvent) => {
+      const el = (e.target as HTMLElement).closest?.('[data-copiar]') as HTMLElement | null
+      if (!el) return
+      e.preventDefault(); e.stopPropagation()
+      const texto = el.dataset.copiar!
+      navigator.clipboard.writeText(texto).catch(() => {})
+      el.classList.add('copiado'); setTimeout(() => el.classList.remove('copiado'), 900)
+      const aviso = document.createElement('div')
+      aviso.className = 'aviso-copia'; aviso.textContent = `Copiado · ${texto}`
+      document.body.appendChild(aviso); setTimeout(() => aviso.remove(), 1800)
+    }
+    addEventListener('click', clique, true); return () => removeEventListener('click', clique, true)
+  }, [])
   // a entrada: a casca inteira só ao abrir o app; ao trocar de tela, só a página (a lateral fica parada)
   const pagina = useRef<HTMLDivElement>(null)
   const primeira = useRef(true)

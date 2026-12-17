@@ -92,3 +92,27 @@ export function useLote<T>(itens: T[], passo = 120) {
   }, [n, itens.length, passo])
   return { visiveis: itens.slice(0, n), sentinela: n < itens.length ? <div ref={fim} className="sentinela" /> : null }
 }
+
+// Um código da biblioteca (BAN-080, MOT-12, PRE-07, REF-47·p3…), copiável em qualquer tela: o clique copia
+// "código · nome" para citar no chat com o Claude (o App ouve na captura, antes do clique do cartão).
+export function Cod({ c, nome, className = '' }: { c?: string | null; nome?: string | null; className?: string }) {
+  if (!c) return null
+  return <span className={`cod copiavel ${className}`} data-copiar={nome ? `${c} · ${nome}` : c} title={`Copiar “${nome ? `${c} · ${nome}` : c}” para citar no chat`}>{c}</span>
+}
+
+// O modal de um item da biblioteca (Banco, Motions), como no 18/19: a mídia grande à esquerda, os dados à direita.
+// Esc ou o clique fora fecha.
+export function Modal({ midia, onFechar, children }: { midia?: ReactNode; onFechar: () => void; children: ReactNode }) {
+  useEffect(() => {
+    const tecla = (e: KeyboardEvent) => { if (e.key === 'Escape') onFechar() }
+    addEventListener('keydown', tecla); return () => removeEventListener('keydown', tecla)
+  }, [onFechar])
+  return (
+    <div className="modal-fundo" onClick={onFechar}>
+      <div className="painel modal-item" onClick={(e) => e.stopPropagation()}>
+        {midia && <div className="mi-midia">{midia}</div>}
+        <div className="mi-dados p-detalhe">{children}</div>
+      </div>
+    </div>
+  )
+}

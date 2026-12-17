@@ -1,3 +1,4 @@
+import { Cod } from './Biblioteca'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import Icone from '../Icone'
 import { useApi } from '../api'
@@ -558,6 +559,7 @@ export default function Editor({ slug }: { slug?: string | null }) {
                     {mini ? <img src={mini} alt="" /> : <span className={`diagrama ${DIAGRAMA[o.disposicao ?? atual.disposicao] ?? 'dcheia'}`}><i /><i /><i /></span>}
                   </span>
                   <span className="rot">{i === 0 ? 'Recomendada' : `Alternativa ${i}`}</span>
+                  <span className="cods">{info?.midias.map((m) => <Cod key={m.codigo} c={m.codigo} nome={m.nome} />)}{info?.motion && <Cod c={info.motion.codigo} nome={info.motion.nome} />}</span>
                 </button>
               )
             })}

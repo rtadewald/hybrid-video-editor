@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import Icone from '../Icone'
 import { useApi } from '../api'
-import Biblioteca, { Aviso, Grupo, casa } from './Biblioteca'
+import Biblioteca, { Aviso, Grupo, casa, Cod } from './Biblioteca'
 
 // Presets: a tabela de encaixe (spec §2.3), uma disposição por vez. Para cada formato de mídia e quantidade, os presets
 // permitidos e o padrão; o criador marca outro padrão, tira e põe permitidos, e grava (PUT /api/encaixe).
@@ -148,7 +148,7 @@ function CartaoPreset({ p, codigo, padrao, fora, acoes, ator }: { p?: Preset; co
       </div>
       <span className="marcado"><Icone nome="check" /></span>
       <b>{p?.nome ?? codigo}</b>
-      <small><span className="cod">{codigo}</span>{padrao && <span className="padrao-tx">padrão</span>}</small>
+      <small><Cod c={codigo} nome={p?.nome} />{padrao && <span className="padrao-tx">padrão</span>}</small>
       {acoes && <div className="botoes">{acoes}</div>}
     </div>
   )

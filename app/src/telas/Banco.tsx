@@ -1,10 +1,10 @@
 import { useMemo, useState } from 'react'
 import Icone from '../Icone'
 import { useApi } from '../api'
-import Biblioteca, { Aviso, Grupo, Previa, casa, ehVideo, segundos, useLote } from './Biblioteca'
+import Biblioteca, { Aviso, Grupo, Previa, casa, ehVideo, segundos, useLote, Cod, Modal } from './Biblioteca'
 
 // Banco: as mídias dos inserts (centenas). Filtros por estado e pela árvore de tags ("ferramentas/claude" mora dentro
-// de "ferramentas"); busca por nome, descrição e código; o detalhe à direita ao clicar.
+// de "ferramentas"); busca por nome, descrição e código; o detalhe num modal ao clicar.
 type Uso = string | { projeto?: string; slug?: string; nome?: string; cena?: number }
 type Midia = { codigo: string; id: string; nome: string; descricao?: string; tipo?: string; formato?: string; duracao?: number | null; largura?: number; altura?: number; tags?: string[]; miniatura?: string | null; url?: string | null; estado?: string | null; usado_em?: Uso[] }
 
@@ -53,13 +53,13 @@ export default function Banco() {
     )}
   </>
 
-  const lado = sel && (
-    <aside className="painel p-detalhe" key={sel.codigo}>
-      {ehVideo(sel.url)
-        ? <video className="midia" src={sel.url!} poster={sel.miniatura ?? undefined} controls muted loop playsInline onMouseEnter={(e) => e.currentTarget.play().catch(() => {})} />
-        : (sel.url || sel.miniatura) && <img className="midia" src={sel.url ?? sel.miniatura!} alt="" />}
+  // o detalhe abre num modal, como no 18/19: a mídia grande tocando à esquerda, os dados à direita (Esc ou fora fecha)
+  const modal = sel && (
+    <Modal onFechar={() => setAberta(null)} midia={ehVideo(sel.url)
+      ? <video src={sel.url!} poster={sel.miniatura ?? undefined} controls muted autoPlay loop playsInline />
+      : (sel.url || sel.miniatura) && <img src={sel.url ?? sel.miniatura!} alt="" />}>
       <header>
-        <div><span className="cod">{sel.codigo}</span><h2>{sel.nome}</h2></div>
+        <div><Cod c={sel.codigo} nome={sel.nome} /><h2>{sel.nome}</h2></div>
         <button aria-label="Fechar" onClick={() => setAberta(null)}><Icone nome="fechar" /></button>
       </header>
       <dl className="fatos">
@@ -81,24 +81,25 @@ export default function Banco() {
           })}
         </div>
       </div>
-    </aside>
+    </Modal>
   )
 
   return (
-    <Biblioteca titulo="Banco" sub={api.dados ? `${itens.length} mídias` : 'de inserts'} filtros={filtros} busca={busca} onBusca={setBusca} lado={lado}>
+    <Biblioteca titulo="Banco" sub={api.dados ? `${itens.length} mídias` : 'de inserts'} filtros={filtros} busca={busca} onBusca={setBusca}>
       <Aviso estado={api} total={itens.length} filtrado={todas.length > 0} vazio="As mídias dos inserts aparecem aqui." />
       {itens.length > 0 && (
         <div className="grade paisagem" data-surge>
           {visiveis.map((m) => (
-            <button key={m.codigo} className={`item${aberta === m.codigo ? ' ativo' : ''}`} onClick={() => setAberta(aberta === m.codigo ? null : m.codigo)} title={m.descricao}>
+            <button key={m.codigo} className={`item${aberta === m.codigo ? ' ativo' : ''}`} onClick={() => setAberta(m.codigo)} title={m.descricao}>
               <Previa imagem={m.miniatura} video={m.url} />
               <b>{m.nome}</b>
-              <span className="linha-meta"><span className="cod">{m.codigo}</span><small>{[m.formato, segundos(m.duracao)].filter(Boolean).join(' · ')}</small></span>
+              <span className="linha-meta"><Cod c={m.codigo} nome={m.nome} /><small>{[m.formato, segundos(m.duracao)].filter(Boolean).join(' · ')}</small></span>
             </button>
           ))}
           {sentinela}
         </div>
       )}
+      {modal}
     </Biblioteca>
   )
 }

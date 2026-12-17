@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react'
 import { useApi } from '../api'
-import Biblioteca, { Aviso, Grupo, Previa, casa, segundos } from './Biblioteca'
+import Biblioteca, { Aviso, Grupo, Previa, casa, segundos, Cod } from './Biblioteca'
 
 // Transições: as passagens de uma cena para a outra, com a prévia (se houver) tocando ao passar o mouse.
 type Transicao = { codigo: string; id: string; nome: string; descricao?: string; duracao?: number; previa?: string | null; miniatura?: string | null; url?: string | null }
@@ -23,7 +23,7 @@ export default function Transicoes() {
             <div key={t.codigo} className="item" title={t.descricao}>
               {video(t) || t.miniatura ? <Previa imagem={t.miniatura} video={video(t)} /> : <span className="capa sem-previa">{t.nome}</span>}
               <b>{t.nome}</b>
-              <span className="linha-meta"><span className="cod">{t.codigo}</span><small>{[t.descricao, segundos(t.duracao)].filter(Boolean).join(' · ')}</small></span>
+              <span className="linha-meta"><Cod c={t.codigo} nome={t.nome} /><small>{[t.descricao, segundos(t.duracao)].filter(Boolean).join(' · ')}</small></span>
             </div>
           ))}
         </div>

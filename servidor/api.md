@@ -56,7 +56,7 @@ chama os mesmos comandos do `ed` (`motor/comandos.py`) e avisa a interface das m
 | `GET /api/presets` | `[{codigo, id, nome, descricao, formato, receita, aprovado, previa}]` |
 | `GET /api/motions` | `[{codigo, id, nome, descricao, previa, campos, html}]` |
 | `GET /api/transicoes` · `/api/sons` · `/api/trilhas` · `/api/luts` | `[{codigo, id, nome, …, url}]` (as LUTs não têm código: `codigo: null`) |
-| `GET /api/calibragem` | os exemplos da heurística (`biblioteca/exemplos/*.json`) |
+| `GET /api/calibragem` | os exemplos da heurística (`biblioteca/exemplos/*.json`), cada um com `codigo` (REF-…), `miniatura`, `video`, `palavras` (URL do palavras.json), `roteiro` (o texto corrido da direção) e, em cada cena, `ini`, `fim` e `quadro` |
 | `GET /api/lixeira` | `[{id, tipo, nome, apagado_em, origem}]`; `POST /api/lixeira/<id>/restaurar` (a lixeira é `lixeira/` na raiz: `<id>/` com o que saiu e `<id>.json`; o servidor tem `para_lixeira`, ainda sem rota que apague) |
 | `GET /api/contagens` | `{projetos, banco, presets, motions, transicoes, sons, calibragem, lixeira}` |
 

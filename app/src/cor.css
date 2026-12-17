@@ -93,3 +93,12 @@
 /* os traços entre os grupos da lateral */
 .nav-sep{border:0;height:1px;margin:10px 14px;background:rgba(255,255,255,.1);flex:none}
 .recolhida .nav-sep{margin:10px 8px}
+
+/* os códigos copiáveis (Cod): o chip acende ao passar e confirma ao copiar */
+.cod.copiavel{cursor:copy;padding:1px 6px;border-radius:6px;background:rgba(20,20,20,.05);transition:background .15s,color .15s}
+.cod.copiavel:hover{background:var(--acento-claro,#fde6d6);color:var(--acento-tx,#c2410c)}
+.cod.copiavel.copiado{background:var(--verde-claro,#dcefd0);color:var(--verde-tx)}
+.aviso-copia{position:fixed;left:50%;bottom:28px;transform:translateX(-50%);z-index:200;padding:9px 16px;border-radius:999px;
+  background:#1d1d1f;color:#fff;font-size:12.5px;box-shadow:0 8px 30px rgba(0,0,0,.25);animation:surge .25s ease both;pointer-events:none}
+.opcao .cods{display:flex;flex-wrap:wrap;gap:3px;justify-content:center}
+.opcao .cods .cod{font-size:9.5px}

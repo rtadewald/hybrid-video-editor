@@ -50,6 +50,7 @@ ed <slug> historico [n]
 ed <slug> versao salvar ["nota"] | versao listar | versao voltar N
 ed <slug> validar                          erros e pendências
 ed catalogo                                as disposições e os tipos de insert
+ed codigo <cód> [<cód> …]                  o que é um código citado (BAN, MOT, PRE, TRA, SOM, TRI, REF; cena de exemplo: REF-47·p3)
 Em qualquer comando: --autor criador (padrão: claude) · --a-pedido (o Claude mexe numa cena do criador porque um comentário pediu)"""
 CHAVES_DE_DIRECAO = ('tipo', 'aparece', 'disposicao', 'nota')
 

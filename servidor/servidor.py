@@ -433,7 +433,19 @@ def luts() -> list[dict]:
 
 
 def calibragem() -> list[dict]:
-    return [{'id': f.stem, **(ler_json(f) or {})} for f in sorted((BIBLIOTECA / 'exemplos').glob('*.json'))]
+    """Os exemplos da heurística, cada um com a sua pasta de mídia ao lado (`exemplos/<id>/`: miniatura.jpg, proxy.mp4,
+    quadros/ de cada cena, palavras.json, roteiro.md = a direção em texto corrido)."""
+    out = []
+    for f in sorted((BIBLIOTECA / 'exemplos').glob('*.json')):
+        e = {'id': f.stem, **(ler_json(f) or {})}
+        e['codigo'] = _codigos_por_id({'exemplo'}).get(f.stem)
+        p = BIBLIOTECA / 'exemplos' / f.stem
+        e['miniatura'], e['video'], e['palavras'] = url(p / 'miniatura.jpg'), url(p / 'proxy.mp4'), url(p / 'palavras.json')
+        e['roteiro'] = (p / 'roteiro.md').read_text() if (p / 'roteiro.md').exists() else None
+        for c in e.get('cenas', []):
+            if c.get('quadro'): c['quadro'] = url(p / c['quadro'])
+        out.append(e)
+    return out
 
 
 def gravar_encaixe(corpo: dict) -> dict:
