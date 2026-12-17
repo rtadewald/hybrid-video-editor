@@ -82,8 +82,6 @@
 .lv-corte{background:repeating-linear-gradient(135deg,rgba(240,83,28,.04) 0 6px,rgba(240,83,28,.11) 6px 7px);border-block-color:rgba(240,83,28,.18)}
 .lv-corte .ic{color:var(--acento)}
 
-/* títulos de seção dos painéis: um traço laranja antes, discreto */
-.lado h3::before,.coluna h3::before{content:"";width:3px;height:13px;border-radius:2px;background:var(--acento);align-self:center}
 
 /* o vazio: o título com um ponto de cor */
 .vazio b::before{content:"";display:block;width:42px;height:42px;margin:0 auto 14px;border-radius:50%;background:var(--grad-laranja);box-shadow:0 10px 24px rgba(240,83,28,.25)}

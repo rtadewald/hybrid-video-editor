@@ -333,7 +333,7 @@ export default function Editor({ slug }: { slug?: string | null }) {
   const tituloCena = (sub?: string) => atual && (
     <header className="cena-topo">
       <h2 className="titulo-cena">Cena {atual.n}</h2>
-      <span className="meta">{sub ?? `#${atual.n} · ${nomeDisp(ef?.disposicao)}${ef?.tipo ? ` · ${tipos[ef.tipo] ?? ef.tipo}` : ''} · ${tempo(atual.fim - atual.ini, true)}`}</span>
+      {sub && <span className="meta">{sub}</span>}
       <span className="setas">
         <button title="Cena anterior (⇧←)" onClick={() => vivo.current.passo(-1, true)}><Icone nome="seta" className="esq" /></button>
         <button title="Próxima cena (⇧→)" onClick={() => vivo.current.passo(1, true)}><Icone nome="seta" className="dir" /></button>
