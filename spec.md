@@ -203,8 +203,14 @@ Calibragem · Lixeira.**
   telas seguem o design system (não uma tela específica).
 - ✅ Referência: o painel "Orra" (cinza claro, painéis sem borda, barra lateral grafite, título grande e fino em preto +
   cinza, pílulas, poucos elementos). Projeto `editor-24` no Neo Stitch (`21-neo-stitch`).
-- ✅ **Sem caixa dentro de caixa:** no máximo um nível de painel; dentro dele, espaço e fio fino.
-- ✅ Dois acentos em degradê, usados com parcimônia: **laranja** e **verde**.
+- ✅ **Design system v2** (`ds/`, 2026-12-17): tirado da tela A2 do Editor (EDT-032, as duas referências Orra
+  misturadas). Fundo em degradê vertical em duas luzes; lateral grafite flutuante com contadores, o cartão do Claude e o
+  estado do servidor embaixo; título grande em semibold (preto + cinza); indicadores em pílula com ícone num círculo branco.
+- ✅ **Sem caixa dentro de caixa:** no máximo um nível de painel (fosco); dentro dele, itens em linhas mais claras.
+- ✅ Dois cartões em degradê por tela, no máximo: **laranja** para o momento (a cena atual) e **verde** para a escolha
+  (o encaixe e as opções).
+- ✅ **Entrada animada:** ao abrir uma tela, os blocos surgem um de cada vez (fade leve), e o que mora dentro deles em
+  cascata curta.
 - ✅ **Seletor de temas** no futuro. 💡 Todas as cores são variáveis desde o primeiro dia.
 
 ## 7. Arquitetura (💡 proposta)

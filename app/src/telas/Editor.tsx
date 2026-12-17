@@ -1,108 +1,118 @@
-import { useState, type CSSProperties } from 'react'
+import { useState } from 'react'
 import Icone from '../Icone'
 import { exemplo, tempo } from '../exemplo'
 
-// A tela do Editor (spec §4), ainda sobre o projeto de exemplo: a casca visual, sem vídeo nem servidor.
-const ABAS = ['Cena', 'Comentários', 'Banco', 'Áudio'] as const
+// A tela do Editor (spec §4), no desenho da A2 (EDT-032), ainda sobre o projeto de exemplo: sem vídeo nem servidor.
+// Laranja = o momento (a cena atual); verde = a escolha (o encaixe e as opções da cena).
 const OPCOES = [['Recomendada', 'op1'], ['Alternativa 1', 'op2'], ['Alternativa 2', 'op3']]
-const pct = (t: number) => `${(t / exemplo.duracao) * 100}%`
-
-function Deslizante({ rotulo, inicial }: { rotulo: string; inicial: number }) {
-  const [v, setV] = useState(inicial)
-  return <div className="linha"><label>{rotulo}</label><input type="range" value={v} onChange={(e) => setV(+e.target.value)} style={{ '--v': `${v}%` } as CSSProperties} /></div>
-}
+const FAIXAS = ['Cenas', 'Sons', 'Trilha', 'Legenda']
+const MIN = 54, MAX = 76
 
 export default function Editor() {
-  const [t, setT] = useState(22)
-  const [aba, setAba] = useState<(typeof ABAS)[number]>('Cena')
-  const [opcao, setOpcao] = useState(0)
   const p = exemplo
+  const [t, setT] = useState(22)
+  const [opcao, setOpcao] = useState(0)
+  const [faixa, setFaixa] = useState(0)
   const atual = p.cenas.find((c) => t >= c.inicio && t < c.fim) ?? p.cenas[p.cenas.length - 1]
-  const comComentario = (n: number) => p.comentarios.some((c) => p.cenas[n - 1].inicio <= c.t && c.t < p.cenas[n - 1].fim)
+  const comentariosDa = (n: number) => p.comentarios.filter((c) => p.cenas[n - 1].inicio <= c.t && c.t < p.cenas[n - 1].fim)
+  const durs = p.cenas.map((c) => c.fim - c.inicio)
+  const [dmin, dmax] = [Math.min(...durs), Math.max(...durs)]
+  const altura = (d: number) => Math.round(MIN + ((d - dmin) / (dmax - dmin || 1)) * (MAX - MIN))
+  const feitos = Math.round((atual.n / p.cenas.length) * 10)
   return (
     <main className="pagina">
-      <header className="topo">
-        <div>
-          <h1>{p.nome} <em>revisão</em></h1>
-          <div className="chips">
-            <span className="chip"><Icone nome="formato" />{p.formato}</span>
-            <span className="chip"><Icone nome="versao" />{p.versao}</span>
-            <span className="chip"><Icone nome="cenas" />{p.cenas.length} cenas</span>
-            <span className="chip"><Icone nome="relogio" />{tempo(p.duracao)}</span>
-          </div>
-        </div>
-        <div className="acoes">
-          <span className="selo neutro">projeto de exemplo</span>
-          <button className="btn" disabled><Icone nome="desfazer" />Desfazer</button>
-          <button className="btn" disabled><Icone nome="exportar" />Exportar</button>
-        </div>
-      </header>
-
       <div className="editor">
-        <section className="painel p-cenas">
-          <h2>Cenas ({p.cenas.length})</h2>
-          <ul className="cenas">
-            {p.cenas.map((c) => (
-              <li key={c.n} className={`cena${c.n === atual.n ? ' ativa' : ''}`} onClick={() => setT(c.inicio)}>
-                <span className="cena-n">{comComentario(c.n) && <i className="ponto" />}{c.n}</span>
-                <img className="cena-th" src={c.miniatura} alt="" />
-                <div className="cena-tx"><span className="pil">{c.disposicao}</span><p>{c.fala}</p></div>
-              </li>
+        <header className="e-topo">
+          <p className="trilha-nav" data-surge>Projetos / {p.nome}</p>
+          <h1 data-surge>{p.nome} <em>revisão</em></h1>
+          <div className="stats" data-surge>
+            {[['formato', 'Formato', p.formato], ['versao', 'Versão', p.versao], ['cenas', 'Cenas', String(p.cenas.length)], ['relogio', 'Duração', tempo(p.duracao)]].map(([ic, l, v]) => (
+              <div key={l} className="stat"><span className="stat-ic"><Icone nome={ic} /></span><span><small>{l}</small><b>{v}</b></span></div>
             ))}
+          </div>
+        </header>
+
+        <section className="card laranja" data-surge>
+          <div className="card-topo"><span>Cena atual</span><span className="tag">projeto de exemplo</span></div>
+          <p className="numero"><b>{atual.n}</b><span>/ {p.cenas.length}</span></p>
+          <p className="frase">{atual.fala}</p>
+          <div className="tracos">{Array.from({ length: 10 }, (_, i) => <i key={i} className={i < feitos ? 'feito' : ''} />)}</div>
+        </section>
+
+        <section className="painel p-cenas" data-surge>
+          <h2>Cenas</h2>
+          <p className="sub">{p.cenas.length} cenas · {tempo(p.duracao)}</p>
+          <ul className="cenas">
+            {p.cenas.map((c) => {
+              const n = comentariosDa(c.n).length
+              return (
+                <li key={c.n} className={`cena${c.n === atual.n ? ' ativa' : ''}`} onClick={() => setT(c.inicio)}>
+                  <span className="num">{c.n}</span>
+                  <span className="cena-tx"><b>{c.fala}</b><small>{c.disposicao}{c.tipo && ` · ${c.tipo}`} · {Math.round(c.fim - c.inicio)} s</small></span>
+                  {n > 0 && <span className="flag"><i className="ponto" />{n} comentário{n > 1 ? 's' : ''}</span>}
+                </li>
+              )
+            })}
           </ul>
         </section>
 
-        <section className="previa">
+        <section className="previa" data-surge>
           <div className="quadro"><img src="/exemplo/previa.png" alt="Prévia" /></div>
           <div className="controles">
             <button className="ctl" aria-label="Tocar"><Icone nome="tocar" /></button>
             <button className="ctl" aria-label="Volume"><Icone nome="volume" /></button>
-            <span className="tempo"><b>{tempo(t)}</b> / {tempo(p.duracao)}</span>
+            <span className="tempo">{tempo(t)} / {tempo(p.duracao)}</span>
             <button className="ctl" aria-label="Tela cheia"><Icone nome="cheia" /></button>
           </div>
         </section>
 
-        <section className="painel p-cena">
-          <div className="abas">
-            {ABAS.map((a) => <button key={a} className={`aba${aba === a ? ' ativa' : ''}`} onClick={() => setAba(a)}>{a}{a === 'Comentários' && <span className="conta">{p.comentarios.length}</span>}</button>)}
+        <section className="card verde" data-surge>
+          <div className="card-topo"><h2>Encaixe</h2><span className="tag">#{atual.n} · {atual.tipo || 'ator'}</span></div>
+          <div className="opcoes">
+            {OPCOES.map(([rotulo, img], i) => (
+              <button key={rotulo} className={`opcao${opcao === i ? ' ativa' : ''}`} onClick={() => setOpcao(i)}>
+                <span className="miniatura"><img src={`/exemplo/${img}.png`} alt="" /><i className="marcado"><Icone nome="check" /></i></span>
+                <span className="rot">{rotulo}</span>
+              </button>
+            ))}
           </div>
-          {aba === 'Cena' && (
-            <div className="folha">
-              <h3>#{atual.n} · {atual.disposicao}{atual.tipo && ` · ${atual.tipo}`}</h3>
-              <div className="opcoes">
-                {OPCOES.map(([rotulo, img], i) => <button key={rotulo} className={`opcao${opcao === i ? ' ativa' : ''}`} onClick={() => setOpcao(i)}><img src={`/exemplo/${img}.png`} alt="" /><span>{rotulo}</span></button>)}
-              </div>
-              <h3>Encaixe</h3>
-              <div className="linha"><label>Disposição</label><span className="pil escura">{atual.disposicao}</span><Icone nome="seta" className="fim" /></div>
-              <div className="linha"><label>Preset</label><span className="pil escura">PRE-07 Vitrine</span><Icone nome="seta" className="fim" /></div>
-              <Deslizante rotulo="Posição do ator" inicial={28} />
-              <Deslizante rotulo="Tamanho do ator" inicial={60} />
-              <div className="linha fio"><b>Transição</b><span>Corte seco</span><Icone nome="seta" className="fim" /></div>
-              <div className="linha fio"><b>Som</b><span>clique</span><Icone nome="seta" className="fim" /></div>
-            </div>
-          )}
-          {aba === 'Comentários' && (
-            <div className="folha">
-              <ul className="notas">{p.comentarios.map((c) => <li key={c.t} onClick={() => setT(c.t)}><b>{tempo(c.t)}</b><p>{c.texto}</p></li>)}</ul>
-              <input className="campo" placeholder="Comente… use @ para mídia" />
-            </div>
-          )}
-          {aba === 'Banco' && <div className="folha"><label className="busca"><Icone nome="busca" /><input placeholder="Buscar no banco…" /></label></div>}
-          {aba === 'Áudio' && <div className="folha"><Deslizante rotulo="Voz" inicial={80} /><Deslizante rotulo="Trilha" inicial={35} /><Deslizante rotulo="Sons" inicial={55} /></div>}
+          <div className="ajustes">
+            <div className="ajuste"><Icone nome="layout" /><span>Disposição</span><b>{atual.disposicao}</b></div>
+            <div className="ajuste"><Icone nome="ajuste" /><span>Preset</span><b>PRE-07 Vitrine</b></div>
+          </div>
         </section>
 
-        <section className="painel p-tempo">
-          <div className="regua">{[0, 10, 20, 30, 40, 50, 60, 70, p.duracao].map((s) => <span key={s} style={{ left: pct(s) }}>{tempo(s)}</span>)}</div>
-          <div className="trilha t-com"><span className="rot">Comentários</span><div className="faixa">
-            {p.comentarios.map((c) => <div key={c.t} className="nota" style={{ left: pct(c.t) }} onClick={() => setT(c.t)}><span><b>{tempo(c.t)}</b>{c.texto}</span></div>)}
-          </div></div>
-          <div className="trilha"><span className="rot">Cenas</span><div className="faixa">
-            {p.cenas.map((c) => <div key={c.n} className={`seg${c.n === atual.n ? ' ativa' : ''}`} style={{ left: pct(c.inicio), width: `calc(${pct(c.fim - c.inicio)} - 2px)` }} onClick={() => setT(c.inicio)}>{c.n}</div>)}
-          </div></div>
-          <div className="trilha"><span className="rot">Sons</span><div className="faixa" /></div>
-          <div className="trilha"><span className="rot">Trilha</span><div className="faixa"><div className="traco cheia" style={{ left: 0, width: '100%' }} /></div></div>
-          <div className="trilha"><span className="rot">Legenda</span><div className="faixa" /></div>
-          <div className="agulha" style={{ left: `calc(138px + (100% - 168px) * ${t / p.duracao})` }} />
+        <section className="painel p-com" data-surge>
+          <h2>Comentários</h2>
+          <ul className="coms">
+            {p.comentarios.map((c) => (
+              <li key={c.t} className={Math.round(t) === c.t ? 'ativo' : ''} onClick={() => setT(c.t)}>
+                <Icone nome="comentario" className="bolha" /><span><b>{tempo(c.t)}</b><small>{c.texto}</small></span>
+              </li>
+            ))}
+          </ul>
+          <input className="campo" placeholder="Comente… @ para mídia" />
+        </section>
+
+        <section className="painel p-tempo" data-surge>
+          <h2>Linha do tempo</h2>
+          <div className="seg-ctl">{FAIXAS.map((f, i) => <button key={f} className={faixa === i ? 'ativo' : ''} onClick={() => setFaixa(i)}>{f}</button>)}</div>
+          <div className="barras">
+            {p.cenas.map((c, i) => {
+              const h = altura(c.fim - c.inicio)
+              const com = comentariosDa(c.n)[0]
+              return (
+                <div key={c.n} className={`barra${c.n === atual.n ? ' ativa' : ''}`} style={{ left: `${(i / (p.cenas.length - 1)) * 100}%`, height: h }} onClick={() => setT(c.inicio)}>
+                  {com && (
+                    <span className="marco" style={{ bottom: `calc(100% + ${MAX - h + 8}px)`, ['--fio' as string]: `${MAX - h + 19}px` }}>
+                      <Icone nome="comentario" className="bolha" /><b>{tempo(com.t)}</b><small>{com.texto}</small>
+                    </span>
+                  )}
+                  <i /><small>{c.n}</small>
+                </div>
+              )
+            })}
+          </div>
         </section>
       </div>
     </main>

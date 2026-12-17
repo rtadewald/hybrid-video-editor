@@ -11,7 +11,7 @@ const CAMINHOS: Record<string, string> = {
   "lixeira": "<path d=\"M4 7h16M9 7V4.5h6V7M6.5 7l1 12.5h9l1-12.5M10 11v5M14 11v5\"/>",
   "desfazer": "<path d=\"M8 6L4 10l4 4\"/><path d=\"M4 10h10a5 5 0 0 1 0 10h-3\"/>",
   "exportar": "<path d=\"M12 15V4M8 8l4-4 4 4M5 13v5.5A1.5 1.5 0 0 0 6.5 20h11a1.5 1.5 0 0 0 1.5-1.5V13\"/>",
-  "tocar": "<path d=\"M7 4.5v15l12-7.5z\" fill=\"currentColor\"/>",
+  "tocar": "<path d=\"M7 5l12 7-12 7z\" fill=\"currentColor\" stroke=\"none\"/>",
   "volume": "<path d=\"M4 9.5v5h3.5L12 18.5v-13L7.5 9.5zM15.5 9a4.5 4.5 0 0 1 0 6M18 6.5a8 8 0 0 1 0 11\"/>",
   "cheia": "<path d=\"M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5\"/>",
   "seta": "<path d=\"M6 9l6 6 6-6\"/>",
@@ -20,7 +20,12 @@ const CAMINHOS: Record<string, string> = {
   "formato": "<rect x=\"7\" y=\"3\" width=\"10\" height=\"18\" rx=\"2.5\"/>",
   "versao": "<path d=\"M3.5 12.5V5a1.5 1.5 0 0 1 1.5-1.5h7.5l8 8-9 9z\"/><circle cx=\"8\" cy=\"8\" r=\"1.200\"/>",
   "cenas": "<rect x=\"3.5\" y=\"5\" width=\"17\" height=\"15\" rx=\"2.5\"/><path d=\"M3.5 9.5h17M8 3v4M16 3v4\"/>",
-  "relogio": "<circle cx=\"12\" cy=\"12\" r=\"8.5\"/><path d=\"M12 7.5V12l3 2\"/>"
+  "relogio": "<circle cx=\"12\" cy=\"12\" r=\"8.5\"/><path d=\"M12 7.5V12l3 2\"/>",
+  "comentario": "<path d=\"M5 5h14a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H10l-4 3v-3H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1z\"/>",
+  "chat": "<path d=\"M12 4c4.4 0 8 3 8 7s-3.6 7-8 7c-1 0-2-.1-2.9-.4L5 19l1.2-3.3C5 14.4 4 12.8 4 11c0-4 3.6-7 8-7z\"/><path d=\"M8.5 11h.01M12 11h.01M15.5 11h.01\"/>",
+  "layout": "<rect x=\"4\" y=\"5\" width=\"16\" height=\"14\" rx=\"2\"/><path d=\"M4 12h16M12 12v7\"/>",
+  "ajuste": "<path d=\"M4 8h9M17 8h3M4 16h3M11 16h9\"/><circle cx=\"15\" cy=\"8\" r=\"2\"/><circle cx=\"9\" cy=\"16\" r=\"2\"/>",
+  "check": "<path d=\"M6 12.5l4 4 8-9\"/>"
 }
 
 export default function Icone({ nome, className = '' }: { nome: string; className?: string }) {
