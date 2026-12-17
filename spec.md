@@ -201,14 +201,14 @@ Calibragem · Lixeira.**
 
 - ✅ Processo: referência → propostas no Neo Stitch → `img2html` → aprovado → `extract-ds` → **design system** → as
   telas seguem o design system (não uma tela específica).
-- ✅ Referência: o painel "Orra" (cinza claro, painéis sem borda, barra lateral grafite, título grande e fino em preto +
-  cinza, pílulas, poucos elementos). Projeto `editor-24` no Neo Stitch (`21-neo-stitch`).
-- ✅ **Design system v2** (`ds/`, 2026-12-17): tirado da tela A2 do Editor (EDT-032, as duas referências Orra
-  misturadas). Fundo em degradê vertical em duas luzes; lateral grafite flutuante com contadores, o cartão do Claude e o
-  estado do servidor embaixo; título grande em semibold (preto + cinza); indicadores em pílula com ícone num círculo branco.
-- ✅ **Sem caixa dentro de caixa:** no máximo um nível de painel (fosco); dentro dele, itens em linhas mais claras.
-- ✅ Dois cartões em degradê por tela, no máximo: **laranja** para o momento (a cena atual) e **verde** para a escolha
-  (o encaixe e as opções).
+- ✅ **Visual (2026-12-17): a janela de vidro da EDT-062** (Neo Stitch `editor-24`), escolhida pelo Rodrigo depois
+  dos conceitos HUD, câmera e vidro claro. O app é uma janela de vidro esfumaçado solta sobre uma foto (a floresta
+  enevoada, EDT-065), com margem da foto em volta; blocos um pouco mais escuros dentro; texto claro; um botão branco por
+  região (Exportar, Comentar); o brilho azulado só no Perguntar ao Claude; sem cor de acento (o selecionado fica branco
+  ou contornado de branco). Substitui o DS v2 (Orra, `ds/`), que fica como histórico até o DS novo ser extraído.
+- ✅ **Navegação como no 18:** em cima, os projetos abertos em abas, as seções e, à direita, Calibragem, Lixeira, o
+  estado do Claude e Exportar; a lateral é só a navegação de dentro da aba (o trilho do Editor, os filtros das
+  bibliotecas). As telas (posição dos elementos) são desenhadas pelo Rodrigo.
 - ✅ **Entrada animada:** ao abrir uma tela, os blocos surgem um de cada vez (fade leve), e o que mora dentro deles em
   cascata curta.
 - ✅ **Seletor de temas** no futuro. 💡 Todas as cores são variáveis desde o primeiro dia.
