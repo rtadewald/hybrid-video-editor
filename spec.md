@@ -224,6 +224,10 @@ Calibragem · Lixeira.**
 - ✅ **Visual: o design system v2** (`ds/`, 2026-12-17): tirado da tela A2 do Editor (EDT-032, as duas referências
   Orra misturadas). Fundo em degradê vertical em duas luzes; painéis foscos de um nível; grafite para o trilho e o que
   está ativo; título grande em semibold (preto + cinza). Testamos depois a janela de vidro da EDT-062 e voltamos a ele.
+- ⏳ **Tema escuro** (`ds/escuro/`, 17/12, da tela EDT-083 do Neo Stitch): carvão quase preto com grade de pontos,
+  painéis foscos, **um só painel de vidro fumê com brilho vermelho por tela** (a cena em edição), o escolhido em
+  **cobre**; Urbanist, título fino (300) e rótulos médios (500). Os tokens têm os nomes do app: o tema é a troca dos
+  valores. Ainda não está no app; o cobre cobre o papel do verde (escolhido) e o laranja fica só nos pontos e marcos.
 - ✅ **Acentos que marcam, não enfeitam** (17/12; os cartões em degradê com números saíram): **laranja** = onde se está
   (a etapa ativa, a cena e a palavra sob a agulha, a agulha, o comentário pendente, o Claude editando); **verde** = o
   que está escolhido ou feito (a opção escolhida, a entrada escolhida, o comentário aplicado, o que o criador mudou).

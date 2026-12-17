@@ -1,0 +1,164 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Editor · tema escuro</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Urbanist:ital,wght@0,300;0,400;0,500;0,600;1,300&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/styles.css">
+</head>
+<body>
+<svg width="0" height="0" class="sprite" aria-hidden="true">
+  <symbol id="i-estrela" viewBox="0 0 24 24"><path d="M12 2.5l2.3 7.2 7.2 2.3-7.2 2.3L12 21.5l-2.3-7.2L2.5 12l7.2-2.3z"/></symbol>
+  <symbol id="i-recolher" viewBox="0 0 24 24"><path d="M12 7l-5 5 5 5M18 7l-5 5 5 5"/></symbol>
+  <symbol id="i-pasta" viewBox="0 0 24 24"><path d="M3 7.5A1.5 1.5 0 0 1 4.5 6h4l2 2h9A1.5 1.5 0 0 1 21 9.5v8A1.5 1.5 0 0 1 19.5 19h-15A1.5 1.5 0 0 1 3 17.5z"/></symbol>
+  <symbol id="i-filme" viewBox="0 0 24 24"><rect x="3.5" y="4.5" width="17" height="15" rx="2.5"/><path d="M7.5 4.5v15M16.5 4.5v15M3.5 9.5h4M3.5 14.5h4M16.5 9.5h4M16.5 14.5h4"/></symbol>
+  <symbol id="i-banco" viewBox="0 0 24 24"><ellipse cx="12" cy="7" rx="7.5" ry="3"/><path d="M4.5 7v5c0 1.7 3.4 3 7.5 3s7.5-1.3 7.5-3V7M4.5 12v5c0 1.7 3.4 3 7.5 3s7.5-1.3 7.5-3v-5"/></symbol>
+  <symbol id="i-motion" viewBox="0 0 24 24"><path d="M3 16l4.5-7 4 5.5 3.5-4.5L21 16"/></symbol>
+  <symbol id="i-presets" viewBox="0 0 24 24"><path d="M4 8h9M17 8h3M4 16h3M11 16h9"/><circle cx="15" cy="8" r="2"/><circle cx="9" cy="16" r="2"/></symbol>
+  <symbol id="i-transicao" viewBox="0 0 24 24"><rect x="3.5" y="4.5" width="17" height="15" rx="3"/><path d="M12 4.5v15M15 10l2 2-2 2"/></symbol>
+  <symbol id="i-nota" viewBox="0 0 24 24"><path d="M9 17V5.5l10-2V15"/><circle cx="6.5" cy="17" r="2.5"/><circle cx="16.5" cy="15" r="2.5"/></symbol>
+  <symbol id="i-onda" viewBox="0 0 24 24"><path d="M4 12h.01M8 9v6M12 5v14M16 9v6M20 12h.01"/></symbol>
+  <symbol id="i-lixo" viewBox="0 0 24 24"><path d="M4 7h16M9 7V4.5h6V7M6.5 7l1 12.5h9l1-12.5M10 11v5M14 11v5"/></symbol>
+  <symbol id="i-tesoura" viewBox="0 0 24 24"><circle cx="6.5" cy="7" r="2.5"/><circle cx="6.5" cy="17" r="2.5"/><path d="M8.6 8.4L20 17M8.6 15.6L20 7"/></symbol>
+  <symbol id="i-direcao" viewBox="0 0 24 24"><rect x="3.5" y="4.5" width="17" height="13" rx="2.5"/><path d="M10.5 8.5v5l4-2.5zM8 21h8"/></symbol>
+  <symbol id="i-camadas" viewBox="0 0 24 24"><path d="M12 4l8.5 4.5L12 13 3.5 8.5z"/><path d="M3.5 12.5L12 17l8.5-4.5M3.5 16.5L12 21l8.5-4.5"/></symbol>
+  <symbol id="i-legenda" viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="14" rx="2.5"/><path d="M7 11h4M13 11h4M7 15h7M16 15h1"/></symbol>
+  <symbol id="i-desfazer" viewBox="0 0 24 24"><path d="M9 7L5 11l4 4"/><path d="M5 11h9.5a4.5 4.5 0 0 1 0 9H11"/></symbol>
+  <symbol id="i-abaixo" viewBox="0 0 24 24"><path d="M7 10l5 5 5-5"/></symbol>
+  <symbol id="i-exportar" viewBox="0 0 24 24"><path d="M12 15V4M8 8l4-4 4 4M5 13v5.5A1.5 1.5 0 0 0 6.5 20h11a1.5 1.5 0 0 0 1.5-1.5V13"/></symbol>
+  <symbol id="i-esq" viewBox="0 0 24 24"><path d="M14.5 6.5L9 12l5.5 5.5"/></symbol>
+  <symbol id="i-dir" viewBox="0 0 24 24"><path d="M9.5 6.5L15 12l-5.5 5.5"/></symbol>
+  <symbol id="i-ok" viewBox="0 0 24 24"><path d="M6.5 12.5l3.5 3.5 7.5-8"/></symbol>
+  <symbol id="i-bolha" viewBox="0 0 24 24"><path d="M12 4.5c4.4 0 8 2.9 8 6.6s-3.6 6.6-8 6.6c-.9 0-1.8-.1-2.6-.4L5 19l1.3-3.3C5 14.5 4 12.9 4 11.1c0-3.7 3.6-6.6 8-6.6z"/><path d="M8.6 11.1h.01M12 11.1h.01M15.4 11.1h.01"/></symbol>
+  <symbol id="i-play" viewBox="0 0 24 24"><path d="M8 5.5l11 6.5-11 6.5z"/></symbol>
+  <symbol id="i-cheia" viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></symbol>
+  <symbol id="i-pessoa" viewBox="0 0 24 24"><circle cx="12" cy="9" r="3"/><path d="M6.5 19c.8-3 3-4.5 5.5-4.5s4.7 1.5 5.5 4.5"/></symbol>
+</svg>
+
+<div class="palco" id="palco">
+  <div class="fundo"></div>
+
+  <!-- lateral -->
+  <aside class="lateral surge">
+    <div class="lado-topo">
+      <div class="marca"><svg class="ic"><use href="#i-estrela"/></svg><span>Editor</span></div>
+      <button class="recolher" aria-label="Recolher"><svg class="ic"><use href="#i-recolher"/></svg></button>
+    </div>
+    <nav class="menu">
+      <a href="#" class="menu-item"><svg class="ic"><use href="#i-pasta"/></svg><span>Projetos</span></a>
+      <a href="#" class="menu-item ativo"><svg class="ic"><use href="#i-filme"/></svg><span>Editor</span></a>
+      <div class="abertos"><a href="#" class="aberto"><i class="ponto"></i>Teste do motor</a></div>
+      <hr class="sep">
+      <a href="#" class="menu-item"><svg class="ic"><use href="#i-banco"/></svg><span>Banco</span></a>
+      <a href="#" class="menu-item"><svg class="ic"><use href="#i-motion"/></svg><span>Motions</span></a>
+      <a href="#" class="menu-item"><svg class="ic"><use href="#i-presets"/></svg><span>Presets</span></a>
+      <a href="#" class="menu-item"><svg class="ic"><use href="#i-transicao"/></svg><span>Transições</span></a>
+      <a href="#" class="menu-item"><svg class="ic"><use href="#i-nota"/></svg><span>Áudios</span></a>
+      <hr class="sep">
+      <a href="#" class="menu-item"><svg class="ic"><use href="#i-onda"/></svg><span>Calibragem</span></a>
+      <a href="#" class="menu-item"><svg class="ic"><use href="#i-lixo"/></svg><span>Lixeira</span></a>
+    </nav>
+    <div class="estado"><i class="ponto vivo"></i><b>Claude editando</b><span>· inserts 4/5</span></div>
+  </aside>
+
+  <!-- etapas -->
+  <nav class="abas surge">
+    <button><span class="n">01</span>Pré-processamento</button>
+    <button><span class="n">02</span>Direção</button>
+    <button class="ativa"><span class="n">03</span>Inserts</button>
+    <button><span class="n">04</span>Transições</button>
+    <button><span class="n">05</span>Áudio</button>
+    <button><span class="n">06</span>Legenda</button>
+  </nav>
+  <div class="acoes surge">
+    <button class="redondo" aria-label="Desfazer"><svg class="ic"><use href="#i-desfazer"/></svg></button>
+    <button class="versao">v2<svg class="ic"><use href="#i-abaixo"/></svg></button>
+    <button class="btn-vidro"><svg class="ic"><use href="#i-exportar"/></svg>Abrir o MP4</button>
+  </div>
+
+  <!-- prévia -->
+  <section class="previa surge">
+    <div class="quadro"><img src="assets/previa.png" alt="Prévia da cena 4: o Mail em cima, o ator embaixo"></div>
+    <div class="player">
+      <button class="tocar" aria-label="Tocar"><svg class="ic cheio"><use href="#i-play"/></svg></button>
+      <span class="tempo"><b>0:17</b> / 0:36</span>
+      <input class="faixa" type="range" min="0" max="36" value="17" aria-label="Posição">
+      <button class="vel">1×</button>
+      <button class="ctl" aria-label="Tela cheia"><svg class="ic"><use href="#i-cheia"/></svg></button>
+    </div>
+  </section>
+
+  <!-- a cena: o painel de vidro -->
+  <section class="vidro cena surge">
+    <header class="cena-topo">
+      <h1>Cena 4</h1>
+      <p class="fala">“é criar aplicativos com inteligência artificial embarcada, que a gente chama de agentes”</p>
+      <div class="setas">
+        <button class="redondo" aria-label="Cena anterior"><svg class="ic"><use href="#i-esq"/></svg></button>
+        <button class="redondo" aria-label="Próxima cena"><svg class="ic"><use href="#i-dir"/></svg></button>
+      </div>
+    </header>
+
+    <div class="bloco opcoes-b">
+      <h2>Opções</h2>
+      <ul class="opcoes" id="opcoes">
+        <li class="opcao ativa"><img src="assets/op1.png" alt=""><span><small>Recomendada <i>·</i> BAN-110</small><b>Claude abre o Mail sozinho</b><em>vídeo oficial <i>·</i> 5,0 s</em></span><span class="marcado"><svg class="ic"><use href="#i-ok"/></svg></span></li>
+        <li class="opcao"><img src="assets/op2.png" alt=""><span><small>Alternativa 1 <i>·</i> BAN-220</small><b>prompt com o design system</b><em>4,6 s</em></span><span class="marcado"><svg class="ic"><use href="#i-ok"/></svg></span></li>
+        <li class="opcao"><img src="assets/op3.png" alt=""><span><small>Alternativa 2 <i>·</i> MOT-03</small><b>motion: o prompt sendo digitado</b><em>3,8 s</em></span><span class="marcado"><svg class="ic"><use href="#i-ok"/></svg></span></li>
+      </ul>
+      <p class="sugestao"><svg class="ic"><use href="#i-estrela"/></svg><b>Sugestão:</b> o BAN-110 mostra a ação que a fala descreve</p>
+    </div>
+
+    <div class="bloco encaixe-b">
+      <h2>Encaixe</h2>
+      <div class="disposicoes" id="disposicoes">
+        <button class="disp"><span class="esq d-full"><svg class="ic"><use href="#i-pessoa"/></svg></span><small>Full ator</small></button>
+        <button class="disp"><span class="esq d-5050"></span><small>Dividida<br>50/50</small></button>
+        <button class="disp ativa"><span class="esq d-7030"><svg class="ic"><use href="#i-pessoa"/></svg></span><small>Dividida<br>70/30</small></button>
+        <button class="disp"><span class="esq d-caixa"><i></i></span><small>Caixa</small></button>
+      </div>
+      <button class="campo preset"><span><small>Preset <i>·</i> PRE-07</small><b>Vitrine</b></span><svg class="ic"><use href="#i-abaixo"/></svg></button>
+      <label class="ajuste"><span>Posição do ator</span><input type="range" min="0" max="100" value="35" class="deslizar"><b>35%</b></label>
+      <label class="ajuste"><span>Tamanho do ator</span><input type="range" min="0" max="100" value="30" class="deslizar"><b>30%</b></label>
+      <button class="campo linha-c"><b>Entrada</b><i>·</i><span>corte seco</span><svg class="ic"><use href="#i-abaixo"/></svg></button>
+      <button class="campo linha-c"><b>Som</b><i>·</i><span>clique em “digitando”</span><svg class="ic"><use href="#i-onda"/></svg></button>
+    </div>
+
+    <div class="bloco coms-b">
+      <h2>Comentários <small>· 1 de 3 aplicados</small></h2>
+      <ul class="coms" id="coms">
+        <li class="com feito"><b>0:04</b><img src="assets/av1.png" alt=""><span>Troca esse insert, ficou genérico</span><button class="check" aria-label="Aplicado"><svg class="ic"><use href="#i-ok"/></svg></button></li>
+        <li class="com"><b>0:17</b><img src="assets/av2.png" alt=""><span>Esse vídeo do Mail tá perfeito</span><button class="check" aria-label="Marcar"><svg class="ic"><use href="#i-ok"/></svg></button></li>
+        <li class="com"><b>0:29</b><img src="assets/av3.png" alt=""><span>Muito tempo no ator aqui</span><button class="check" aria-label="Marcar"><svg class="ic"><use href="#i-ok"/></svg></button></li>
+      </ul>
+      <form class="escrever"><input placeholder="Comentar em 0:17…" aria-label="Comentário"><button aria-label="Enviar"><svg class="ic"><use href="#i-bolha"/></svg></button></form>
+    </div>
+  </section>
+
+  <!-- linha do tempo -->
+  <section class="tempo-p surge">
+    <header class="atalhos">
+      <span class="rot">Linha do tempo</span>
+      <span>tocar <kbd>Espaço</kbd></span><span>comentar <kbd>C</kbd></span><span>tela cheia <kbd>F</kbd></span>
+      <span>desfazer <kbd>⌘Z</kbd></span><span>quadro <kbd>← →</kbd></span><span>cena <kbd>⇧ ← →</kbd></span><span>repetir a cena <kbd>R</kbd></span>
+    </header>
+    <div class="faixas">
+      <div class="rotulos"><span>Comentários</span><span>Cenas</span><span>Fala</span><span>Sons</span><span>Trilha</span></div>
+      <div class="pista" id="pista">
+        <div class="regua" id="regua"></div>
+        <div class="f-com" id="f-com"></div>
+        <div class="f-cenas" id="f-cenas"></div>
+        <svg class="f-fala" id="f-fala" preserveAspectRatio="none"></svg>
+        <div class="f-sons"><span class="som" data-t="4.2"><svg class="ic"><use href="#i-onda"/></svg>clique</span><span class="som" data-t="19.6"><svg class="ic"><use href="#i-onda"/></svg>digitando</span></div>
+        <div class="f-trilha"><span class="trilha"><svg class="ic"><use href="#i-nota"/></svg>lofi piano</span></div>
+        <div class="agulha" id="agulha"><b>0:17</b></div>
+      </div>
+    </div>
+  </section>
+</div>
+<script src="assets/app.js"></script>
+</body>
+</html>
