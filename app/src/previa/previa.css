@@ -1,0 +1,36 @@
+/* A prévia (Previa.tsx): o quadro centrado no pai e, dentro dele, as classes que a camada do 19 usa (o Tailwind do 18
+   traduzido no render/index.html do 19), só valendo aqui dentro. */
+.previa { position: relative; width: 100%; height: 100%; display: flex; align-items: center; justify-content: center; overflow: hidden; }
+.previa-quadro { position: relative; flex: none; overflow: hidden; background: #000; isolation: isolate; container-type: size;
+  font-family: Inter, system-ui, sans-serif; color: #182d2a; -webkit-font-smoothing: antialiased; }
+.previa-quadro *, .previa-quadro ::before, .previa-quadro ::after { box-sizing: border-box; }
+.previa-render, .previa-render .previa-quadro { background: #000; }
+
+.previa-ator { position: absolute; inset: 0; overflow: hidden; }
+.previa-ator-quadro { position: absolute; overflow: hidden; }
+.previa-ator-video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; display: block; }
+.previa-vinheta { position: absolute; inset: 0; pointer-events: none; }
+.previa-vinheta-leve { background: radial-gradient(ellipse 80% 70% at 50% 45%, transparent 55%, rgba(0, 0, 0, 0.28) 100%); }
+.previa-vinheta-media, .previa-vinheta-forte { background: radial-gradient(ellipse 75% 65% at 50% 45%, transparent 45%, rgba(0, 0, 0, 0.5) 100%); }
+.previa-camada { position: absolute; inset: 0; z-index: 1; pointer-events: none; }
+.previa-legenda { position: absolute; left: 6%; right: 6%; z-index: 3; transform: translateY(-50%); text-align: center; color: #fff;
+  line-height: 1.15; letter-spacing: -0.01em; pointer-events: none; white-space: pre-wrap; }
+.previa-vazia { display: flex; align-items: center; justify-content: center; background: repeating-linear-gradient(135deg, #1a1d1c 0 12px, #141716 12px 24px);
+  color: rgba(255, 255, 255, 0.45); font: 500 14px Inter, system-ui, sans-serif; letter-spacing: 0.04em; }
+
+.previa-quadro img, .previa-quadro video, .previa-quadro iframe { display: block; max-width: none; }
+.previa-camada .absolute { position: absolute; }
+.previa-camada .inset-0 { inset: 0; }
+.previa-camada .top-0 { top: 0; }
+.previa-camada .left-0 { left: 0; }
+.previa-camada .size-full { width: 100%; height: 100%; }
+.previa-camada .isolate { isolation: isolate; }
+.previa-camada .overflow-hidden { overflow: hidden; }
+.previa-camada .pointer-events-none { pointer-events: none; }
+.previa-camada .origin-top-left { transform-origin: 0 0; }
+.previa-camada .border-0 { border: 0; }
+.previa-camada .object-cover { object-fit: cover; }
+.previa-camada .object-top { object-position: top; }
+.previa-camada .rounded-full { border-radius: 9999px; }
+.previa-camada .bg-black { background-color: #000; }
+.previa-camada .sombra-card { box-shadow: 0 30px 70px -12px rgba(0, 0, 0, 0.45), 0 12px 24px -8px rgba(0, 0, 0, 0.3); }

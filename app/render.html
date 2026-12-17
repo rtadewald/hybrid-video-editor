@@ -1,0 +1,18 @@
+<!doctype html>
+<!--
+  A página que a exportação fotografa (spec §7): a mesma prévia do Editor (src/previa/), sem interface, no tamanho da
+  saída. ?projeto=<slug>. Contrato em src/render.tsx (window.__render).
+-->
+<html lang="pt-BR">
+  <head>
+    <meta charset="UTF-8" />
+    <title>Render</title>
+    <link rel="icon" href="data:," />
+    <link rel="stylesheet" href="/render/motion/fonts.css" />
+    <style>html, body, #root { margin: 0; width: 100%; height: 100%; background: #000; overflow: hidden; }</style>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/render.tsx"></script>
+  </body>
+</html>

@@ -1,0 +1,234 @@
+/** O adaptador: o projeto do 24 (como a API entrega, servidor/api.md) → o que o desenho do 19 espera. No 19 a página
+ *  lia o `edicao.json` (planos da direção, pedidos de insert com preset e divisão calculada pela mídia); no 24 cada cena
+ *  já diz tudo: a disposição (onde ficam o insert e o ator), a opção escolhida (as mídias, ou o motion e os campos), o
+ *  preset do encaixe (ou o padrão da tabela), os ajustes do criador e os sons. Daqui sai a `Montagem`: as cenas prontas
+ *  para desenhar, a sequência dos clipes, a legenda e os sons. Puro: nada de DOM nem de rede. */
+import type { BibliotecaPrevia, CenaApi, MidiaApi, ProjetoApi } from './tipos'
+import type { AjusteAtor, ModoAtor } from './ator'
+import type { Divisao } from './divisao'
+import type { AjusteEncaixe, FormatoMotion, MidiaPrevia } from './desenho'
+import type { Fala } from './motions'
+import { noFormato, type Receita } from './presets'
+import { receitaParaInsert } from './divisao'
+import { eventoNoTempo, eventosDaReceita, INTENSIDADES, type Catalogo, type EventoSom } from './sons'
+import { blocosDaLegenda, type Bloco } from './legenda'
+
+/** Como cada disposição do catálogo (motor/catalogo.json, 9:16) se desenha:
+ *  - `ator`: `cheio` (o quadro todo), `metade` (embaixo do insert, enquadrado pelo rosto), `atras` (por cima do insert,
+ *    no `modo` do 19: caixa ou canto) ou null (sem ator);
+ *  - `divisao`: a área do insert (`f`: a fração da altura que ele ocupa em cima; `atras`: a tela toda);
+ *  - `formato`: o formato do preset (a receita do 19 é desenhada para a tela cheia ou para a metade de cima);
+ *  - `palco`: o palco do motion (1080×1920, 1080×960 ou 1080×1344).
+ *  O `canto` do 24 pede o ator recortado (só a pessoa); enquanto não há a máscara do recorte, vai o canto do 19 (o ator
+ *  inteiro encolhido, de cantos redondos). O `comentario` (em aberto no spec §9) vai como a dividida 50/50. */
+type Disposicao = { ator: 'cheio' | 'metade' | 'atras' | null; divisao: Divisao | null; formato: 'vertical' | 'dividida'; palco: FormatoMotion; modo?: ModoAtor }
+const metade = (f: number): Divisao => ({ modo: 'metade', tipo: 'area', f })
+const ATRAS: Divisao = { modo: 'atras', tipo: 'atras', f: 1 }
+export const DISPOSICOES: Record<string, Disposicao> = {
+  'full-ator': { ator: 'cheio', divisao: null, formato: 'vertical', palco: 'vertical' },
+  'dividida-50-50': { ator: 'metade', divisao: metade(0.5), formato: 'dividida', palco: 'dividida' },
+  'dividida-70-30': { ator: 'metade', divisao: metade(0.7), formato: 'dividida', palco: 'alto' },
+  caixa: { ator: 'atras', divisao: ATRAS, formato: 'vertical', palco: 'vertical', modo: 'caixa' },
+  canto: { ator: 'atras', divisao: ATRAS, formato: 'vertical', palco: 'vertical', modo: 'canto' },
+  'insert-tela-cheia': { ator: null, divisao: null, formato: 'vertical', palco: 'vertical' },
+  'motion-tela-cheia': { ator: null, divisao: null, formato: 'vertical', palco: 'vertical' },
+  comentario: { ator: 'metade', divisao: metade(0.5), formato: 'dividida', palco: 'dividida' },
+}
+
+export type InsertMidia = { tipo: 'midia'; midias: MidiaPrevia[]; receita: Receita | null; preset: string | null }
+export type InsertMotion = { tipo: 'motion'; id: string; codigo: string; campos: Record<string, unknown>; formato: FormatoMotion }
+/** Uma cena pronta para desenhar, no tempo da saída. `insert` null numa disposição com insert: a mídia ainda não veio
+ *  (a prévia mostra a área vazia). */
+export type CenaMontada = {
+  n: number
+  ini: number
+  fim: number
+  disposicao: string
+  d: Disposicao
+  insert: InsertMidia | InsertMotion | null
+  /** Os ajustes do criador: o do encaixe (zoom e posição do insert) e o do ator (`ajustes.ator`, o `AjusteAtor` do 19). */
+  ajuste: AjusteEncaixe
+  ajusteAtor: AjusteAtor | null
+  fala: Fala
+}
+
+export type Clipe = { fonte: string; inicio: number; fim: number; ini: number; fim_saida: number }
+/** Um som no relógio da saída, com o endereço do arquivo. */
+export type SomNoTempo = EventoSom & { url: string }
+
+export type Montagem = {
+  largura: number
+  altura: number
+  deitado: boolean
+  duracao: number
+  clipes: Clipe[]
+  fontes: ProjetoApi['fontes']
+  /** O ponto do bruto (o clipe e o instante no arquivo) que toca no instante `s` da saída. */
+  noBruto: (s: number) => { k: number; t: number }
+  /** O instante da saída do ponto `t` do arquivo dentro do clipe `k`. */
+  naSaida: (k: number, t: number) => number
+  enquadramentoX: number
+  vinheta: string | null
+  /** O volume do ator (o nível em dB do projeto), de 0 a 1. */
+  volumeAtor: number
+  cenas: CenaMontada[]
+  cenaEm: (t: number) => CenaMontada | null
+  legenda: Bloco[]
+  /** Os sons que já se sabem sem abrir as páginas dos motions: os da cena (`enriquecimento.sons`) e os dos presets. */
+  sons: SomNoTempo[]
+  catalogo: Catalogo
+  ganhoPresets: number
+}
+
+const db = (x: number | undefined) => Math.pow(10, (x ?? 0) / 20)
+
+/** A proporção (largura ÷ altura) de uma mídia: pelas medidas, ou pelo formato ("16:10"); sem nada, 16:9. */
+function aspecto(m: MidiaApi): number {
+  if (m.largura && m.altura) return m.largura / m.altura
+  const f = m.formato?.match(/^(\d+(?:\.\d+)?):(\d+(?:\.\d+)?)$/)
+  return f ? Number(f[1]) / Number(f[2]) : 16 / 9
+}
+
+/** A mídia pronta para tocar. Um trecho vem com a `url` do arquivo do pai e `#t=ini,fim` (servidor/api.md). */
+function midiaPrevia(m: MidiaApi): MidiaPrevia {
+  const [url, frag] = m.url.split('#')
+  const t = frag?.match(/^t=([\d.]+)(?:,([\d.]+))?$/)
+  return {
+    codigo: m.codigo,
+    url,
+    video: m.tipo !== 'imagem',
+    inicio: t ? Number(t[1]) : m.inicio ?? 0,
+    fim: t?.[2] ? Number(t[2]) : m.fim ?? null,
+    aspecto: aspecto(m),
+  }
+}
+
+/** O insert da cena: as mídias da opção escolhida, encaixadas pelo preset (o escolhido ou o padrão da tabela de encaixe;
+ *  sem nenhum, o encaixe simples), ou o motion com os campos. */
+function insertDa(c: CenaApi, d: Disposicao, bib: BibliotecaPrevia): InsertMidia | InsertMotion | null {
+  const info = c.opcoes_info?.[c.escolhida]
+  const ef = c.efetiva
+  if (ef.motion) {
+    const id = bib.motions.find((m) => m.codigo === ef.motion)?.id ?? info?.motion?.id
+    return id ? { tipo: 'motion', id, codigo: ef.motion, campos: ef.campos ?? {}, formato: d.palco } : null
+  }
+  const midias = (info?.midias ?? []).map(midiaPrevia)
+  if (!midias.length) return null
+  const codigo = c.encaixe?.preset ?? c.encaixe_linha?.padrao ?? null
+  const p = codigo ? bib.presets.find((x) => x.codigo === codigo || x.id === codigo) : null
+  let receita: Receita | null = null
+  if (p) {
+    const pronto = noFormato({ ...p, receita: p.receita }, d.formato, midias.length)
+    receita = receitaParaInsert(pronto.receita, d.divisao, midias.map((m) => m.aspecto), d.formato)
+  }
+  return { tipo: 'midia', midias, receita, preset: p?.codigo ?? null }
+}
+
+const numero = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) ? v : undefined)
+
+export function adaptar(dados: ProjetoApi, bib: BibliotecaPrevia): Montagem {
+  const pj = dados.projeto
+  const largura = pj.saida?.largura ?? 1080
+  const altura = pj.saida?.altura ?? 1920
+  const clipes = [...dados.clipes].sort((a, b) => a.ini - b.ini)
+  const duracao = dados.duracao || clipes[clipes.length - 1]?.fim_saida || 0
+  // a aceleração do ator vem embutida nos clipes: cada segundo do bruto dura (fim_saida − ini) ÷ (fim − inicio) na saída
+  const passo = (c: Clipe) => (c.fim_saida - c.ini) / Math.max(c.fim - c.inicio, 1e-6)
+  const noBruto = (s: number) => {
+    let k = clipes.findIndex((c) => s < c.fim_saida)
+    if (k < 0) k = clipes.length - 1
+    const c = clipes[k]
+    if (!c) return { k: 0, t: 0 }
+    return { k, t: c.inicio + Math.min(Math.max((s - c.ini) / passo(c), 0), c.fim - c.inicio) }
+  }
+  const naSaida = (k: number, t: number) => {
+    const c = clipes[k]
+    return c ? c.ini + (Math.min(Math.max(t, c.inicio), c.fim) - c.inicio) * passo(c) : 0
+  }
+
+  const palavras = [...dados.palavras].sort((a, b) => a.ini - b.ini)
+  const inicioDa = new Map(palavras.map((w) => [w.id, w.ini]))
+  const cenas: CenaMontada[] = dados.cenas
+    .filter((c) => c.ini != null && c.fim != null && c.fim > c.ini)
+    .map((c) => {
+      const disposicao = c.efetiva?.disposicao ?? c.disposicao
+      const d = DISPOSICOES[disposicao] ?? DISPOSICOES['full-ator']
+      const aj = c.encaixe?.ajustes ?? {}
+      const ator = aj.ator && typeof aj.ator === 'object' ? (aj.ator as AjusteAtor) : null
+      const ini = c.ini!
+      const fim = c.fim!
+      return {
+        n: c.n,
+        ini,
+        fim,
+        disposicao,
+        d,
+        insert: d.divisao || !d.ator ? insertDa(c, d, bib) : null,
+        ajuste: { zoom: numero(aj.zoom), x: numero(aj.x), y: numero(aj.y) },
+        ajusteAtor: d.modo ? { ...(ator ?? {}), modo: d.modo } : ator,
+        fala: palavras.filter((w) => w.ini >= ini - 0.01 && w.ini < fim).map((w) => ({ texto: w.texto, ini: +(w.ini - ini).toFixed(3), fim: +(w.fim - ini).toFixed(3) })),
+      }
+    })
+    .sort((a, b) => a.ini - b.ini)
+  const cenaEm = (t: number) => cenas.find((c) => t >= c.ini && t < c.fim) ?? (t >= duracao && cenas.length ? cenas[cenas.length - 1] : null)
+
+  const ligada = pj.legenda?.ligada ?? true
+  const legenda = ligada ? blocosDaLegenda(palavras, pj.legenda?.modo ?? 'palavra', dados.legenda?.ajustes ?? {}, (t) => cenaEm(t)?.disposicao ?? 'full-ator') : []
+
+  // os sons: o catálogo da biblioteca (o id, a duração e o golpe de cada som), os da cena e os dos presets
+  const catalogo: Catalogo = {
+    sons: bib.sons.map((s) => ({ id: s.id, nome: s.nome ?? s.id, familia: '', duracao: s.duracao ?? 0.3, ataque: s.ataque ?? 0 })),
+    intensidades: INTENSIDADES,
+  }
+  const url = new Map(bib.sons.map((s) => [s.id, s.url]))
+  const porCodigo = new Map(bib.sons.map((s) => [s.codigo, s.id]))
+  const ganhoPresets = db(pj.audio?.niveis?.presets)
+  const sons: SomNoTempo[] = []
+  const com = (e: EventoSom | null) => {
+    const u = e && url.get(e.som)
+    if (e && u) sons.push({ ...e, ganho: e.ganho * ganhoPresets, url: u })
+  }
+  for (const c of dados.cenas) {
+    for (const s of c.enriquecimento?.sons ?? []) {
+      const quando = inicioDa.get(s.palavra)
+      const id = porCodigo.get(s.som) ?? s.som
+      if (quando != null) com(eventoNoTempo({ som: id, intensidade: 'baixo', atraso: 0 }, quando, catalogo))
+    }
+  }
+  for (const c of cenas)
+    if (c.insert?.tipo === 'midia' && c.insert.receita)
+      for (const e of eventosDaReceita(c.insert.receita, c.fim - c.ini, catalogo)) com({ ...e, t: e.t + c.ini })
+  sons.sort((a, b) => a.t - b.t)
+
+  return {
+    largura,
+    altura,
+    deitado: largura > altura,
+    duracao,
+    clipes,
+    fontes: dados.fontes,
+    noBruto,
+    naSaida,
+    enquadramentoX: pj.enquadramento?.x ?? 0.5,
+    vinheta: pj.look?.vinheta ?? null,
+    volumeAtor: Math.min(db(pj.audio?.niveis?.ator), 1),
+    cenas,
+    cenaEm,
+    legenda,
+    sons,
+    catalogo,
+    ganhoPresets,
+  }
+}
+
+/** Os sons de um motion a partir das marcas da página dele (o momento e o instante) e dos sons que o preset declara. */
+export function sonsDoMotion(m: Montagem, bib: BibliotecaPrevia, c: CenaMontada, marcas: { momento: string; t: number; dur?: number }[], declarados: Record<string, { som?: string | null; intensidade?: string }>): SomNoTempo[] {
+  const url = new Map(bib.sons.map((s) => [s.id, s.url]))
+  return marcas.flatMap((mk) => {
+    const d = declarados[mk.momento]
+    if (!d?.som || mk.t >= c.fim - c.ini) return []
+    const e = eventoNoTempo({ som: d.som, intensidade: d.intensidade === 'medio' ? 'medio' : 'baixo', atraso: 0 }, mk.t, m.catalogo, mk.dur)
+    const u = e && url.get(e.som)
+    return e && u ? [{ ...e, t: e.t + c.ini, ganho: e.ganho * m.ganhoPresets, url: u }] : []
+  })
+}

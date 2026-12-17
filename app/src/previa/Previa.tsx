@@ -1,0 +1,300 @@
+/** A prévia ao vivo (spec §2.6 e §7): um vídeo só, o proxy do bruto, tocando os clipes em sequência (o tempo da saída
+ *  manda), com o ator posto pela disposição da cena sob a agulha e, por cima, a camada que o navegador desenha — o
+ *  insert (a mídia do banco encaixada pelo preset) ou o motion, a legenda — e os sons. Só a cena sob a agulha fica
+ *  montada. A mesma prévia, em `modo="render"`, é a página que a exportação fotografa (render.tsx): aí cada vídeo para
+ *  no quadro exato e nada toca.
+ *  O quadro é desenhado numa largura fixa de 540 px (deitado, 960) e ampliado com `zoom` para caber no pai, como a
+ *  página de render do 19 (as medidas do desenho são as dela). O player segue o do 18 (frontend/src/player/usePlayer.ts):
+ *  perto do fim de um clipe, o salto para o próximo é agendado para o instante exato. */
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import type { BibliotecaPrevia, ProjetoApi } from './tipos'
+import { adaptar, sonsDoMotion, type CenaMontada, type Montagem, type SomNoTempo } from './adaptar'
+import { geometriaDoAtor, rostoDoArquivo, type ArquivoRosto, type Geometria, type Rosto } from './ator'
+import { desenhar, insertNoLugar, MODO, motionNoLugar, videoNoInstante, type V } from './desenho'
+import { lerPreset, marcasDe, paginaDoMotion } from './motions'
+import { ESTILO } from './legenda'
+import { QUADRO } from './quadro'
+import './previa.css'
+
+export type PreviaProps = {
+  /** O projeto como a API entrega (`GET /api/projetos/<slug>`). */
+  dados: ProjetoApi
+  /** Os presets, os motions e os sons da biblioteca (`/api/presets`, `/api/motions`, `/api/sons`). */
+  biblioteca: BibliotecaPrevia
+  /** O instante da saída (s). Parado, mudar `t` busca o quadro; tocando, a prévia avisa o tempo por `onTempo`. */
+  t: number
+  tocando: boolean
+  /** A velocidade da prévia (0,25× a 2×); o ator ainda acelera pela `velocidade` do projeto (já nos clipes). */
+  velocidade?: number
+  onTempo?: (t: number) => void
+  /** Chegou ao fim tocando (o `t` fica na duração). */
+  onFim?: () => void
+  /** `render`: a página da exportação (sem som, cada vídeo no quadro exato). */
+  modo?: 'ao-vivo' | 'render'
+}
+
+/** A largura do quadro desenhado (px): a do 19 (a prévia de 540 px, ampliada). */
+const BASE = { em_pe: [540, 960], deitado: [960, 540] } as const
+/** Quanto antes do fim de um clipe o salto é agendado (s de vídeo), e quanto o tempo pedido pode diferir do avisado
+ *  tocando sem ser uma busca do criador. */
+const ANTES = 0.15
+const FOLGA_BUSCA = 0.3
+
+export function Previa({ dados, biblioteca, t, tocando, velocidade = 1, onTempo, onFim, modo = 'ao-vivo' }: PreviaProps) {
+  const m = useMemo(() => adaptar(dados, biblioteca), [dados, biblioteca])
+  QUADRO.deitado = m.deitado
+  const render = modo === 'render'
+  const [lw, lh] = m.deitado ? BASE.deitado : BASE.em_pe
+
+  // ---- o tamanho: o quadro cabendo no pai
+  const caixaRef = useRef<HTMLDivElement>(null)
+  const [zoom, setZoom] = useState(1)
+  useLayoutEffect(() => {
+    const el = caixaRef.current
+    if (!el) return
+    const medir = () => setZoom(Math.max(Math.min(el.clientWidth / lw, el.clientHeight / lh), 0.05))
+    medir()
+    const ro = new ResizeObserver(medir)
+    ro.observe(el)
+    return () => ro.disconnect()
+  }, [lw, lh])
+
+  // ---- o rosto medido do bruto (o ator nas divididas e na caixa é enquadrado por ele)
+  const [rosto, setRosto] = useState<ArquivoRosto | null>(null)
+  const urlRosto = m.fontes[m.clipes[0]?.fonte ?? '']?.rosto ?? null
+  useEffect(() => {
+    let vivo = true
+    setRosto(null)
+    if (urlRosto) fetch(urlRosto).then((r) => (r.ok ? r.json() : null)).then((r) => vivo && setRosto(r)).catch(() => {})
+    return () => { vivo = false }
+  }, [urlRosto])
+  const rostoEm = useMemo(() => rostoDoArquivo(rosto, { saidaParaFonte: (s) => m.noBruto(s).t }, m.enquadramentoX), [rosto, m])
+
+  // ---- as páginas dos motions: montadas só para a cena sob a agulha e a seguinte
+  const [paginas, setPaginas] = useState<Record<string, { doc: string; fundo?: string }>>({})
+  const pedidas = useRef(new Set<string>())
+  const cena = m.cenaEm(t)
+  const chaveMotion = (c: CenaMontada) => (c.insert?.tipo === 'motion' ? `${c.n}|${c.insert.id}|${c.insert.formato}|${(c.fim - c.ini).toFixed(3)}|${JSON.stringify(c.insert.campos)}|${render ? 'x' : ''}` : null)
+  useEffect(() => {
+    const i = cena ? m.cenas.indexOf(cena) : -1
+    for (const c of [cena, m.cenas[i + 1]]) {
+      const k = c && chaveMotion(c)
+      if (!c || !k || c.insert?.tipo !== 'motion' || pedidas.current.has(k)) continue
+      pedidas.current.add(k)
+      const ins = c.insert
+      void Promise.all([paginaDoMotion({ id: ins.id, valores: ins.campos, formato: ins.formato, duracao: c.fim - c.ini, fala: c.fala, exportacao: render }), lerPreset(ins.id)]).then(([doc, p]) =>
+        setPaginas((x) => ({ ...x, [k]: { doc, fundo: p.info.fundo } })),
+      )
+    }
+  })
+
+  // ---- os sons dos motions (as marcas da página, lidas quando ela abre na tela)
+  const [sonsMotion, setSonsMotion] = useState<Record<string, SomNoTempo[]>>({})
+
+  // ---- o ator: o <video> do proxy, seguindo os clipes
+  const videoRef = useRef<HTMLVideoElement>(null)
+  const estado = useRef({ k: 0, avisado: -1, timer: 0 })
+  const fonteDo = (k: number) => m.fontes[m.clipes[k]?.fonte ?? '']
+  const fps = (() => {
+    const f = fonteDo(0)?.fps?.split('/').map(Number)
+    return f && f[0] && f[1] ? f[0] / f[1] : 30
+  })()
+  /** Leva o vídeo ao ponto do bruto do instante `s` da saída (trocando o arquivo se o clipe é de outra fonte). */
+  const buscar = (s: number) => {
+    const v = videoRef.current
+    if (!v || !m.clipes.length) return
+    const { k, t: tb } = m.noBruto(s)
+    estado.current.k = k
+    const src = fonteDo(k)?.proxy ?? ''
+    if (src && v.getAttribute('src') !== src) {
+      v.setAttribute('src', src)
+      v.addEventListener('loadedmetadata', () => buscar(s), { once: true })
+      return
+    }
+    MODO.exato = render
+    videoNoInstante(v, tb, null, fps, 0)
+  }
+
+  // parado (ou uma busca do criador no meio da reprodução): o vídeo vai ao instante pedido
+  useLayoutEffect(() => {
+    if (!tocando || Math.abs(t - estado.current.avisado) > FOLGA_BUSCA) buscar(t)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [t, tocando, m])
+
+  // tocando: o vídeo manda no relógio; no fim de cada clipe, salta para o próximo
+  useEffect(() => {
+    const v = videoRef.current
+    if (!v || render) return
+    v.playbackRate = velocidade
+    if (!tocando) {
+      v.pause()
+      return
+    }
+    let raf = 0
+    const est = estado.current
+    const proximo = () => {
+      clearTimeout(est.timer)
+      est.timer = 0
+      const k = est.k + 1
+      const c = m.clipes[k]
+      if (!c) {
+        v.pause()
+        est.avisado = m.duracao
+        onTempo?.(m.duracao)
+        onFim?.()
+        return
+      }
+      const antes = m.clipes[est.k]
+      est.k = k
+      // clipes colados no bruto (mesma fonte): segue tocando, sem salto
+      if (antes && antes.fonte === c.fonte && Math.abs(c.inicio - antes.fim) < 0.0005) return
+      if (fonteDo(k)?.proxy !== v.getAttribute('src')) {
+        buscar(c.ini)
+        v.addEventListener('loadedmetadata', () => void v.play().catch(() => {}), { once: true })
+        return
+      }
+      v.currentTime = c.inicio
+    }
+    const passo = () => {
+      raf = requestAnimationFrame(passo)
+      if (v.readyState < 1 || v.seeking) return
+      const c = m.clipes[est.k]
+      if (!c) return
+      const ct = v.currentTime
+      if (ct >= c.fim - 0.001) return proximo()
+      if (!est.timer && (c.fim - ct) / Math.max(v.playbackRate, 0.01) < ANTES)
+        est.timer = window.setTimeout(proximo, Math.max(0, ((c.fim - ct) / v.playbackRate) * 1000))
+      const s = m.naSaida(est.k, ct)
+      est.avisado = s
+      onTempo?.(s)
+    }
+    if (est.avisado >= m.duracao - 0.05) buscar(0)
+    void v.play().catch(() => {})
+    raf = requestAnimationFrame(passo)
+    return () => {
+      cancelAnimationFrame(raf)
+      clearTimeout(est.timer)
+      est.timer = 0
+      v.pause()
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [tocando, velocidade, m, render])
+
+  // ---- os sons de apoio: tocando, cada som cujo instante a agulha acabou de passar
+  const ultimoT = useRef(t)
+  useEffect(() => {
+    const antes = ultimoT.current
+    ultimoT.current = t
+    if (render || !tocando || t <= antes || t - antes > 0.5) return
+    const todos = [...m.sons, ...Object.values(sonsMotion).flat()]
+    for (const e of todos) if (e.t > antes && e.t <= t) tocarSom(e, velocidade)
+  }, [t, tocando, render, m, sonsMotion, velocidade])
+
+  // ---- a camada (o insert ou o motion da cena), redesenhada a cada instante
+  const camadaDa = (c: CenaMontada, rel: number, caixa: [number, number] | null): V[] => {
+    const ins = c.insert
+    const dur = c.fim - c.ini
+    if (!ins) {
+      // a disposição pede um insert e a mídia não veio: a área fica marcada (na exportação, vazia)
+      if (!c.d.divisao && c.d.ator) return []
+      const area = c.d.divisao?.modo === 'metade' ? { left: 0, right: 0, top: 0, height: `${c.d.divisao.f * 100}%` } : { inset: 0 }
+      return [{ chave: 'vazia', classe: `absolute previa-vazia${c.d.divisao?.modo === 'atras' ? ' inset-0' : ''}`, estilo: area, texto: render ? '' : 'sem mídia' }]
+    }
+    if (ins.tipo === 'midia') return insertNoLugar({ midias: ins.midias, rel, dur, receita: ins.receita, divisao: c.d.divisao, fundo: 'gradiente', caixa, ajuste: c.ajuste })
+    const k = chaveMotion(c)!
+    const pg = paginas[k]
+    const v = motionNoLugar({ chave: k, doc: pg?.doc ?? null, formato: ins.formato, rel, fundo: pg?.fundo, escala: lw / 1080 })
+    // na tela: lê as marcas de som da página quando ela abre (só ao vivo; a exportação lê todas, exportacao.ts)
+    const iframe = v.filhos?.find((f): f is V => !!f && f.tag === 'iframe')
+    if (iframe && !render && !sonsMotion[k]) {
+      const criar = iframe.criar
+      iframe.criar = (el) => {
+        criar?.(el)
+        el.addEventListener('load', () => {
+          void Promise.all([marcasDe((el as HTMLIFrameElement).contentWindow), lerPreset(ins.id)]).then(([marcas, p]) =>
+            setSonsMotion((x) => ({ ...x, [k]: sonsDoMotion(m, biblioteca, c, marcas, p.info.sons ?? {}) })),
+          )
+        }, { once: true })
+      }
+    }
+    return [pg ? v : { ...v, atributos: { 'data-pendente': '1' } }]
+  }
+
+  const camadaRef = useRef<HTMLDivElement>(null)
+  useLayoutEffect(() => {
+    const raiz = camadaRef.current
+    if (!raiz) return
+    MODO.exato = render
+    MODO.tocando = tocando && !render
+    MODO.velocidade = velocidade
+    const vs = (caixa: [number, number] | null): V[] => (cena ? camadaDa(cena, t - cena.ini, caixa) : [])
+    desenhar(raiz, vs(null))
+    // os cards guiados pelos cantos precisam do tamanho da área em px
+    if (cena?.insert?.tipo === 'midia' && cena.insert.receita?.cards.some((c) => c.quadros?.length)) {
+      const area = raiz.querySelector<HTMLElement>('[data-k="cena"]')
+      if (area) desenhar(raiz, vs([area.clientWidth, area.clientHeight]))
+    }
+  })
+  // ---- o ator na disposição da cena
+  const rostoDaCena = cena && rostoEm ? rostoEm(cena.ini, cena.fim) : null
+  const ator = cena ? estiloDoAtor(cena, rostoDaCena, m, lw) : { mostrar: true, por_cima: false, recorte: undefined, quadro: { left: 0, top: 0, width: '100%', height: '100%' } }
+  const legenda = m.legenda.find((b) => t >= b.ini && t < b.fim)
+
+  return (
+    <div ref={caixaRef} className={`previa${render ? ' previa-render' : ''}`}>
+      <div className="previa-quadro" style={{ width: lw, height: lh, zoom }}>
+        <div className="previa-ator" style={{ zIndex: ator.por_cima ? 2 : 0, visibility: ator.mostrar ? 'visible' : 'hidden', clipPath: ator.recorte }}>
+          <div className="previa-ator-quadro" style={ator.quadro}>
+            <video
+              ref={videoRef}
+              className="previa-ator-video"
+              style={{ objectPosition: `${m.enquadramentoX * 100}% 50%` }}
+              muted={render}
+              playsInline
+              preload="auto"
+              onLoadedMetadata={(e) => void (e.currentTarget.volume = m.volumeAtor)}
+            />
+            {m.vinheta && m.vinheta !== 'nenhuma' && <div className={`previa-vinheta previa-vinheta-${m.vinheta}`} />}
+          </div>
+        </div>
+        <div ref={camadaRef} className="previa-camada" />
+        {legenda && (
+          <div className="previa-legenda" style={{ top: `${legenda.y * 100}%`, fontFamily: ESTILO.fonte, fontWeight: ESTILO.peso, fontSize: ESTILO.tamanho * lh, textShadow: `0 ${ESTILO.sombra.y * lh}px ${ESTILO.sombra.blur * lh}px ${ESTILO.sombra.cor}` }}>
+            {legenda.texto}
+          </div>
+        )}
+      </div>
+    </div>
+  )
+}
+
+/** Onde o ator fica e o que aparece dele (estilos em % do quadro): `quadro` é o quadro do ator (do tamanho do vídeo,
+ *  com o canto em `tx`, `ty` e a escala `s` da geometria do 19); `recorte`, o clip-path da área dele (a parte de baixo
+ *  da dividida, a caixa ou o canto de cantos redondos); `por_cima`, o ator na frente do insert (caixa e canto). */
+function estiloDoAtor(c: CenaMontada, rosto: Rosto | null, m: Montagem, lw: number) {
+  const cheio = { left: 0, top: 0, width: '100%', height: '100%' }
+  if (!c.d.ator) return { mostrar: false, por_cima: false, recorte: undefined, quadro: cheio }
+  // sem insert, a disposição dividida não tem o que mostrar em cima: o ator fica como na Full ator (a área marcada cobre)
+  if (c.d.ator === 'cheio') return { mostrar: true, por_cima: false, recorte: undefined, quadro: cheio }
+  const g: Geometria | null = geometriaDoAtor(c.d.divisao, c.ajusteAtor, rosto)
+  if (!g) return { mostrar: true, por_cima: false, recorte: undefined, quadro: cheio }
+  const pct = (x: number) => `${(x * 100).toFixed(3)}%`
+  const quadro = { left: pct(g.tx), top: pct(g.ty), width: pct(g.s), height: pct(g.s) }
+  if (g.modo === 'metade') {
+    const f = c.d.divisao!.f
+    return { mostrar: true, por_cima: false, recorte: m.deitado ? `inset(0 0 0 ${pct(f)})` : `inset(${pct(f)} 0 0 0)`, quadro }
+  }
+  // caixa: a caixa da geometria; canto: o próprio quadro encolhido. O raio em px do quadro desenhado
+  const r = g.caixa ?? { x: g.tx, y: g.ty, w: g.s, h: g.s }
+  const raio = (g.raio ?? 0) * (g.caixa ? r.w : g.s) * lw
+  return { mostrar: true, por_cima: true, recorte: `inset(${pct(r.y)} ${pct(1 - r.x - r.w)} ${pct(1 - r.y - r.h)} ${pct(r.x)} round ${raio.toFixed(1)}px)`, quadro }
+}
+
+/** Toca um som de apoio agora: o arquivo a partir de `desde`, no ganho, por no máximo `dur` s. */
+function tocarSom(e: SomNoTempo, velocidade: number) {
+  const a = new Audio(e.desde > 0 ? `${e.url}#t=${e.desde.toFixed(3)}` : e.url)
+  a.volume = Math.min(Math.max(e.ganho, 0), 1)
+  a.playbackRate = (e.vel ?? 1) * velocidade
+  void a.play().catch(() => {})
+  if (e.dur) window.setTimeout(() => a.pause(), (e.dur / velocidade) * 1000)
+}

@@ -1,0 +1,69 @@
+/** O que a prévia lê: o projeto como a API entrega (`GET /api/projetos/<slug>`, servidor/api.md) e a biblioteca
+ *  (`/api/presets`, `/api/motions`, `/api/sons`). Só os campos que a prévia usa; o resto passa sem ser lido. */
+import type { Receita } from './presets'
+
+export type Curva = [number, number, number, number]
+/** Um estilo CSS como objeto (o `React.CSSProperties` do 18). */
+export type Estilo = Record<string, string | number | undefined>
+
+export type Intensidade = 'baixo' | 'medio'
+/** Um momento de som de um preset (do 19: render/src/sons.ts). */
+export type SomMomento = { momento: 'entrada' | 'troca' | 'saida' | 'mergulho' | 'zoom'; som: string | null; intensidade: Intensidade; atraso: number }
+
+/** Uma mídia do banco como vem em `opcoes_info`. `largura`/`altura` e, num trecho, `inicio`/`fim` (s no arquivo) são
+ *  opcionais: sem as medidas, a proporção sai do `formato` ("16:10"); sem `inicio`, o vídeo toca do zero. */
+export type MidiaApi = {
+  codigo: string
+  nome?: string
+  tipo: string
+  formato?: string | null
+  duracao?: number | null
+  miniatura?: string | null
+  url: string
+  largura?: number | null
+  altura?: number | null
+  inicio?: number | null
+  fim?: number | null
+}
+export type MotionInfoApi = { codigo: string; nome?: string; previa?: string | null; id?: string }
+
+export type CenaApi = {
+  n: number
+  palavras: [string, string]
+  disposicao: string
+  tipo: string | null
+  escolhida: number
+  encaixe: { preset: string | null; ajustes: Record<string, unknown> }
+  enriquecimento: { entrada: string | null; sons: { som: string; palavra: string }[] }
+  efetiva: { disposicao: string; tipo: string | null; aparece?: string; midias: string[]; motion: string | null; campos: Record<string, unknown> }
+  ini: number | null
+  fim: number | null
+  fala?: string
+  opcoes_info?: { midias: MidiaApi[]; motion: MotionInfoApi | null }[]
+  encaixe_linha?: { padrao: string; permitidos: string[] } | null
+}
+
+export type ProjetoApi = {
+  slug: string
+  projeto: {
+    formato: '9:16' | '16:9' | string
+    saida: { largura: number; altura: number }
+    enquadramento?: { x?: number }
+    velocidade?: number
+    look?: { vinheta?: string | null }
+    audio?: { niveis?: { ator?: number; presets?: number } }
+    legenda?: { ligada?: boolean; modo?: string }
+  }
+  legenda?: { ajustes?: Record<string, { texto?: string }> }
+  duracao: number
+  clipes: { fonte: string; inicio: number; fim: number; ini: number; fim_saida: number }[]
+  fontes: Record<string, { proxy: string; rosto?: string | null; largura?: number; altura?: number; fps?: string }>
+  palavras: { id: string; texto: string; ini: number; fim: number }[]
+  cenas: CenaApi[]
+}
+
+export type PresetApi = { codigo: string; id: string; nome: string; descricao?: string; formato: 'vertical' | 'dividida'; receita: Receita; divisao_tipo?: 'area' | 'card' | 'atras' }
+export type MotionApi = { codigo: string; id: string; nome?: string; campos?: Record<string, unknown> }
+/** Um som da biblioteca (o `biblioteca/sons/catalogo.json` com o código e o endereço). */
+export type SomApi = { codigo: string; id: string; nome?: string; duracao?: number; ataque?: number; url: string }
+export type BibliotecaPrevia = { presets: PresetApi[]; motions: MotionApi[]; sons: SomApi[] }
