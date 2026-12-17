@@ -454,9 +454,10 @@ def desfazer(pasta: Path, autor: str = 'claude') -> dict:
                 raise Recusa(f'Não dá para desfazer "{alvo["comando"]}": {nome}.json mudou por fora depois dele.')
             atual['cenas'] = lista[:i] + m['antes'] + lista[i + len(m['depois']):]
         else:
-            if atual != m['depois']:
+            sem = lambda x: {k: v for k, v in x.items() if k != 'trava'} if nome == 'projeto' else x  # noqa: E731
+            if sem(atual) != sem(m['depois']):
                 raise Recusa(f'Não dá para desfazer "{alvo["comando"]}": {nome}.json mudou por fora depois dele.')
-            atual = m['antes']
+            atual = {**m['antes'], 'trava': atual.get('trava')} if nome == 'projeto' else m['antes']
         novos[nome] = atual
     for nome, dados in novos.items():
         gravar_json(pasta / f'{nome}.json', dados)

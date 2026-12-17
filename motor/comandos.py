@@ -7,10 +7,11 @@ import copy
 import json
 import re
 import unicodedata
+from datetime import datetime
 from pathlib import Path
 
 from . import biblioteca
-from .base import Recusa, ler_json
+from .base import Recusa, gravar_json, ler_json
 from .projeto import (Projeto, cena_nova, catalogo, desfazer, disposicoes, efetiva, historico, salvar_versao,
                       tipos_de_insert, versoes, voltar_versao)
 
@@ -36,6 +37,7 @@ ed <slug> cena N ajuste <chave> <valor|->  ajuste fino do encaixe (só --autor c
 ed <slug> legenda <palavra> "<texto>"|-    troca o texto de uma palavra na legenda
 ed <slug> comentarios | comentario <id> resolver
 ed <slug> estado <valor>
+ed <slug> trava ligar ["o que está fazendo"] | trava soltar   enquanto o Claude edita, o criador só assiste e comenta
 ed <slug> desfazer                         desfaz o último comando (repetir volta mais um)
 ed <slug> historico [n]
 ed <slug> versao salvar ["nota"] | versao listar | versao voltar N
@@ -416,6 +418,18 @@ def executar(pasta: Path, args: list[str], autor: str = 'claude', a_pedido: bool
         p['projeto']['estado'] = resto[0]
         p.gravar(comando, autor)
         return f'estado: {resto[0]}'
+    if cmd == 'trava':
+        # fora do histórico: não é uma edição (o desfazer ignora a trava em projeto.json)
+        arq = pasta / 'projeto.json'
+        pr = ler_json(arq)
+        if resto[:1] == ['ligar']:
+            pr['trava'] = {'de': autor, 'desde': datetime.now().isoformat(timespec='seconds'), 'detalhe': ' '.join(resto[1:])}
+        elif resto[:1] == ['soltar']:
+            pr['trava'] = None
+        else:
+            raise Recusa('`trava ligar ["o que está fazendo"]` ou `trava soltar`.')
+        gravar_json(arq, pr)
+        return f'trava: {"ligada" if pr["trava"] else "solta"}'
     if cmd == 'desfazer':
         alvo = desfazer(pasta, autor)
         return f'Desfeito: {alvo["comando"]} (nº {alvo["n"]}, de {alvo["autor"]})'
