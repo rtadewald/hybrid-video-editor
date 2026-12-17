@@ -5,6 +5,12 @@ centro está em [spec.md](spec.md): leia antes de mexer.
 
 Responda em PT-BR, direto. Separe o que existe do que é plano.
 
+## Como rodar
+
+- Interface: `npm --prefix app run dev` → http://localhost:5240 (React + Vite + TypeScript; `npm --prefix app run build` checa os tipos).
+- Servidor local (a API que a interface lê): porta 8724. **Ainda não existe.**
+- Design system: abrir `ds/design-system.html`.
+
 ## Regras de trabalho
 
 - **Uma fase por vez** (spec §8). O criador avalia antes da próxima.
