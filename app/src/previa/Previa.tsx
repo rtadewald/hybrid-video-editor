@@ -91,9 +91,13 @@ export function Previa({ dados, biblioteca, t, tocando, velocidade = 1, onTempo,
   // ---- os sons dos motions (as marcas da página, lidas quando ela abre na tela)
   const [sonsMotion, setSonsMotion] = useState<Record<string, SomNoTempo[]>>({})
 
-  // ---- o ator: o <video> do proxy, seguindo os clipes
-  const videoRef = useRef<HTMLVideoElement>(null)
-  const estado = useRef({ k: 0, avisado: -1, timer: 0 })
+  // ---- o ator: dois <video> do proxy, seguindo os clipes. Um toca; o outro (a reserva) espera parado no começo do
+  // próximo clipe que salta no bruto, e no corte os dois trocam de lugar: o salto não espera a busca (era o que travava)
+  const refA = useRef<HTMLVideoElement>(null)
+  const refB = useRef<HTMLVideoElement>(null)
+  const estado = useRef({ k: 0, avisado: -1, timer: 0, a: 0, pronto: -1 })
+  const videoRef = { get current() { return (estado.current.a ? refB : refA).current } }
+  const reservaDe = () => (estado.current.a ? refA : refB).current
   const fonteDo = (k: number) => m.fontes[m.clipes[k]?.fonte ?? '']
   const fps = (() => {
     const f = fonteDo(0)?.fps?.split('/').map(Number)
@@ -107,6 +111,7 @@ export function Previa({ dados, biblioteca, t, tocando, velocidade = 1, onTempo,
     if (!v || !m.clipes.length) return
     const { k, t: tb } = m.noBruto(s)
     estado.current.k = k
+    estado.current.pronto = -1
     const src = arquivoDo(k)
     if (src && v.getAttribute('src') !== src) {
       v.setAttribute('src', src)
@@ -125,16 +130,29 @@ export function Previa({ dados, biblioteca, t, tocando, velocidade = 1, onTempo,
 
   // tocando: o vídeo manda no relógio; no fim de cada clipe, salta para o próximo
   useEffect(() => {
-    const v = videoRef.current
-    if (!v || render) return
-    v.playbackRate = velocidade
+    if (!videoRef.current || render) return
+    for (const x of [refA.current, refB.current]) if (x) x.playbackRate = velocidade
     if (!tocando) {
-      v.pause()
+      videoRef.current.pause()
+      reservaDe()?.pause()
       return
     }
     let raf = 0
     const est = estado.current
+    /** A reserva vai ao começo do clipe `k` (se ele salta no bruto): parada, pronta para o corte. */
+    const preparar = (k: number) => {
+      const c = m.clipes[k], antes = m.clipes[k - 1], r = reservaDe()
+      est.pronto = k
+      if (!c || !r || (antes && antes.fonte === c.fonte && Math.abs(c.inicio - antes.fim) < 0.0005)) return
+      const src = arquivoDo(k)
+      r.pause()
+      if (r.getAttribute('src') !== src) {
+        r.setAttribute('src', src)
+        r.addEventListener('loadedmetadata', () => { if (est.pronto === k) r.currentTime = c.inicio }, { once: true })
+      } else if (Math.abs(r.currentTime - c.inicio) > 0.01) r.currentTime = c.inicio
+    }
     const proximo = () => {
+      const v = videoRef.current!
       clearTimeout(est.timer)
       est.timer = 0
       const k = est.k + 1
@@ -150,6 +168,18 @@ export function Previa({ dados, biblioteca, t, tocando, velocidade = 1, onTempo,
       est.k = k
       // clipes colados no bruto (mesma fonte): segue tocando, sem salto
       if (antes && antes.fonte === c.fonte && Math.abs(c.inicio - antes.fim) < 0.0005) return
+      // a reserva já está no ponto: troca de lugar e segue tocando dali
+      const r = reservaDe()
+      if (est.pronto === k && r && r.getAttribute('src') === arquivoDo(k) && r.readyState >= 2 && !r.seeking && Math.abs(r.currentTime - c.inicio) < 0.05) {
+        r.playbackRate = v.playbackRate
+        void r.play().catch(() => {})
+        r.style.visibility = 'visible'
+        v.style.visibility = 'hidden'
+        v.pause()
+        est.a = 1 - est.a
+        est.pronto = -1
+        return
+      }
       if (arquivoDo(k) !== v.getAttribute('src')) {
         buscar(c.ini)
         v.addEventListener('loadedmetadata', () => void v.play().catch(() => {}), { once: true })
@@ -159,9 +189,11 @@ export function Previa({ dados, biblioteca, t, tocando, velocidade = 1, onTempo,
     }
     const passo = () => {
       raf = requestAnimationFrame(passo)
+      const v = videoRef.current!
       if (v.readyState < 1 || v.seeking) return
       const c = m.clipes[est.k]
       if (!c) return
+      if (est.pronto !== est.k + 1) preparar(est.k + 1)
       const ct = v.currentTime
       if (ct >= c.fim - 0.001) return proximo()
       if (!est.timer && (c.fim - ct) / Math.max(v.playbackRate, 0.01) < ANTES)
@@ -171,13 +203,14 @@ export function Previa({ dados, biblioteca, t, tocando, velocidade = 1, onTempo,
       onTempo?.(s)
     }
     if (est.avisado >= m.duracao - 0.05) buscar(0)
-    void v.play().catch(() => {})
+    void videoRef.current.play().catch(() => {})
     raf = requestAnimationFrame(passo)
     return () => {
       cancelAnimationFrame(raf)
       clearTimeout(est.timer)
       est.timer = 0
-      v.pause()
+      videoRef.current?.pause()
+      reservaDe()?.pause()
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [tocando, velocidade, m, render])
@@ -222,13 +255,22 @@ export function Previa({ dados, biblioteca, t, tocando, velocidade = 1, onTempo,
     return [pg ? v : { ...v, atributos: { 'data-pendente': '1' } }]
   }
 
-  const camadaRef = useRef<HTMLDivElement>(null)
+  // duas camadas, pela paridade da cena: a da vez, visível, e a da cena seguinte, já montada e parada no começo (a mídia
+  // carregada e buscada, o motion aberto), escondida. No corte a seguinte vira a da vez sem esperar carregar.
+  const camadaA = useRef<HTMLDivElement>(null)
+  const camadaB = useRef<HTMLDivElement>(null)
   useLayoutEffect(() => {
-    const raiz = camadaRef.current
-    if (!raiz) return
+    const i = cena ? m.cenas.indexOf(cena) : 1
+    const [raiz, outra] = i % 2 ? [camadaB.current, camadaA.current] : [camadaA.current, camadaB.current]
+    if (!raiz || !outra) return
+    raiz.style.visibility = 'visible'
+    outra.style.visibility = 'hidden'
     MODO.exato = render
-    MODO.tocando = tocando && !render
     MODO.velocidade = velocidade
+    const prox = !render && cena ? m.cenas[i + 1] : undefined
+    MODO.tocando = false
+    desenhar(outra, prox ? camadaDa(prox, 0, null) : [])
+    MODO.tocando = tocando && !render
     const vs = (caixa: [number, number] | null): V[] => (cena ? camadaDa(cena, t - cena.ini, caixa) : [])
     desenhar(raiz, vs(null))
     // os cards guiados pelos cantos precisam do tamanho da área em px
@@ -247,19 +289,25 @@ export function Previa({ dados, biblioteca, t, tocando, velocidade = 1, onTempo,
       <div className="previa-quadro" style={{ width: lw, height: lh, zoom }}>
         <div className="previa-ator" style={{ zIndex: ator.por_cima ? 2 : 0, visibility: ator.mostrar ? 'visible' : 'hidden', clipPath: ator.recorte }}>
           <div className="previa-ator-quadro" style={ator.quadro}>
-            <video
-              ref={videoRef}
-              className="previa-ator-video"
-              style={{ objectPosition: `${m.enquadramentoX * 100}% 50%` }}
-              muted={render}
-              playsInline
-              preload="auto"
-              onLoadedMetadata={(e) => void (e.currentTarget.volume = m.volumeAtor)}
-            />
+            {[refA, refB].map((r, i) => (
+              <video
+                key={i}
+                ref={r}
+                className="previa-ator-video"
+                // a visibilidade inicial (o A à vista); depois quem troca é o laço, direto no elemento
+                style={{ objectPosition: `${m.enquadramentoX * 100}% 50%`, visibility: i ? 'hidden' : 'visible' }}
+                muted={render}
+                playsInline
+                preload="auto"
+                data-reserva={i}
+                onLoadedMetadata={(e) => void (e.currentTarget.volume = m.volumeAtor)}
+              />
+            ))}
             {m.vinheta && m.vinheta !== 'nenhuma' && <div className={`previa-vinheta previa-vinheta-${m.vinheta}`} />}
           </div>
         </div>
-        <div ref={camadaRef} className="previa-camada" />
+        <div ref={camadaA} className="previa-camada" />
+        <div ref={camadaB} className="previa-camada" style={{ visibility: 'hidden' }} />
         {legenda && (
           <div className="previa-legenda" style={{ top: `${legenda.y * 100}%`, fontFamily: ESTILO.fonte, fontWeight: ESTILO.peso, fontSize: ESTILO.tamanho * lh, textShadow: `0 ${ESTILO.sombra.y * lh}px ${ESTILO.sombra.blur * lh}px ${ESTILO.sombra.cor}` }}>
             {legenda.texto}

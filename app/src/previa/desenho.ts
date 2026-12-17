@@ -132,7 +132,7 @@ export function videoNoInstante(v: HTMLVideoElement, alvo: number, fim: number |
 }
 
 /** Um vídeo do banco no instante `rel` (s desde que ele aparece). `topo`: cortado, mostra a parte de cima. */
-function videoNoTempo(m: MidiaPrevia, chave: string, rel: number, topo?: boolean): V {
+function videoNoTempo(m: MidiaPrevia, chave: string, rel: number, topo?: boolean, parado?: boolean): V {
   return {
     chave,
     tag: 'video',
@@ -142,15 +142,21 @@ function videoNoTempo(m: MidiaPrevia, chave: string, rel: number, topo?: boolean
       const v = el as HTMLVideoElement
       v.muted = v.playsInline = true
     },
-    depois: (el) => videoNoInstante(el as HTMLVideoElement, m.inicio + rel, m.fim),
+    depois: (el) => {
+      // parado: a mídia seguinte já montada, esperando no começo (não toca escondida)
+      const antes = MODO.tocando
+      if (parado) MODO.tocando = false
+      videoNoInstante(el as HTMLVideoElement, m.inicio + rel, m.fim)
+      MODO.tocando = antes
+    },
   }
 }
 
 /** Uma mídia do banco no instante (vídeo no quadro, ou imagem). */
-export function midia(m: MidiaPrevia | undefined, k: number, rel: number, topo?: boolean): V | null {
+export function midia(m: MidiaPrevia | undefined, k: number, rel: number, topo?: boolean, parado?: boolean): V | null {
   if (!m) return null
   const chave = `m${k}:${m.codigo}`
-  if (m.video) return videoNoTempo(m, chave, rel, topo)
+  if (m.video) return videoNoTempo(m, chave, rel, topo, parado)
   return { chave, tag: 'img', classe: `size-full object-cover${topo ? ' object-top' : ''}`, atributos: { src: m.url, alt: '' } }
 }
 
@@ -260,8 +266,10 @@ export function insertNoLugar(p: { midias: MidiaPrevia[]; rel: number; dur: numb
       classe: 'pointer-events-none absolute overflow-hidden bg-black',
       estilo: areaDoInsert(p.divisao),
       filhos: [
-        { chave: `moldura${k}`, classe: 'absolute inset-0', estilo: surgir(rel - k * parte, parte), filhos: [{ chave: 'ajuste', classe: 'size-full', estilo: mexe, filhos: [midia(p.midias[k], k, rel - k * parte)] }] },
-      ],
+        { chave: `moldura${k}`, classe: 'absolute inset-0', estilo: { ...surgir(rel - k * parte, parte), visibility: 'visible' }, filhos: [{ chave: 'ajuste', classe: 'size-full', estilo: mexe, filhos: [midia(p.midias[k], k, rel - k * parte)] }] },
+        // a mídia seguinte da sequência, já carregada e parada no começo, escondida: a troca não espera a busca
+        k + 1 < n && !MODO.exato && { chave: `moldura${k + 1}`, classe: 'absolute inset-0', estilo: { visibility: 'hidden' }, filhos: [{ chave: 'ajuste', classe: 'size-full', estilo: mexe, filhos: [midia(p.midias[k + 1], k + 1, 0, false, true)] }] },
+      ].filter(Boolean) as V[],
     },
   ]
 }
