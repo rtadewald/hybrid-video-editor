@@ -40,7 +40,12 @@ const BASE = { em_pe: [540, 960], deitado: [960, 540] } as const
 const ANTES = 0.15
 const FOLGA_BUSCA = 0.3
 
-export function Previa({ dados, biblioteca, t, tocando, velocidade = 1, onTempo, onFim, modo = 'ao-vivo' }: PreviaProps) {
+export function Previa({ dados, biblioteca, t: tPedido, tocando, velocidade = 1, onTempo, onFim, modo = 'ao-vivo' }: PreviaProps) {
+  // tocando, a prévia anda no próprio relógio (redesenha só ela, a cada quadro) e avisa o pai umas 12 vezes por segundo:
+  // o Editor e a linha do tempo não se redesenham a 60 Hz (era o que pesava ao tocar)
+  const [tProprio, setTProprio] = useState(tPedido)
+  const t = tocando && modo !== 'render' ? tProprio : tPedido
+  const avisoPai = useRef(0)
   const m = useMemo(() => adaptar(dados, biblioteca), [dados, biblioteca])
   QUADRO.deitado = m.deitado
   const render = modo === 'render'
@@ -124,9 +129,9 @@ export function Previa({ dados, biblioteca, t, tocando, velocidade = 1, onTempo,
 
   // parado (ou uma busca do criador no meio da reprodução): o vídeo vai ao instante pedido
   useLayoutEffect(() => {
-    if (!tocando || Math.abs(t - estado.current.avisado) > FOLGA_BUSCA) buscar(t)
+    if (!tocando || Math.abs(tPedido - estado.current.avisado) > FOLGA_BUSCA) { buscar(tPedido); setTProprio(tPedido) }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [t, tocando, m])
+  }, [tPedido, tocando, m])
 
   // tocando: o vídeo manda no relógio; no fim de cada clipe, salta para o próximo
   useEffect(() => {
@@ -200,7 +205,9 @@ export function Previa({ dados, biblioteca, t, tocando, velocidade = 1, onTempo,
         est.timer = window.setTimeout(proximo, Math.max(0, ((c.fim - ct) / v.playbackRate) * 1000))
       const s = m.naSaida(est.k, ct)
       est.avisado = s
-      onTempo?.(s)
+      setTProprio(s)
+      const agora = performance.now()
+      if (agora - avisoPai.current > 80) { avisoPai.current = agora; onTempo?.(s) }
     }
     if (est.avisado >= m.duracao - 0.05) buscar(0)
     void videoRef.current.play().catch(() => {})
@@ -211,6 +218,8 @@ export function Previa({ dados, biblioteca, t, tocando, velocidade = 1, onTempo,
       est.timer = 0
       videoRef.current?.pause()
       reservaDe()?.pause()
+      // ao parar, o pai fica com o instante exato (o aviso andava a ~12 Hz)
+      if (est.avisado >= 0) onTempo?.(est.avisado)
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [tocando, velocidade, m, render])

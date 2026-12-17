@@ -345,15 +345,25 @@ def usos_do_banco() -> dict[str, list[dict]]:
     return usos
 
 
-def banco() -> list[dict]:
+_BANCO: dict = {'chave': None, 'linhas': {}}
+
+
+def _banco_estatico() -> dict[str, dict]:
+    """As linhas do banco que só mudam quando um item.json muda (ler 2 mil arquivos a cada pedido levava ~0,4 s): ficam
+    guardadas e se refazem quando a data de algum item.json, a lista de pastas ou o registro de códigos muda."""
+    pasta = BIBLIOTECA / 'banco'
+    datas = []
+    for d in pasta.iterdir():
+        try:
+            datas.append((d.name, (d / 'item.json').stat().st_mtime_ns))
+        except OSError:
+            pass
+    chave = (tuple(sorted(datas)), (BIBLIOTECA / 'codigos.json').stat().st_mtime_ns)
+    if _BANCO['chave'] == chave:
+        return _BANCO['linhas']
     cod = _codigos_por_id({'midia', 'trecho'})
-    usos = usos_do_banco()
-    itens = {}
-    for d in (BIBLIOTECA / 'banco').iterdir():
-        m = ler_json(d / 'item.json') if (d / 'item.json').is_file() else None
-        if m:
-            itens[d.name] = m
-    out = []
+    itens = {n: m for n, _ in datas if (m := ler_json(pasta / n / 'item.json'))}
+    linhas = {}
     for i, m in itens.items():
         pai = itens.get(m.get('pai')) or {}
         base = pai if m.get('pai') and not m.get('proxy') else m
@@ -363,14 +373,22 @@ def banco() -> list[dict]:
         if trecho and u:
             u += f'#t={m["inicio"]},{m["fim"]}'
         c = cod.get(i)
-        usado = usos.get(c, []) if c else []
-        out.append({'codigo': c, 'id': i, 'nome': m.get('nome') or i, 'descricao': m.get('descricao') or pai.get('descricao'),
+        linhas[i] = {'codigo': c, 'id': i, 'nome': m.get('nome') or i, 'descricao': m.get('descricao') or pai.get('descricao'),
                     'tipo': m.get('tipo') or base.get('tipo'), 'formato': m.get('formato') or base.get('formato'),
                     'duracao': round(m['fim'] - m['inicio'], 3) if trecho else m.get('duracao'),
                     'largura': m.get('largura') or base.get('largura'), 'altura': m.get('altura') or base.get('altura'),
                     'tags': m.get('tags') or [], 'miniatura': url(BIBLIOTECA / 'banco' / i / 'miniatura.jpg'), 'url': u,
-                    'pai': m.get('pai'), 'estado': m.get('estado') or ('usado' if usado else None), 'usado_em': usado,
-                    'criado_em': m.get('criado_em')})
+                    'pai': m.get('pai'), 'estado': m.get('estado'), 'criado_em': m.get('criado_em')}
+    _BANCO.update(chave=chave, linhas=linhas)
+    return linhas
+
+
+def banco() -> list[dict]:
+    usos = usos_do_banco()
+    out = []
+    for x in _banco_estatico().values():
+        usado = usos.get(x['codigo'], []) if x['codigo'] else []
+        out.append({**x, 'estado': x['estado'] or ('usado' if usado else None), 'usado_em': usado})
     return sorted(out, key=lambda x: x.get('criado_em') or '', reverse=True)
 
 
