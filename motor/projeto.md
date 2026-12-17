@@ -19,6 +19,8 @@ primeira palavra e vai até a seguinte começar.
 | `versoes/vN.json` | a foto de todos os de cima, menos as palavras | `ed versao salvar` |
 | `historico.jsonl` | uma linha por comando aplicado | todo comando que muda algo |
 | `midia/` | o bruto clonado, `proxy/f1.mp4`, `rosto/f1.json`, `voz/f1_leve.wav`, `audio.wav` | `preparar.py` |
+| `comentarios/` | os anexos dos comentários (`<id>-<k>.<ext>`) | o servidor |
+| `capa.jpg` · `exportacao.json` | um quadro para a lista de projetos · o progresso da exportação | o servidor · `servidor/exportar.py` |
 
 ## projeto.json
 
@@ -85,10 +87,29 @@ que tocam fora da ordem da fala; o clipe movido ganha `ordem`.
   opção tem a sua mídia (`midias`, um ou mais BAN) **ou** o seu motion (`motion` + `campos`), conforme o tipo. Uma
   alternativa que é outro conceito traz o seu `tipo`, `aparece` e até `disposicao`, que valem no lugar dos da cena.
   Uma cena com tipo e sem opções está esperando a mídia (aparece em `ed <slug> validar` como pendência).
-- `encaixe.preset`: `null` = o padrão da tabela de encaixe (que ainda não existe: `motor/encaixe.py` é o ponto onde ela
-  entra). `encaixe.ajustes`: zoom, posição, recorte, tamanho; só o criador grava.
+- `encaixe.preset`: `null` = o padrão da tabela de encaixe; um PRE escolhido tem de ser um dos permitidos da linha.
+  `encaixe.ajustes`: zoom, posição, recorte, tamanho; só o criador grava.
 - `enriquecimento`: `entrada` (TRA; `null` = corte seco) e `sons`, cada um preso a uma palavra da cena.
 - `autor`: quem mudou a cena por último. Numa cena do `criador`, o Claude só mexe com `--a-pedido`.
+
+## A tabela de encaixe (`biblioteca/encaixe.json`)
+
+```json
+{"criterio": "…como a versão foi montada…",
+ "linhas": [{"disposicao": "dividida-70-30", "formato_midia": "paisagem", "quantas": 1,
+             "permitidos": ["PRE-11", "PRE-05", "PRE-16"], "padrao": "PRE-11"}]}
+```
+
+- Uma linha por *disposição + formato da mídia + quantas mídias*. `formato_midia`: `paisagem` (largura/altura acima
+  de 1,2), `retrato` (abaixo de 0,85) ou `quadrado`, lido do `item.json` do banco (um trecho usa o do pai). `quantas`:
+  1, 2 ou 3 (3 = 3 ou mais). Mídias de formatos diferentes: valem os presets comuns às linhas de cada uma.
+- **Sem linha, a mídia não cabe** e o validador recusa dizendo em que disposições ela cabe. Disposições sem mídia
+  (full-ator, motion-tela-cheia, comentário) não têm linha. Mídia sem medidas no banco não é conferida por formato.
+- Quem lê e confere: `motor/encaixe.py` (`linha`, `conferir`). O criador revisa na tela de Presets (`PUT /api/encaixe`).
+- A primeira versão (2026-12-17, 42 linhas) saiu dos 17 presets aprovados do 19: um preset entra se serve à disposição
+  (o seu formato: dividida → 50/50 e 70/30; vertical → caixa, canto e insert tela cheia; mais as telas declaradas no
+  19), aceita aquele número de mídias e o card principal mostra pelo menos 55% da mídia; a ordem e o padrão vêm do
+  `presets/ordem.json` do 19. Retrato não tem linha em dividida 50/50.
 
 ## legenda.json · comentarios.json
 

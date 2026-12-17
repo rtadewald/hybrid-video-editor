@@ -26,7 +26,7 @@ ed <slug> cena N midia BAN-… [BAN-…]       a mídia da opção escolhida (cr
 ed <slug> cena N motion MOT-… [campo=valor …]
 ed <slug> cena N opcao +BAN-…|+MOT-… [tipo=… aparece="…" disposicao=… campo=valor]   uma alternativa
 ed <slug> cena N opcao K | opcao -K        escolhe a opção K | tira a opção K
-ed <slug> cena N preset PRE-…|padrao       (a tabela de encaixe ainda não trava: fase 4)
+ed <slug> cena N preset PRE-…|padrao       um dos permitidos da tabela de encaixe (biblioteca/encaixe.json)
 ed <slug> cena N entrada TRA-…|-           a transição de entrada (- = corte seco)
 ed <slug> cena N som +SOM-… <palavra> | som -K
 ed <slug> cena N palavras <ini> <fim>      estica ou encolhe a cena
