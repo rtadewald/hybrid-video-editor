@@ -192,8 +192,11 @@ def detalhe(slug: str) -> dict:
     clipes = [{'id': c.get('id'), 'fonte': c['fonte'], 'inicio': c['inicio'], 'fim': c['fim'], 'ini': c['t'],
                'fim_saida': round(c['t'] + c['dur'], 3), 'palavra_ini': c['palavra_ini'], 'palavra_fim': c['palavra_fim']}
               for c in tempo.clipes]
+    # a transcrição inteira do bruto, com o que ficou (etapas Transcrição e Cortes); `t`: o instante na saída
+    transcricao = [{'id': w['id'], 'texto': w['texto'], 'inicio': w.get('inicio'), 'fim': w.get('fim'),
+                    'fica': w['id'] in t_de, 't': t_de.get(w['id'])} for w in ws]
     hist = historico(pasta)
-    return {'slug': slug, 'projeto': p['projeto'], 'cortes': p['cortes'], 'legenda': p['legenda'], 'comentarios': comentarios,
+    return {'slug': slug, 'transcricao': transcricao, 'projeto': p['projeto'], 'cortes': p['cortes'], 'legenda': p['legenda'], 'comentarios': comentarios,
             'duracao': tempo.total, 'clipes': clipes, 'fontes': fontes, 'palavras': palavras, 'cenas': cenas,
             'versoes': versoes(pasta), 'historico': hist[-1]['n'] if hist else 0, 'trava': p['projeto'].get('trava')}
 

@@ -18,12 +18,21 @@ export type Cena = {
 }
 export type Comentario = { id: string; palavra: string; t: number; texto: string; autor: string; anexos: string[]; midias: string[]; criado_em: string; resolvido: boolean }
 export type Palavra = { id: string; texto: string; ini: number; fim: number }
+export type PalavraBruta = { id: string; texto: string; inicio: number; fim: number; fica: boolean; t: number | null }
 export type Dados = {
   slug: string
-  projeto: { nome: string; formato: string; categoria?: string; estado: string; audio?: { fundo?: string | null }; trava: { de: string; desde: string; detalhe?: string } | null; legenda?: { ligada: boolean } }
-  cenas: Cena[]; comentarios: Comentario[]; palavras: Palavra[]
+  projeto: {
+    nome: string; formato: string; categoria?: string; estado: string; trava: { de: string; desde: string; detalhe?: string } | null
+    legenda?: { ligada: boolean; modo?: string }
+    audio?: { fundo?: string | null; fundo_mudo?: boolean; voz?: { limpeza?: string; timbre?: string }; niveis?: Record<string, number> }
+    enquadramento?: { x: number }; velocidade?: number
+    look?: { lut: string | null; intensidade: number; vinheta: string; nitidez: string }
+  }
+  cenas: Cena[]; comentarios: Comentario[]; palavras: Palavra[]; transcricao?: PalavraBruta[]
+  legenda?: { ajustes: Record<string, { texto: string }> }
+  cortes?: { parametros?: Record<string, number>; duvidas?: unknown[] }
   duracao: number; versoes: number[]; historico: number; trava: Dados['projeto']['trava']
-  clipes: { fonte: string; inicio: number; fim: number; ini: number; fim_saida: number }[]
+  clipes: { id?: string; fonte: string; inicio: number; fim: number; ini: number; fim_saida: number; palavra_ini?: string; palavra_fim?: string }[]
   fontes: Record<string, { proxy: string; rosto?: string; largura: number; altura: number }>
 }
 
@@ -80,4 +89,32 @@ export function palavraEm(palavras: Palavra[], t: number) {
   let achada = palavras[0]
   for (const p of palavras) { if (p.ini <= t) achada = p; else break }
   return achada
+}
+
+/** Um JSON do servidor relido a cada `ms` e a cada evento de projeto (o estado do Claude, a exportação). */
+export function useVivo<T>(caminho: string | null, ms = 3000) {
+  const [dados, setDados] = useState<T | null>(null)
+  const [erro, setErro] = useState(false)
+  useEffect(() => {
+    if (!caminho) { setDados(null); return }
+    let vivo = true
+    const ler = () => fetch(`/api/${caminho}`).then((r) => (r.ok ? r.json() : Promise.reject())).then((d) => { if (vivo) { setDados(d); setErro(false) } }).catch(() => vivo && setErro(true))
+    ler()
+    const i = setInterval(ler, ms)
+    const parar = ouvirEventos(ler)
+    return () => { vivo = false; clearInterval(i); parar() }
+  }, [caminho, ms])
+  return { dados, erro }
+}
+
+// a tecla é do campo focado (digitar ou escolher), como no 18: aí os atalhos da tela ficam quietos
+const NAO_TEXTO = new Set(['checkbox', 'radio', 'range', 'button', 'submit', 'reset', 'color', 'file'])
+// num slider, as setas são dele (o ajuste fino) e o espaço continua sendo do vídeo: passe a `tecla`
+export function emCampo(alvo: EventTarget | null, tecla?: string) {
+  const el = alvo as HTMLElement | null
+  if (!el?.closest) return false
+  if (el.closest('textarea, select, [contenteditable]:not([contenteditable="false"])')) return true
+  const i = el.closest('input')
+  if (i?.type === 'range' && tecla?.startsWith('Arrow')) return true
+  return !!i && !NAO_TEXTO.has(i.type)
 }

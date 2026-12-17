@@ -75,7 +75,7 @@ export default function Presets() {
   const topo = <div className="seg-ctl">{['9:16', '16:9'].map((s) => <button key={s} className={saida === s ? 'ativo' : ''} onClick={() => { setSaida(s); setDisp('') }}>{s}</button>)}</div>
 
   return (
-    <Biblioteca titulo={d?.nome ?? 'Presets'} sub={d ? 'encaixe' : 'e encaixe'} filtros={filtros} topo={topo} busca={busca} onBusca={setBusca}>
+    <Biblioteca titulo="Presets" filtros={filtros} topo={topo} busca={busca} onBusca={setBusca}>
       {!d ? (
         <Aviso estado={cat} total={0} vazio={`As disposições ${saida} ainda não foram definidas (spec §9).`} />
       ) : (d.aceita ?? []).length === 0 ? (

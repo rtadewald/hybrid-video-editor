@@ -3,7 +3,8 @@
 Editor de vídeo local em que **o Claude edita o vídeo inteiro usando o app** e o criador revisa: assiste na prévia ao
 vivo, comenta no tempo, e ajusta à mão o que for simples. Junta a estrutura do `18-harness-video-editor` (app com
 prévia ao vivo, presets, transições, áudio, algoritmos) com o jeito do `19-agent-video-editor` (o agente edita tudo de
-uma vez, sem etapas manuais).
+uma vez). As etapas do 18 voltam como abas do Editor (17/12): o Claude continua editando tudo de uma vez; as etapas são
+onde o criador vê e ajusta cada camada.
 
 Decidido com Rodrigo em 16–17/12/2026, em rodadas de perguntas (Q1–Q38). Legenda: ✅ decidido por Rodrigo ·
 💡 proposta técnica (pode mudar sem nova aprovação, sem contrariar um ✅) · ⏳ em aberto.
@@ -164,14 +165,19 @@ Tarja e destaque decorativo são desta camada.
 ✅ Nove, no primeiro marco: **Projetos · Editor · Banco · Presets · Motions · Transições · Sons** (com as Trilhas) **·
 Calibragem · Lixeira.**
 
-**Editor** (a principal; versão aprovada do conceito: `EDT-021` no Neo Stitch):
+**Editor** (a principal; desenho de Rodrigo, 17/12):
 
-- à esquerda, a **lista de cenas** (número, miniatura, disposição, a fala);
-- no meio, a **prévia** (9:16 ou 16:9) com os controles;
-- à direita, o **painel da cena** com abas: Cena (as opções, o Encaixe, a transição e o som), Comentários, Banco, Áudio;
-- embaixo, a **linha do tempo** com as trilhas Comentários, Cenas, Sons, Trilha e Legenda; os comentários ficam presos
-  ao tempo;
-- no menu, o estado do Claude ("Claude editando · inserts 12/18").
+- ✅ em cima, as **etapas em abas**, as do 18: Transcrição · Cortes · Ajuste · Direção · Inserts · Transições · Áudio ·
+  Legenda; à direita, desfazer, versões e Exportar;
+- ✅ à esquerda, o **vídeo** (9:16) com o seu controle (tocar, tempo, barra, velocidade, tela cheia);
+- ✅ à direita, o **painel da cena** sob a agulha ("Cena 4 · #4 · Dividida 70/30 · vídeo oficial", setas para a anterior
+  e a próxima) em três colunas: as duas da etapa e os **Comentários** (instante, texto, prints, a caixa embaixo). Nos
+  Inserts: **Opções** (as miniaturas, a escolhida marcada) e **Encaixe** (disposição e preset em pílulas, posição e
+  tamanho do ator em sliders). Transcrição, Cortes e Ajuste valem para o vídeo todo e ocupam as duas colunas;
+- ✅ embaixo, a **linha do tempo** com as faixas Comentários, Cenas, Fala, Sons e Trilha, e os atalhos acima dela;
+- ✅ **atalhos** (os do 18 e da revisão do 19): Espaço toca · ←/→ um quadro · ⇧←/→ cena anterior/seguinte · R repete a
+  cena · C comenta no instante · F tela cheia · ⌘Z desfaz · ⌘B recolhe a lateral · Esc fecha o menu ou solta o campo.
+  Num campo de texto as teclas são do campo; num slider, as setas são dele.
 
 ⏳ A UX do Editor ainda não está ideal (Rodrigo, 17/12): o que vale é o **design system**; a tela será refinada no uso.
 
@@ -204,11 +210,13 @@ Calibragem · Lixeira.**
 - ✅ **Visual: o design system v2** (`ds/`, 2026-12-17): tirado da tela A2 do Editor (EDT-032, as duas referências
   Orra misturadas). Fundo em degradê vertical em duas luzes; painéis foscos de um nível; grafite para o trilho e o que
   está ativo; título grande em semibold (preto + cinza). Testamos depois a janela de vidro da EDT-062 e voltamos a ele.
-- ✅ Dois cartões em degradê por tela, no máximo: **laranja** para o momento (a cena atual) e **verde** para a escolha
-  (o encaixe e as opções).
-- ✅ **Navegação como no 18:** em cima, os projetos abertos em abas, as seções e, à direita, Calibragem, Lixeira, o
-  estado do Claude e Exportar; a lateral é só a navegação de dentro da aba (o trilho do Editor, os filtros das
-  bibliotecas). As telas (posição dos elementos) são desenhadas pelo Rodrigo.
+- ✅ **Acentos que marcam, não enfeitam** (17/12; os cartões em degradê com números saíram): **laranja** = onde se está
+  (a etapa ativa, a cena e a palavra sob a agulha, a agulha, o comentário pendente, o Claude editando); **verde** = o
+  que está escolhido ou feito (a opção escolhida, a entrada escolhida, o comentário aplicado, o que o criador mudou).
+- ✅ **Navegação** (17/12, referência Orra): à esquerda, uma **lateral grafite**, aberta por padrão (⌘B recolhe), com
+  Projetos · Editor (e embaixo dele os projetos abertos) · Banco · Presets · Motions · Transições · Sons · Calibragem ·
+  Lixeira, e o estado do Claude no pé. O que é de dentro de uma página vai em **abas no topo dela** (as etapas do
+  Editor, os filtros das bibliotecas). Sem título grande nas páginas. As telas são desenhadas pelo Rodrigo.
 - ✅ **Entrada animada:** ao abrir uma tela, os blocos surgem um de cada vez (fade leve), e o que mora dentro deles em
   cascata curta.
 - ✅ **Seletor de temas** no futuro. 💡 Todas as cores são variáveis desde o primeiro dia.

@@ -3,11 +3,11 @@ import Icone from '../Icone'
 import type { Estado } from '../api'
 import './bibliotecas.css'
 
-// A casca das telas de biblioteca, como no 18: à esquerda, a navegação de dentro da aba (os filtros); no centro, o
-// título, a busca e o conteúdo; à direita, quando a tela tem, o detalhe do que se escolheu. Cada tela (Projetos, Banco,
-// Presets…) mora no seu arquivo e só monta os filtros e o conteúdo.
+// A casca das telas de biblioteca: em cima, as abas de dentro da página (os filtros) e, à direita delas, a busca; embaixo,
+// o conteúdo e, quando a tela tem, o detalhe do que se escolheu à direita. Sem título: a lateral já diz onde se está.
+// Cada tela (Projetos, Banco, Presets…) mora no seu arquivo e só monta os filtros e o conteúdo.
 type Props = {
-  titulo: string; sub?: string
+  titulo: string; sub?: string   // só para o texto da busca
   filtros?: ReactNode
   busca?: string; onBusca?: (v: string) => void
   topo?: ReactNode            // o que vai ao lado da busca (o seletor 9:16/16:9 dos Presets)
@@ -15,20 +15,17 @@ type Props = {
   children: ReactNode
 }
 
-export default function Biblioteca({ titulo, sub, filtros, busca, onBusca, topo, lado, children }: Props) {
+export default function Biblioteca({ titulo, filtros, busca, onBusca, topo, lado, children }: Props) {
   return (
     <div className={`biblioteca${lado ? ' com-lado' : ''}`}>
-      <aside className="painel p-filtros" data-surge>{filtros}</aside>
-      <main className="p-conteudo">
-        <header className="b-topo" data-surge>
-          <h1>{titulo} {sub && <em>{sub}</em>}</h1>
-          <div className="b-acoes">
-            {topo}
-            {onBusca && <label className="busca"><Icone nome="busca" /><input value={busca} onChange={(e) => onBusca(e.target.value)} placeholder={`Buscar em ${titulo.toLowerCase()}…`} /></label>}
-          </div>
-        </header>
-        {children}
-      </main>
+      <header className="b-topo" data-surge>
+        <div className="b-filtros">{filtros}</div>
+        <div className="b-acoes">
+          {topo}
+          {onBusca && <label className="busca"><Icone nome="busca" /><input value={busca} onChange={(e) => onBusca(e.target.value)} placeholder={`Buscar em ${titulo.toLowerCase()}…`} /></label>}
+        </div>
+      </header>
+      <main className="p-conteudo">{children}</main>
       {lado}
     </div>
   )

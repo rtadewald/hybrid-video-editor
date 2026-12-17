@@ -25,7 +25,6 @@ export default function Calibragem() {
   const [busca, setBusca] = useState('')
   const sel = exemplos.find((e, i) => idDe(e, i) === aberto) ?? exemplos[0]
   const cenas = (sel?.cenas ?? []).filter((c) => casa(busca, c.fala, c.disposicao, insert(c), c.preset, sons(c.sons), c.entrada, c.trocado_de))
-  const iSel = sel ? exemplos.indexOf(sel) : -1
 
   const filtros = (
     <div className="grupo lista-exemplos">
@@ -41,7 +40,7 @@ export default function Calibragem() {
   )
 
   return (
-    <Biblioteca titulo={sel ? nomeDe(sel, iSel) : 'Calibragem'} sub={sel ? 'decomposto' : 'da direção'} filtros={filtros} busca={busca} onBusca={setBusca}>
+    <Biblioteca titulo="Calibragem" filtros={filtros} busca={busca} onBusca={setBusca}>
       <Aviso estado={api} total={exemplos.length} vazio="Os vídeos aprovados viram exemplos aqui, cena por cena: a fala, a disposição, o insert, o preset e o que o criador trocou." />
       {sel && (cenas.length === 0 ? (
         <div className="vazio" data-surge><b>{busca ? 'Nada com essa busca' : 'Exemplo sem cenas'}</b><span>{busca ? 'Tente outra palavra.' : 'Este exemplo ainda não foi decomposto.'}</span></div>
