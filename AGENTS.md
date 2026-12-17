@@ -1,0 +1,24 @@
+# AGENTS — Hybrid Video Editor (24)
+
+O Claude edita o vídeo inteiro usando o app; o criador revisa na prévia ao vivo, comenta no tempo e ajusta à mão. O
+centro está em [spec.md](spec.md): leia antes de mexer.
+
+Responda em PT-BR, direto. Separe o que existe do que é plano.
+
+## Regras de trabalho
+
+- **Uma fase por vez** (spec §8). O criador avalia antes da próxima.
+- **Enxuto.** Nada de configuração, flag ou abstração antes de um caso real.
+- **Decisões editoriais são do Claude; o encaixe é do catálogo.** O código valida e calcula tempos.
+- **Tudo preso às palavras** (IDs da transcrição), nunca a segundos.
+- **As telas seguem o design system** (`ds/`). Sem caixa dentro de caixa.
+- **Não declare aprovado** o que o criador não aprovou.
+- `../18-harness-video-editor` e `../19-agent-video-editor` são **só leitura**: copie, nunca mexa lá.
+- Os originais em `projetos/*/midia/` nunca são alterados.
+- Chaves (ElevenLabs, OpenRouter) só no `.env` da raiz. Nunca mostre, registre ou faça commit delas.
+- Mudou uma decisão? Atualize o `spec.md` no mesmo commit.
+- Caminhos com espaços: use aspas. Docs de bibliotecas: Context7.
+
+## Git
+
+Commits na `main`, um por entrega, terminando com a linha de coautoria do Claude.
