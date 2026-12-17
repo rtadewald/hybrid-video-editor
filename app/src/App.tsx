@@ -14,17 +14,17 @@ import { entrada } from './entrada'
 import { emCampo, useVivo } from './projeto'
 
 // A casca, no design system v2 (ds/): à esquerda, a navegação do app numa lateral grafite (a da referência Orra),
-// aberta por padrão (⌘B recolhe), com os projetos abertos dentro do Editor e o estado do Claude embaixo. O que é de
+// aberta por padrão (⌘B recolhe), com os projetos abertos embaixo de Projetos (o Editor não tem item próprio) e o estado do Claude embaixo. O que é de
 // dentro de cada página (as etapas do Editor, os filtros das bibliotecas) vai em abas no topo da própria página.
 // a ordem do Rodrigo, em três grupos (o trabalho · a biblioteca · o que fica para trás), com um traço entre eles
 const NAV = [
-  ['projetos', 'Projetos', 'projetos'], ['editor', 'Editor', 'filme'], ['|'],
+  ['projetos', 'Projetos', 'projetos'], ['|'],
   ['banco', 'Banco', 'banco'], ['motions', 'Motions', 'onda'], ['presets', 'Presets', 'ajuste'],
   ['transicoes', 'Transições', 'transicoes'], ['sons', 'Áudios', 'musica'], ['|'],
   ['calibragem', 'Calibragem', 'barras'], ['lixeira', 'Lixeira', 'lixeira'],
 ] as const
 const ITENS = NAV.filter((x): x is Extract<(typeof NAV)[number], readonly [string, string, string]> => x.length === 3)
-const TELAS: string[] = ITENS.map(([id]) => id)
+const TELAS: string[] = [...ITENS.map(([id]) => id), 'editor']
 
 type Claude = { estado: 'parado' | 'editando'; detalhe?: string; projeto?: string }
 type Resumo = { slug: string; nome: string }
@@ -35,7 +35,7 @@ const lerAbertos = (): string[] => { try { return [...new Set<string>(JSON.parse
 const BIBLIOTECAS: Record<string, () => React.JSX.Element> = { projetos: Projetos, banco: Banco, presets: Presets, motions: Motions, transicoes: Transicoes, sons: Sons, calibragem: Calibragem, lixeira: Lixeira }
 
 // A rota: #<tela>, ou #editor/<slug> para abrir um projeto.
-const rota = () => { const r = location.hash.slice(1).split('/')[0]; return TELAS.includes(r) ? r : 'editor' }
+const rota = () => { const r = location.hash.slice(1).split('/')[0]; return TELAS.includes(r) ? r : 'projetos' }
 const slugDaRota = () => { const [r, s] = location.hash.slice(1).split('/'); return r === 'editor' && s ? decodeURIComponent(s) : undefined }
 
 aquecer(['projetos', 'banco', 'catalogo', 'encaixe', 'presets', 'motions', 'transicoes', 'sons', 'trilhas', 'luts', 'lixeira'])
@@ -104,10 +104,10 @@ export default function App() {
           const [id, rotulo, ic] = x
           return (
           <div key={id} className="nav-grupo">
-            <a href={id === 'editor' && slug ? `#editor/${encodeURIComponent(slug)}` : `#${id}`} className={`nav-item${tela === id ? ' ativo' : ''}`} title={recolhida ? rotulo : undefined}>
+            <a href={`#${id}`} className={`nav-item${tela === id ? ' ativo' : ''}`} title={recolhida ? rotulo : undefined}>
               <Icone nome={ic} /><span>{rotulo}</span>
             </a>
-            {id === 'editor' && !recolhida && abertos.length > 0 && (
+            {id === 'projetos' && !recolhida && abertos.length > 0 && (
               <div className="nav-abertos">
                 {abertos.map((s) => (
                   <a key={s} href={`#editor/${encodeURIComponent(s)}`} className={`nav-projeto${tela === 'editor' && s === slug ? ' ativo' : ''}`}>
