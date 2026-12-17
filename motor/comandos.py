@@ -1,0 +1,444 @@
+"""Os comandos que leem e mudam um projeto (o que o `ferramentas/ed.py` chama; o servidor vai chamar os mesmos).
+
+`executar(pasta, args, autor)` devolve o texto da resposta: só o que foi pedido. Toda mudança passa pelo validador
+(`projeto.Projeto.gravar`) e entra no histórico; um valor fora do catálogo levanta `Recusa` com as opções válidas.
+"""
+import copy
+import json
+import re
+import unicodedata
+from pathlib import Path
+
+from . import biblioteca
+from .base import Recusa, ler_json
+from .projeto import (Projeto, cena_nova, catalogo, desfazer, disposicoes, efetiva, historico, salvar_versao,
+                      tipos_de_insert, versoes, voltar_versao)
+
+AJUDA = """ed <slug>                                  o resumo do projeto
+ed <slug> cenas [a-b]                      a lista resumida das cenas (ou só de a até b)
+ed <slug> cenas aplicar <arquivo.json>     a direção inteira de uma vez: {"cenas": [{"palavras": [ini, fim], "disposicao": …,
+                                           "tipo": …, "aparece": …, "opcoes": […]}, …]} (o que faltar recebe o padrão)
+ed <slug> cena N                           uma cena inteira
+ed <slug> cena N disposicao <id>           full-ator, dividida-50-50, dividida-70-30, caixa, canto, insert-tela-cheia…
+ed <slug> cena N tipo <id|->               gravacao-de-tela, video-oficial, motion, lettering…
+ed <slug> cena N aparece "<texto>"         o que aparece no insert
+ed <slug> cena N midia BAN-… [BAN-…]       a mídia da opção escolhida (cria a primeira opção se não houver)
+ed <slug> cena N motion MOT-… [campo=valor …]
+ed <slug> cena N opcao +BAN-…|+MOT-… [tipo=… aparece="…" disposicao=… campo=valor]   uma alternativa
+ed <slug> cena N opcao K | opcao -K        escolhe a opção K | tira a opção K
+ed <slug> cena N preset PRE-…|padrao       (a tabela de encaixe ainda não trava: fase 4)
+ed <slug> cena N entrada TRA-…|-           a transição de entrada (- = corte seco)
+ed <slug> cena N som +SOM-… <palavra> | som -K
+ed <slug> cena N palavras <ini> <fim>      estica ou encolhe a cena
+ed <slug> cena N dividir <palavra>         a cena acaba antes da palavra; nasce outra (full-ator) a partir dela
+ed <slug> cena N juntar                    junta com a cena seguinte
+ed <slug> cena N ajuste <chave> <valor|->  ajuste fino do encaixe (só --autor criador)
+ed <slug> legenda <palavra> "<texto>"|-    troca o texto de uma palavra na legenda
+ed <slug> comentarios | comentario <id> resolver
+ed <slug> estado <valor>
+ed <slug> desfazer                         desfaz o último comando (repetir volta mais um)
+ed <slug> historico [n]
+ed <slug> versao salvar ["nota"] | versao listar | versao voltar N
+ed <slug> validar                          erros e pendências
+ed catalogo                                as disposições e os tipos de insert
+Em qualquer comando: --autor criador (padrão: claude) · --a-pedido (o Claude mexe numa cena do criador porque um comentário pediu)"""
+CHAVES_DE_DIRECAO = ('tipo', 'aparece', 'disposicao', 'nota')
+
+
+# ---------------------------------------------------------------- miudezas
+
+def _chave(s: str) -> str:
+    s = unicodedata.normalize('NFKD', str(s)).encode('ascii', 'ignore').decode().lower()
+    return re.sub(r'[^a-z0-9]+', '-', s).strip('-')
+
+
+def _achar(valor: str, itens: dict[str, dict], o_que: str) -> str:
+    """O id de um item do catálogo pelo id ou pelo nome ("Dividida 70/30"); fora dele, recusa dizendo o que vale."""
+    k = _chave(valor)
+    for i, d in itens.items():
+        if k in (i, _chave(d['nome'])):
+            return i
+    raise Recusa(f'{o_que} {valor!r} não existe. Vale: {", ".join(itens) or "(nenhuma definida ainda)"}')
+
+
+def _codigo(valor: str, campo: str, registro) -> str:
+    c = valor.strip().upper()
+    if e := biblioteca.conferir(c, campo, registro):
+        raise Recusa(e)
+    return c
+
+
+def _pares(args: list[str]) -> tuple[list[str], dict[str, str]]:
+    """Separa os argumentos soltos dos `chave=valor`."""
+    soltos, pares = [], {}
+    for a in args:
+        if re.match(r'^[\w-]+=', a) and not re.match(r'^(BAN|MOT|PRE|TRA|SOM)-', a, re.I):
+            k, v = a.split('=', 1)
+            pares[k] = v
+        else:
+            soltos.append(a)
+    return soltos, pares
+
+
+def _t(x: float | None) -> str:
+    return '  —  ' if x is None else f'{int(x // 60)}:{x % 60:04.1f}'.replace('.', ',')
+
+
+def _fala(p: Projeto, cena: dict, limite: int = 0) -> str:
+    ws = p['palavras']['palavras']
+    pos = {w['id']: i for i, w in enumerate(ws)}
+    fica = _fica(p)
+    a, b = pos[cena['palavras'][0]], pos[cena['palavras'][1]]
+    aj = p['legenda']['ajustes']
+    t = ' '.join((aj.get(w['id']) or w)['texto'] for i, w in enumerate(ws[a:b + 1], a) if fica is None or fica[i])
+    return t if not limite or len(t) <= limite else t[:limite - 1] + '…'
+
+
+def _fica(p: Projeto) -> list[bool] | None:
+    ws = p['palavras']['palavras']
+    mantidas = p['cortes'].get('mantidas')
+    if not mantidas:
+        return None
+    pos = {w['id']: i for i, w in enumerate(ws)}
+    fica = [False] * len(ws)
+    for a, b in mantidas:
+        for i in range(pos[a], pos[b] + 1):
+            fica[i] = True
+    return fica
+
+
+def _conteudo(o: dict) -> str:
+    return ' + '.join(o.get('midias') or []) or o.get('motion') or 'sem mídia'
+
+
+def _colchete(p: Projeto, cena: dict) -> str:
+    disps, tipos = disposicoes(p['projeto']['formato'], p.cat), tipos_de_insert(p.cat)
+    ef = efetiva(cena)
+    s = disps.get(ef['disposicao'], {}).get('nome', ef['disposicao'])
+    if ef['tipo']:
+        s += f' · {tipos[ef["tipo"]]["nome"]}: {_conteudo(ef)}' + (f', {ef["aparece"]}' if ef['aparece'] else '')
+    return f'[{s}]'
+
+
+def linha_da_cena(p: Projeto, n: int, tempos: list | None = None) -> str:
+    cena = p['cenas']['cenas'][n - 1]
+    ini, fim = (tempos or p.tempo().das_cenas(p['cenas']['cenas']))[n - 1]
+    extra = (f' (opção {cena["escolhida"] + 1} de {len(cena["opcoes"])})' if len(cena['opcoes']) > 1 else '') + (' ✎criador' if cena['autor'] == 'criador' else '')
+    return f'#{n} {_t(ini)}–{_t(fim)} {_colchete(p, cena)}{extra} "{_fala(p, cena, 70)}"'
+
+
+def cena_inteira(p: Projeto, n: int) -> str:
+    cena = p['cenas']['cenas'][n - 1]
+    tipos = tipos_de_insert(p.cat)
+    out = [linha_da_cena(p, n).replace(f'"{_fala(p, cena, 70)}"', '').rstrip(),
+           f'palavras: {cena["palavras"][0]}..{cena["palavras"][1]}', f'fala: "{_fala(p, cena)}"',
+           f'direção: {cena["disposicao"]} · {cena["tipo"] or "sem insert"}' + (f' · {cena["aparece"]}' if cena['aparece'] else '')]
+    for k, o in enumerate(cena['opcoes']):
+        marca = '→' if k == cena['escolhida'] else ' '
+        papel = 'recomendada' if k == 0 else f'alternativa {k}'
+        outro = ' · '.join(f'{c}: {o[c]}' for c in CHAVES_DE_DIRECAO if c in o)
+        desc = [biblioteca.descrever(m) for m in o.get('midias') or []] or ([biblioteca.descrever(o['motion'])] if o.get('motion') else ['sem mídia'])
+        campos = f' {json.dumps(o["campos"], ensure_ascii=False)}' if o.get('campos') else ''
+        out.append(f' {marca} opção {k + 1} ({papel}): {" + ".join(desc)}{campos}' + (f' [{outro}]' if outro else ''))
+    if not cena['opcoes'] and cena['tipo']:
+        out.append(f'   sem opções ainda ({tipos[cena["tipo"]]["nome"]})')
+    enc, enr = cena['encaixe'], cena['enriquecimento']
+    out.append(f'encaixe: preset {enc.get("preset") or "padrão"}' + (f' · ajustes {json.dumps(enc["ajustes"], ensure_ascii=False)}' if enc.get('ajustes') else ''))
+    sons = ', '.join(f'{s["som"]} em {s["palavra"]}' for s in enr.get('sons', [])) or '—'
+    out.append(f'enriquecimento: entrada {enr.get("entrada") or "corte seco"} · sons: {sons}')
+    out.append(f'autor: {cena["autor"]}')
+    return '\n'.join(out)
+
+
+# ---------------------------------------------------------------- os comandos de uma cena
+
+def _escolhida(cena: dict) -> dict:
+    """A opção escolhida (a primeira nasce aqui, vazia, se a cena ainda não tem nenhuma)."""
+    if not cena['opcoes']:
+        cena['opcoes'].append({})
+        cena['escolhida'] = 0
+    return cena['opcoes'][cena['escolhida']]
+
+
+def _direcao(p: Projeto, cena: dict, alvo: dict, pares: dict) -> None:
+    """`tipo=`, `aparece=`, `disposicao=` e `nota=` de um comando: vão para `alvo` (a cena ou uma opção), conferidos."""
+    if 'tipo' in pares:
+        alvo['tipo'] = _achar(pares.pop('tipo'), tipos_de_insert(p.cat), 'O tipo de insert')
+    if 'disposicao' in pares:
+        alvo['disposicao'] = _achar(pares.pop('disposicao'), disposicoes(p['projeto']['formato'], p.cat), 'A disposição')
+    for k in ('aparece', 'nota'):
+        if k in pares:
+            alvo[k] = pares.pop(k)
+
+
+def _por_conteudo(p: Projeto, cena: dict, o: dict, codigos: list[str], pares: dict) -> None:
+    """Põe mídia(s) do banco ou um motion em `o`, pelo prefixo dos códigos; o que sobra de `pares` são os campos do motion."""
+    if not codigos:
+        raise Recusa('Diga o código: BAN-… (uma ou mais mídias do banco) ou MOT-… (um motion).')
+    if codigos[0].upper().startswith('MOT'):
+        if len(codigos) > 1:
+            raise Recusa('Uma opção leva um motion só.')
+        o.pop('midias', None)
+        o['motion'] = _codigo(codigos[0], 'motion', p.registro)
+        if pares or 'campos' in o:
+            o['campos'] = {**o.get('campos', {}), **pares}
+    else:
+        if pares:
+            raise Recusa(f'Mídia do banco não tem campos ({", ".join(pares)}): campo=valor é para motion.')
+        o.pop('motion', None)
+        o.pop('campos', None)
+        o['midias'] = [_codigo(c, 'midia', p.registro) for c in codigos]
+
+
+def _cmd_cena(p: Projeto, n: int, args: list[str], autor: str) -> str:
+    cenas = p['cenas']['cenas']
+    if not 1 <= n <= len(cenas):
+        raise Recusa(f'Não há a cena {n}: o projeto tem {len(cenas)} cena(s).')
+    if not args:
+        return cena_inteira(p, n)
+    cena, cmd, resto = cenas[n - 1], args[0], args[1:]
+    disps, tipos = disposicoes(p['projeto']['formato'], p.cat), tipos_de_insert(p.cat)
+    nota = ''
+
+    def falta(o_que: str):
+        if not resto:
+            raise Recusa(f'Falta {o_que}. Uso:\n' + '\n'.join(x for x in AJUDA.splitlines() if f'cena N {cmd}' in x))
+
+    if cmd == 'disposicao':
+        falta('a disposição')
+        cena['disposicao'] = _achar(' '.join(resto), disps, 'A disposição')
+        if not disps[cena['disposicao']]['aceita'] and (cena['tipo'] or cena['opcoes']):
+            nota = f'\n(a disposição não tem insert: saíram o tipo {cena["tipo"]} e {len(cena["opcoes"])} opção(ões); `desfazer` traz de volta)'
+            cena.update(tipo=None, aparece='', opcoes=[], escolhida=0)
+    elif cmd == 'tipo':
+        falta('o tipo')
+        cena['tipo'] = None if resto[0] == '-' else _achar(' '.join(resto), tipos, 'O tipo de insert')
+        fonte = tipos[cena['tipo']]['fonte'] if cena['tipo'] else None
+        fora = [o for o in cena['opcoes'] if 'tipo' not in o and ((o.get('midias') and fonte != 'midia') or (o.get('motion') and fonte != 'motion'))]
+        if fora:
+            cena['opcoes'] = [o for o in cena['opcoes'] if o not in fora]
+            cena['escolhida'] = 0
+            nota = f'\n(o tipo mudou de natureza: saíram {len(fora)} opção(ões) que não servem mais; `desfazer` traz de volta)'
+    elif cmd == 'aparece':
+        cena['aparece'] = ' '.join(resto)
+    elif cmd in ('midia', 'motion'):
+        codigos, pares = _pares(resto)
+        if codigos and codigos[0].upper().startswith('MOT') != (cmd == 'motion'):
+            raise Recusa(f'`{cmd}` pede um código {"MOT-…" if cmd == "motion" else "BAN-…"}: {codigos[0]} não é.')
+        o = _escolhida(cena)
+        _direcao(p, cena, cena if cena['escolhida'] == 0 else o, pares)
+        _por_conteudo(p, cena, o, codigos, pares)
+    elif cmd == 'opcao':
+        falta('a opção')
+        if resto[0].startswith('+'):
+            codigos, pares = _pares([resto[0][1:], *resto[1:]])
+            o: dict = {}
+            _direcao(p, cena, o, pares)
+            _por_conteudo(p, cena, o, codigos, pares)
+            cena['opcoes'].append(o)
+            nota = f'\n(alternativa nova: opção {len(cena["opcoes"])}; a escolhida segue a {cena["escolhida"] + 1})'
+        else:
+            try:
+                k = abs(int(resto[0]))
+            except ValueError:
+                raise Recusa(f'`opcao` pede +CÓDIGO (uma alternativa nova), K (escolher) ou -K (tirar): {resto[0]!r} não é.') from None
+            if not 1 <= k <= len(cena['opcoes']):
+                raise Recusa(f'Não há a opção {k}: a cena {n} tem {len(cena["opcoes"])} opção(ões).')
+            if resto[0].startswith('-'):
+                del cena['opcoes'][k - 1]
+                e = cena['escolhida']
+                cena['escolhida'] = 0 if e == k - 1 else e - (e > k - 1)
+            else:
+                cena['escolhida'] = k - 1
+    elif cmd == 'preset':
+        falta('o preset')
+        cena['encaixe']['preset'] = None if resto[0] in ('padrao', '-') else _codigo(resto[0], 'preset', p.registro)
+    elif cmd == 'entrada':
+        falta('a transição')
+        cena['enriquecimento']['entrada'] = None if resto[0] in ('-', 'corte-seco') else _codigo(resto[0], 'transicao', p.registro)
+    elif cmd == 'som':
+        falta('o som')
+        sons = cena['enriquecimento'].setdefault('sons', [])
+        if resto[0].startswith('+'):
+            if len(resto) < 2:
+                raise Recusa('`som +SOM-… <palavra>`: diga a palavra da cena em que o som toca.')
+            sons.append({'som': _codigo(resto[0][1:], 'som', p.registro), 'palavra': resto[1]})
+        elif resto[0].startswith('-') and resto[0][1:].isdigit() and 1 <= int(resto[0][1:]) <= len(sons):
+            del sons[int(resto[0][1:]) - 1]
+        else:
+            raise Recusa(f'`som` pede +SOM-… <palavra> ou -K (K de 1 a {len(sons)}).')
+    elif cmd == 'palavras':
+        if len(resto) != 2:
+            raise Recusa('`palavras <ini> <fim>`: os IDs da primeira e da última palavra da cena.')
+        cena['palavras'] = list(resto)
+    elif cmd == 'dividir':
+        falta('a palavra')
+        ws = [w['id'] for w in p['palavras']['palavras']]
+        ini, fim = cena['palavras']
+        if resto[0] not in ws or not ws.index(ini) < ws.index(resto[0]) <= ws.index(fim):
+            raise Recusa(f'`dividir` pede uma palavra de dentro da cena, depois da primeira ({ini}..{fim}).')
+        fica = _fica(p)
+        k = ws.index(resto[0]) - 1
+        while fica and not fica[k] and k > ws.index(ini):  # a cena acaba numa palavra que ficou
+            k -= 1
+        cena['palavras'] = [ini, ws[k]]
+        cenas.insert(n, cena_nova(resto[0], fim, autor=autor))
+        nota = '\n' + linha_da_cena(p, n + 1)
+    elif cmd == 'juntar':
+        if n == len(cenas):
+            raise Recusa(f'A cena {n} é a última: não há cena seguinte para juntar.')
+        cena['palavras'] = [cena['palavras'][0], cenas[n]['palavras'][1]]
+        del cenas[n]
+    elif cmd == 'ajuste':
+        if autor != 'criador':
+            raise Recusa('O ajuste fino do encaixe (zoom, posição, recorte, tamanho) é só do criador: o Claude escolhe a mídia e a disposição.')
+        if len(resto) != 2:
+            raise Recusa('`ajuste <chave> <valor>` (ou `-` para tirar).')
+        aj = cena['encaixe'].setdefault('ajustes', {})
+        if resto[1] == '-':
+            aj.pop(resto[0], None)
+        else:
+            try:
+                aj[resto[0]] = json.loads(resto[1])
+            except ValueError:
+                aj[resto[0]] = resto[1]
+    else:
+        raise Recusa(f'Não conheço `cena N {cmd}`. Os comandos de uma cena:\n' + '\n'.join(x for x in AJUDA.splitlines() if 'cena N' in x))
+    cena['autor'] = autor
+    return nota  # a linha da cena sai depois de gravar (ver `executar`); a nota vai junto
+
+
+def _aplicar_cenas(p: Projeto, arquivo: str, autor: str) -> None:
+    try:
+        d = json.loads(Path(arquivo).read_text(encoding='utf-8'))
+    except (OSError, ValueError) as e:
+        raise Recusa(f'Não consegui ler {arquivo}: {e}')
+    lista = d.get('cenas') if isinstance(d, dict) else d
+    if not isinstance(lista, list) or not all(isinstance(c, dict) and isinstance(c.get('palavras'), list) and len(c['palavras']) == 2 for c in lista):
+        raise Recusa('O arquivo é {"cenas": [{"palavras": [ini, fim], "disposicao": …, …}, …]}: toda cena tem as suas palavras.')
+    novas = []
+    for c in lista:
+        base = cena_nova(*c['palavras'], autor=autor)
+        sobra = set(c) - set(base)
+        if sobra:
+            raise Recusa(f'Chave desconhecida numa cena: {", ".join(sorted(sobra))}. Vale: {", ".join(base)}')
+        novas.append({**base, **copy.deepcopy(c), 'autor': autor})
+    p['cenas']['cenas'] = novas
+
+
+# ---------------------------------------------------------------- a entrada
+
+def texto_do_catalogo(cat: dict | None = None) -> str:
+    cat = cat or catalogo()
+    out = []
+    for f, d in cat['formatos'].items():
+        out.append(f'Disposições {f}:' + ('' if d['disposicoes'] else ' (ainda não definidas)'))
+        out += [f'  {x["id"]:<20}{x["o_que_e"]}' + (f' · aceita {", ".join(x["aceita"])}' if x['aceita'] else '') for x in d['disposicoes']]
+    out.append('Tipos de insert:')
+    out += [f'  {t["id"]:<20}{t["nome"]} ({"mídia do banco, BAN-…" if t["fonte"] == "midia" else "motion, MOT-…"})' for t in cat['tipos_de_insert']]
+    return '\n'.join(out)
+
+
+def _resumo(p: Projeto) -> str:
+    pr, t = p['projeto'], p.tempo()
+    bruto = next(f for f in pr['fontes'] if f.get('papel') == 'bruto')
+    vs = versoes(p.pasta)
+    pend = p.pendencias()
+    abertos = sum(1 for c in p['comentarios']['comentarios'] if not c.get('resolvido'))
+    return '\n'.join([
+        f'{pr["id"]} · "{pr["nome"]}" · {pr["formato"]} · {pr["estado"]}' + (f' · travado por {pr["trava"]["de"]}' if pr.get('trava') else ''),
+        f'bruto {_t(bruto["duracao"])} → editado {_t(t.total)} · {len(p["palavras"]["palavras"])} palavras · {len(t.clipes)} clipes · '
+        f'{len(p["cenas"]["cenas"])} cenas · versão {"v" + str(vs[-1]) if vs else "nenhuma"} · {abertos} comentário(s) aberto(s)',
+        *(f'pendências ({len(pend)}):' + ''.join(f'\n  {x}' for x in pend[:8]) + (f'\n  … e mais {len(pend) - 8}' if len(pend) > 8 else '') for _ in [0] if pend)])
+
+
+def executar(pasta: Path, args: list[str], autor: str = 'claude', a_pedido: bool = False, registro: dict | None = None) -> str:
+    """Roda um comando do `ed` no projeto de `pasta` e devolve a resposta."""
+    p = Projeto(pasta, registro)
+    comando = ' '.join(args)
+    if not args:
+        return _resumo(p)
+    cmd, resto = args[0], args[1:]
+    if cmd == 'cenas' and resto[:1] == ['aplicar']:
+        if len(resto) != 2:
+            raise Recusa('`cenas aplicar <arquivo.json>`')
+        _aplicar_cenas(p, resto[1], autor)
+        p.gravar(f'cenas aplicar {Path(resto[1]).name}', autor, a_pedido)
+        pend = p.pendencias()
+        return f'{len(p["cenas"]["cenas"])} cenas aplicadas.' + (f' Pendências ({len(pend)}):\n  ' + '\n  '.join(pend[:12]) if pend else '')
+    if cmd == 'cenas':
+        cenas = p['cenas']['cenas']
+        a, b = 1, len(cenas)
+        if resto:
+            m = re.fullmatch(r'(\d+)(?:-(\d+))?', resto[0])
+            if not m:
+                raise Recusa('`cenas [a-b]`: por exemplo `cenas 10-20`.')
+            a, b = int(m.group(1)), min(int(m.group(2) or m.group(1)), len(cenas))
+        tempos = p.tempo().das_cenas(cenas)
+        return '\n'.join(linha_da_cena(p, n, tempos) for n in range(max(a, 1), b + 1)) or 'Sem cenas ainda (`ed <slug> cenas aplicar <arquivo.json>`).'
+    if cmd == 'cena':
+        if not resto or not resto[0].lstrip('#').isdigit():
+            raise Recusa('`cena N …`: diga o número da cena.')
+        n = int(resto[0].lstrip('#'))
+        r = _cmd_cena(p, n, resto[1:], autor)
+        if len(resto) == 1:
+            return r
+        p.gravar(comando, autor, a_pedido)
+        return linha_da_cena(p, n) + r
+    if cmd == 'legenda':
+        if len(resto) != 2:
+            raise Recusa('`legenda <palavra> "<texto>"` (ou `-` para voltar ao texto da transcrição).')
+        aj = p['legenda']['ajustes']
+        if resto[1] == '-':
+            aj.pop(resto[0], None)
+        else:
+            aj[resto[0]] = {'texto': resto[1]}
+        p.gravar(comando, autor)
+        w = next((w for w in p['palavras']['palavras'] if w['id'] == resto[0]), None)
+        return f'{resto[0]}: "{w["texto"]}" → "{(aj.get(resto[0]) or w)["texto"]}"'
+    if cmd == 'comentarios':
+        t = p.tempo()
+        abertos = [c for c in p['comentarios']['comentarios'] if not c.get('resolvido')]
+        return '\n'.join(f'{c["id"]} {_t(t.da_palavra(c["palavra"]))} ({c["palavra"]}) {c["autor"]}: {c["texto"]}'
+                         + (f' [anexos: {", ".join(c["anexos"])}]' if c.get('anexos') else '') + (f' [@{", @".join(c["midias"])}]' if c.get('midias') else '')
+                         for c in abertos) or 'Sem comentários abertos.'
+    if cmd == 'comentario':
+        c = next((c for c in p['comentarios']['comentarios'] if resto and c['id'] == resto[0]), None)
+        if c is None or resto[1:] != ['resolver']:
+            raise Recusa('`comentario <id> resolver` (os IDs estão em `comentarios`).')
+        c['resolvido'] = True
+        p.gravar(comando, autor)
+        return f'{c["id"]} resolvido.'
+    if cmd == 'estado':
+        estados = p.cat['estados']
+        if len(resto) != 1 or resto[0] not in estados:
+            raise Recusa(f'Estado {" ".join(resto)!r} não existe. Vale: {", ".join(estados)}')
+        p['projeto']['estado'] = resto[0]
+        p.gravar(comando, autor)
+        return f'estado: {resto[0]}'
+    if cmd == 'desfazer':
+        alvo = desfazer(pasta, autor)
+        return f'Desfeito: {alvo["comando"]} (nº {alvo["n"]}, de {alvo["autor"]})'
+    if cmd == 'historico':
+        n = int(resto[0]) if resto and resto[0].isdigit() else 10
+        return '\n'.join(f'{x["n"]:>4} {x["quando"][5:16].replace("T", " ")} {x["autor"]:<8}{x["comando"]}' for x in historico(pasta)[-n:]) or 'Histórico vazio.'
+    if cmd == 'versao':
+        if resto[:1] == ['salvar']:
+            n = salvar_versao(p, ' '.join(resto[1:]), autor)
+            return f'Versão v{n} salva.'
+        if resto[:1] == ['listar'] or not resto:
+            fotos = [ler_json(Path(pasta) / 'versoes' / f'v{n}.json') for n in versoes(pasta)]
+            return '\n'.join(f'v{f["n"]} {f["quando"][:16].replace("T", " ")} {f["autor"]} · {len(f["arquivos"]["cenas"]["cenas"])} cenas'
+                             + (f' · {f["nota"]}' if f.get('nota') else '') for f in fotos) or 'Nenhuma versão salva.'
+        if resto[:1] == ['voltar'] and len(resto) == 2 and resto[1].lstrip('v').isdigit():
+            n = int(resto[1].lstrip('v'))
+            r = voltar_versao(p, n, autor, a_pedido)
+            return f'O projeto voltou à v{n}.' if r else f'O projeto já está igual à v{n}.'
+        raise Recusa('`versao salvar ["nota"]` · `versao listar` · `versao voltar N`')
+    if cmd == 'validar':
+        erros, pend = p.validar(), []
+        if not erros:
+            pend = p.pendencias()
+        return '\n'.join([f'{len(erros)} erro(s)' + ''.join(f'\n  {x}' for x in erros), f'{len(pend)} pendência(s)' + ''.join(f'\n  {x}' for x in pend)])
+    raise Recusa(f'Não conheço o comando `{cmd}`.\n{AJUDA}')
+

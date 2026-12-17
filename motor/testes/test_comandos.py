@@ -1,0 +1,170 @@
+import json
+
+import pytest
+
+from motor.base import Recusa
+from motor.comandos import executar
+from motor.projeto import historico, versoes
+
+
+@pytest.fixture
+def ed(pasta, registro, tmp_path):
+    """O `ed` num projeto com três cenas: full-ator · dividida com vídeo oficial (sem mídia ainda) · full-ator."""
+    direcao = tmp_path / 'direcao.json'
+    direcao.write_text(json.dumps({'cenas': [
+        {'palavras': ['w00000', 'w00002']},
+        {'palavras': ['w00003', 'w00005'], 'disposicao': 'dividida-70-30', 'tipo': 'video-oficial', 'aparece': 'o agente abre o Mail'},
+        {'palavras': ['w00008', 'w00011']}]}))
+
+    def rodar(*args, autor='claude', a_pedido=False):
+        return executar(pasta, list(args), autor, a_pedido, registro)
+    rodar('cenas', 'aplicar', str(direcao))
+    return rodar
+
+
+def cenas(pasta):
+    return json.loads((pasta / 'cenas.json').read_text())['cenas']
+
+
+def test_cenas_e_cena(ed):
+    lista = ed('cenas').splitlines()
+    assert len(lista) == 3 and lista[1].startswith('#2 0:01,5–0:03,0 [Dividida 70/30 · vídeo oficial: sem mídia, o agente abre o Mail]')
+    assert ed('cenas', '2-2').splitlines() == [lista[1]]
+    assert 'fala: "p3 p4 p5"' in ed('cena', '2') and 'autor: claude' in ed('cena', '2')
+
+
+def test_comandos_mudam_a_cena(ed, pasta):
+    assert 'BAN-001' in ed('cena', '2', 'midia', 'BAN-001')
+    ed('cena', '2', 'opcao', '+BAN-002')
+    ed('cena', '2', 'opcao', '+MOT-01', 'tipo=motion', 'disposicao=motion-tela-cheia', 'texto=Skydive')
+    c = cenas(pasta)[1]
+    assert c['opcoes'] == [{'midias': ['BAN-001']}, {'midias': ['BAN-002']},
+                           {'motion': 'MOT-01', 'tipo': 'motion', 'disposicao': 'motion-tela-cheia', 'campos': {'texto': 'Skydive'}}]
+    assert c['escolhida'] == 0
+    assert '[Motion tela cheia · motion: MOT-01' in ed('cena', '2', 'opcao', '3')
+    ed('cena', '2', 'opcao', '-3')
+    assert cenas(pasta)[1]['escolhida'] == 0 and len(cenas(pasta)[1]['opcoes']) == 2
+    assert 'Dividida 50/50' in ed('cena', '2', 'disposicao', 'Dividida 50/50')  # pelo nome também
+    ed('cena', '2', 'preset', 'PRE-01')
+    ed('cena', '2', 'entrada', 'TRA-01')
+    ed('cena', '2', 'som', '+SOM-01', 'w00004')
+    c = cenas(pasta)[1]
+    assert c['encaixe']['preset'] == 'PRE-01' and c['enriquecimento'] == {'entrada': 'TRA-01', 'sons': [{'som': 'SOM-01', 'palavra': 'w00004'}]}
+
+
+def test_valor_fora_do_catalogo_e_recusado_com_as_opcoes(ed, pasta):
+    antes = cenas(pasta)
+    n = len(historico(pasta))
+    with pytest.raises(Recusa, match='dividida-50-50, dividida-70-30'):
+        ed('cena', '2', 'disposicao', 'dividida-80-20')
+    with pytest.raises(Recusa, match='gravacao-de-tela, video-oficial'):
+        ed('cena', '2', 'tipo', 'gif')
+    with pytest.raises(Recusa, match='BAN-…'):
+        ed('cena', '2', 'midia', 'BAN-999')
+    with pytest.raises(Recusa, match='não aceita o tipo video-oficial'):
+        ed('cena', '2', 'disposicao', 'motion-tela-cheia')
+    with pytest.raises(Recusa, match='não tem insert'):
+        ed('cena', '1', 'midia', 'BAN-001')
+    with pytest.raises(Recusa, match='3 cena'):
+        ed('cena', '9', 'midia', 'BAN-001')
+    with pytest.raises(Recusa, match='preparado, cortado'):
+        ed('estado', 'pronto')
+    assert cenas(pasta) == antes and len(historico(pasta)) == n  # nada gravado, nada no histórico
+
+
+def test_full_ator_tira_o_insert_e_o_desfazer_devolve(ed, pasta):
+    ed('cena', '2', 'midia', 'BAN-001')
+    assert 'saíram o tipo video-oficial e 1 opção' in ed('cena', '2', 'disposicao', 'full-ator')
+    assert cenas(pasta)[1]['opcoes'] == [] and cenas(pasta)[1]['tipo'] is None
+    ed('desfazer')
+    assert cenas(pasta)[1]['opcoes'] == [{'midias': ['BAN-001']}] and cenas(pasta)[1]['tipo'] == 'video-oficial'
+
+
+def test_desfazer_passo_a_passo(ed, pasta):
+    zero = cenas(pasta)
+    ed('cena', '2', 'midia', 'BAN-001')
+    um = cenas(pasta)
+    ed('cena', '2', 'opcao', '+BAN-002')
+    ed('cena', '3', 'dividir', 'w00010')
+    assert len(cenas(pasta)) == 4
+    assert 'cena 3 dividir w00010' in ed('desfazer')
+    assert 'cena 2 opcao +BAN-002' in ed('desfazer')
+    assert cenas(pasta) == um
+    ed('desfazer')
+    assert cenas(pasta) == zero
+    assert 'cenas aplicar' in ed('desfazer')
+    assert cenas(pasta) == []
+    with pytest.raises(Recusa, match='Nada para desfazer'):
+        ed('desfazer')
+    # um comando novo depois de desfazer segue a vida; o desfazer pega só ele
+    ed('estado', 'inserts')
+    assert 'estado inserts' in ed('desfazer')
+    assert json.loads((pasta / 'projeto.json').read_text())['estado'] == 'cortado'
+
+
+def test_desfazer_recusa_se_o_arquivo_mudou_por_fora(ed, pasta):
+    ed('cena', '2', 'midia', 'BAN-001')
+    d = json.loads((pasta / 'cenas.json').read_text())
+    d['cenas'][1]['aparece'] = 'mexido à mão no arquivo'
+    (pasta / 'cenas.json').write_text(json.dumps(d))
+    with pytest.raises(Recusa, match='mudou por fora'):
+        ed('desfazer')
+    assert json.loads((pasta / 'cenas.json').read_text()) == d
+
+
+def test_historico_guarda_so_o_pedaco_que_mudou(ed, pasta):
+    ed('cena', '2', 'midia', 'BAN-001')
+    ultima = historico(pasta)[-1]
+    assert ultima['comando'] == 'cena 2 midia BAN-001' and ultima['autor'] == 'claude'
+    (m,) = ultima['mudancas']
+    assert m['arquivo'] == 'cenas' and m['em'] == 1 and len(m['antes']) == len(m['depois']) == 1
+
+
+def test_o_que_o_criador_mudou_o_claude_nao_mexe(ed, pasta):
+    ed('cena', '2', 'midia', 'BAN-001')
+    ed('cena', '2', 'ajuste', 'zoom', '1.2', autor='criador')
+    assert cenas(pasta)[1]['autor'] == 'criador' and cenas(pasta)[1]['encaixe']['ajustes'] == {'zoom': 1.2}
+    with pytest.raises(Recusa, match='--a-pedido'):
+        ed('cena', '2', 'midia', 'BAN-002')
+    ed('cena', '1', 'disposicao', 'full-ator')  # as outras cenas seguem livres
+    ed('cena', '2', 'midia', 'BAN-002', a_pedido=True)
+    assert cenas(pasta)[1]['opcoes'][0]['midias'] == ['BAN-002'] and cenas(pasta)[1]['autor'] == 'claude'
+    with pytest.raises(Recusa, match='só do criador'):
+        ed('cena', '2', 'ajuste', 'zoom', '2')
+
+
+def test_dividir_e_juntar(ed, pasta):
+    assert ed('cena', '3', 'dividir', 'w00010').count('\n') == 1
+    assert [c['palavras'] for c in cenas(pasta)] == [['w00000', 'w00002'], ['w00003', 'w00005'], ['w00008', 'w00009'], ['w00010', 'w00011']]
+    ed('cena', '3', 'juntar')
+    assert [c['palavras'] for c in cenas(pasta)][2:] == [['w00008', 'w00011']]
+    with pytest.raises(Recusa, match='dentro da cena'):
+        ed('cena', '3', 'dividir', 'w00002')
+    with pytest.raises(Recusa, match='última'):
+        ed('cena', '3', 'juntar')
+
+
+def test_versoes(ed, pasta):
+    ed('cena', '2', 'midia', 'BAN-001')
+    assert ed('versao', 'salvar', 'primeira', 'entrega') == 'Versão v1 salva.'
+    foto = cenas(pasta)
+    ed('cena', '2', 'midia', 'BAN-002')
+    ed('legenda', 'w00001', 'Skydive')
+    assert ed('versao', 'salvar') == 'Versão v2 salva.' and versoes(pasta) == [1, 2]
+    assert 'primeira entrega' in ed('versao', 'listar')
+    assert ed('versao', 'voltar', '1') == 'O projeto voltou à v1.'
+    assert cenas(pasta) == foto and json.loads((pasta / 'legenda.json').read_text()) == {'ajustes': {}}
+    ed('desfazer')  # voltar a uma versão é um comando como os outros
+    assert cenas(pasta)[1]['opcoes'][0]['midias'] == ['BAN-002']
+    with pytest.raises(Recusa, match='v1, v2'):
+        ed('versao', 'voltar', '7')
+
+
+def test_legenda_e_resumo(ed, pasta):
+    assert ed('legenda', 'w00001', 'Skydive') == 'w00001: "p1" → "Skydive"'
+    assert '"p0 Skydive p2"' in ed('cenas', '1')
+    with pytest.raises(Recusa):
+        ed('legenda', 'w99999', 'x')
+    r = ed()
+    assert '3 cenas' in r and 'cena 2: falta a mídia ou o motion' in r
+    assert ed('validar').startswith('0 erro(s)\n1 pendência(s)')
