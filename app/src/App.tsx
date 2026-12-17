@@ -1,7 +1,14 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import Icone from './Icone'
 import Editor from './telas/Editor'
-import Biblioteca from './telas/Biblioteca'
+import Projetos from './telas/Projetos'
+import Banco from './telas/Banco'
+import Presets from './telas/Presets'
+import Motions from './telas/Motions'
+import Transicoes from './telas/Transicoes'
+import Sons from './telas/Sons'
+import Calibragem from './telas/Calibragem'
+import Lixeira from './telas/Lixeira'
 import { useApi } from './api'
 import { entrada } from './entrada'
 import { exemplo } from './exemplo'
@@ -15,14 +22,19 @@ const TELAS = ['editor', ...SECOES.map(([id]) => id), ...CANTO.map(([id]) => id)
 
 type Claude = { estado: 'parado' | 'editando'; detalhe?: string }
 
-const rota = () => { const r = location.hash.slice(1); return TELAS.includes(r) ? r : 'editor' }
+const BIBLIOTECAS: Record<string, () => React.JSX.Element> = { projetos: Projetos, banco: Banco, presets: Presets, motions: Motions, transicoes: Transicoes, sons: Sons, calibragem: Calibragem, lixeira: Lixeira }
+
+// A rota: #<tela>, ou #editor/<slug> para abrir um projeto.
+const rota = () => { const r = location.hash.slice(1).split('/')[0]; return TELAS.includes(r) ? r : 'editor' }
+const slugDaRota = () => { const [r, s] = location.hash.slice(1).split('/'); return r === 'editor' && s ? decodeURIComponent(s) : undefined }
 
 export default function App() {
   const [tela, setTela] = useState(rota)
+  const [slug, setSlug] = useState(slugDaRota)
   const [aberto, setAberto] = useState(true)
   const claude = useApi<Claude>('claude')
   const janela = useRef<HTMLDivElement>(null)
-  useEffect(() => { const ouvir = () => setTela(rota()); addEventListener('hashchange', ouvir); return () => removeEventListener('hashchange', ouvir) }, [])
+  useEffect(() => { const ouvir = () => { setTela(rota()); setSlug(slugDaRota()) }; addEventListener('hashchange', ouvir); return () => removeEventListener('hashchange', ouvir) }, [])
   useLayoutEffect(() => { if (janela.current) entrada(janela.current, 120) }, [tela])
   const c = claude.dados
   const editando = c?.estado === 'editando'
@@ -48,7 +60,7 @@ export default function App() {
           </span>
           {tela === 'editor' && <button className="btn-preto"><Icone nome="exportar" />Exportar</button>}
         </header>
-        {tela === 'editor' ? <Editor key="editor" /> : <Biblioteca key={tela} tela={tela} />}
+        {tela === 'editor' ? <Editor key="editor" {...({ slug } as object)} /> : (() => { const Tela = BIBLIOTECAS[tela]; return <Tela key={tela} /> })()}
     </div>
   )
 }

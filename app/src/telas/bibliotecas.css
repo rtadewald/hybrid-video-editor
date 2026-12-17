@@ -1,0 +1,108 @@
+/* As telas de biblioteca, sobre as peças do index.css (.painel, .item, .grade, .filtro, .busca, .seg-ctl, .tag, os
+   cartões). Só o que elas pedem a mais: o detalhe à direita, as contagens, as listas com play e as tabelas. */
+
+/* a casca: filtros · conteúdo · (detalhe) */
+.biblioteca.com-lado{grid-template-columns:240px minmax(0,1fr) 340px}
+.b-acoes{display:flex;align-items:center;gap:10px}
+.filtro{display:flex;align-items:center;gap:8px}
+.filtro span{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.conta{font-style:normal;font-size:11px;color:var(--suave);font-variant-numeric:tabular-nums}
+.filtro.ativo .conta{color:rgba(255,255,255,.6)}
+.filtro.sub-filtro{height:32px;padding-left:30px;font-size:12.5px}
+.sentinela{height:1px}
+
+/* as capas que tocam ao passar o mouse */
+.previa-hover{position:relative;overflow:hidden}
+.previa-hover img,.previa-hover video{width:100%;height:100%;object-fit:cover;display:block}
+.previa-hover .por-cima{position:absolute;inset:0}
+.item.ativo{background:#fff;box-shadow:0 0 0 1.5px var(--tinta)}
+.item .linha-meta{display:flex;align-items:center;gap:6px;padding:0 6px;min-width:0}
+.item .linha-meta small{padding:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cod{font-size:10.5px;font-weight:500;color:var(--cinza);letter-spacing:.3px;font-variant-numeric:tabular-nums;white-space:nowrap}
+.tag.clara{border-color:rgba(0,0,0,.12);color:#3b3b3e;background:rgba(255,255,255,.6)}
+.tag.escura{border-color:var(--tinta);background:var(--tinta);color:#fff}
+.tag.laranja-tx{border-color:rgba(240,83,28,.35);color:var(--acento);background:rgba(240,83,28,.06)}
+
+/* Projetos: a capa 9:16 com o estado por cima */
+.projeto .capa{position:relative;overflow:hidden}
+.projeto .capa img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:top}
+.projeto .tag{position:absolute;top:8px;left:8px}
+.projeto .pend{position:absolute;top:8px;right:8px;height:22px;min-width:22px;padding:0 7px;border-radius:11px;background:var(--acento);color:#fff;font-size:11px;font-weight:600;display:grid;place-items:center}
+
+/* o detalhe à direita (Banco) */
+.p-detalhe{display:flex;flex-direction:column;gap:14px;padding:14px 14px 18px;overflow:auto;scrollbar-width:none}
+.p-detalhe .midia{width:100%;border-radius:16px;background:#0e0e0e;display:block;max-height:360px;object-fit:contain}
+.p-detalhe header{display:flex;justify-content:space-between;align-items:flex-start;gap:10px;padding:0 4px}
+.p-detalhe header button{display:grid;place-items:center;width:28px;height:28px;border-radius:14px;flex:none}
+.p-detalhe header button:hover{background:rgba(255,255,255,.8)}
+.p-detalhe header .ic{width:14px;height:14px}
+.p-detalhe p{font-size:12.5px;line-height:1.55;color:#3b3b3e;padding:0 4px}
+.p-detalhe small.rotulo{display:block;padding:0 4px 6px;font-size:10.5px;color:var(--cinza);letter-spacing:.5px;text-transform:uppercase}
+.tags{display:flex;flex-wrap:wrap;gap:5px;padding:0 4px}
+.fatos{display:grid;grid-template-columns:auto 1fr;gap:6px 14px;padding:0 4px;font-size:12px}
+.fatos dt{color:var(--cinza)}
+.fatos dd{font-variant-numeric:tabular-nums;min-width:0;overflow:hidden;text-overflow:ellipsis}
+.usos{display:flex;flex-direction:column;gap:4px}
+.usos a,.usos span{display:flex;align-items:center;min-height:34px;padding:0 12px;border-radius:12px;background:var(--linha);font-size:12px}
+.usos a:hover{background:#fff}
+
+/* listas com play (Sons, Lixeira) */
+.lista .item small{flex:none}
+.lista .tocar{width:32px;height:32px;flex:none}
+.lista .tocar .ic{width:12px;height:12px}
+.lista .item.tocando{background:#fff}
+.lista .acao{height:30px;padding:0 14px;border-radius:15px;background:var(--tinta);color:#fff;font-size:12px;font-weight:500;flex:none}
+.lista .acao:disabled{opacity:.4;cursor:default}
+
+/* Presets: a tabela de encaixe da disposição escolhida */
+.encaixe{display:flex;flex-direction:column;gap:12px}
+.linha-encaixe{display:grid;grid-template-columns:150px minmax(0,1fr);gap:16px;padding:14px;border-radius:var(--raio);background:var(--painel);backdrop-filter:blur(14px)}
+.linha-encaixe > header{display:flex;flex-direction:column;gap:4px;padding:6px 4px}
+.linha-encaixe > header b{font-size:15px;font-weight:500;letter-spacing:-.2px}
+.linha-encaixe > header small{font-size:11.5px;color:var(--cinza);line-height:1.4}
+.presets-linha{display:grid;grid-template-columns:repeat(auto-fill,minmax(118px,1fr));gap:8px}
+.preset{position:relative;display:flex;flex-direction:column;gap:7px;padding:6px 6px 9px;border-radius:16px;background:var(--linha);text-align:left;transition:background .2s,opacity .2s}
+.preset:hover{background:#fff}
+.preset.fora{opacity:.45}
+.preset.fora:hover{opacity:.8}
+.preset.padrao{background:#fff;box-shadow:0 0 0 1.5px var(--tinta)}
+.preset b{font-size:11.5px;font-weight:500;padding:0 4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.preset small{font-size:10.5px;color:var(--cinza);padding:0 4px;display:flex;justify-content:space-between;gap:6px}
+.preset .marcado{display:grid;top:10px;right:10px}
+.preset.padrao .marcado{background:var(--tinta)}
+.preset:not(.padrao) .marcado{display:none}
+.preset .botoes{display:flex;gap:4px;padding:0 2px}
+.preset .botoes button{flex:1;height:24px;border-radius:12px;font-size:10.5px;background:rgba(0,0,0,.05);color:#3b3b3e;white-space:nowrap}
+.preset .botoes button:hover{background:var(--tinta);color:#fff}
+.quadro-preset{position:relative;width:100%;aspect-ratio:9/16;border-radius:11px;background:#cfcfd3;overflow:hidden}
+.quadro-preset video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.palco{position:absolute;top:0;left:0;width:100%;background:#e9e9ec;overflow:hidden}
+.palco i{position:absolute;border-radius:3px;background:#9a9aa0;box-shadow:0 2px 6px rgba(0,0,0,.12)}
+.palco i:nth-child(2n){background:#6f6f75}
+.palco i:nth-child(3n){background:#b8b8bd}
+.p-presets .grupo .filtro small{all:unset;font-size:11px;color:var(--suave)}
+.barra-salvar{display:flex;align-items:center;justify-content:flex-end;gap:12px;font-size:12px;color:var(--cinza)}
+.barra-salvar .erro{color:var(--acento)}
+
+/* Calibragem: a decomposição em tabela */
+.tabela{width:100%;border-collapse:separate;border-spacing:0 4px;font-size:12px}
+.tabela th{position:sticky;top:0;text-align:left;font-weight:500;font-size:10.5px;color:var(--cinza);letter-spacing:.5px;text-transform:uppercase;padding:4px 12px}
+.tabela td{background:var(--linha);padding:10px 12px;vertical-align:top;line-height:1.45}
+.tabela td:first-child{border-radius:12px 0 0 12px}
+.tabela td:last-child{border-radius:0 12px 12px 0}
+.tabela tr:hover td{background:#fff}
+.tabela .num{width:24px;height:24px;font-size:11px}
+.tabela .fala{min-width:220px;color:var(--tinta)}
+.tabela .tenue{color:var(--suave)}
+.tabela .trocado{color:var(--acento)}
+.bloco-tabela{padding:10px 14px 14px;overflow:auto}
+.bloco-tabela > header{display:flex;align-items:baseline;justify-content:space-between;gap:12px;padding:6px 2px 6px}
+.lista-exemplos .filtro{height:auto;min-height:38px;padding:8px 16px;flex-direction:column;align-items:flex-start;gap:2px}
+.lista-exemplos .filtro small{all:unset;font-size:11px;color:var(--suave)}
+.lista-exemplos .filtro.ativo small{color:rgba(255,255,255,.6)}
+
+@media (max-width:1400px){.biblioteca.com-lado{grid-template-columns:220px minmax(0,1fr) 300px}}
+button.item{text-align:left}
+.capa.sem-previa{display:grid;place-items:center;font-size:12px;color:var(--suave)}
+.p-conteudo > *{flex:none}
+.p-conteudo > .vazio{flex:1}
