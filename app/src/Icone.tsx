@@ -28,6 +28,8 @@ const CAMINHOS: Record<string, string> = {
   "fechar": "<path d=\"M6 6l12 12M18 6L6 18\"/>",
   "relogio2": "<circle cx=\"12\" cy=\"12\" r=\"8.5\"/><path d=\"M12 7.5V12l3 2\"/>",
   "brilho": "<path d=\"M12 3l1.6 4.4L18 9l-4.4 1.6L12 15l-1.6-4.4L6 9l4.4-1.6z\"/><path d=\"M18.5 14.5l.7 1.8 1.8.7-1.8.7-.7 1.8-.7-1.8-1.8-.7 1.8-.7z\"/>",
+  "sol": "<circle cx=\"12\" cy=\"12\" r=\"4\"/><path d=\"M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4\"/>",
+  "lua": "<path d=\"M19.5 14.5A8 8 0 0 1 9.5 4.5a8 8 0 1 0 10 10z\"/>",
   "recolher": "<path d=\"M6 7l5 5-5 5M13 7l5 5-5 5\"/>",
   "anterior": "<path d=\"M17 6l-8 6 8 6zM6 6v12\"/>",
   "proximo": "<path d=\"M7 6l8 6-8 6zM18 6v12\"/>",

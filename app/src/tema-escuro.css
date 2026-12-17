@@ -1,0 +1,143 @@
+/* ------------------------------------------------------------------ TEMA ESCURO (17/12, ds/escuro · EDT-083)
+   Vale com <html class="escuro">. Os tokens trocam de valor (os mesmos nomes do tema claro) e as poucas cores claras
+   fixas do CSS das telas ganham o par escuro aqui. Carvão quase preto com grade de pontos, painéis foscos, um só
+   vidro fumê por tela (a cena em edição), o escolhido em cobre (no lugar do verde) e o laranja nos pontos e marcos.
+   Urbanist: título fino, rótulos médios. */
+:root.escuro{
+  color-scheme:dark;
+  --fundo-1:#131313; --fundo-2:#0c0c0d;
+  --painel:rgba(24,24,25,.92); --painel-borda:rgba(255,255,255,.075);
+  --linha:rgba(255,255,255,.04); --linha-borda:rgba(255,255,255,.065);
+  --branco:rgba(255,255,255,.08); --sup:rgba(255,255,255,.07); --sup-2:rgba(255,255,255,.1);
+  --tinta:#ece7e2; --cinza:#9a948f; --suave:#6c6763;
+  --escuro:#171717; --escuro-2:#232222; --escuro-tx:#c9c4bf; --tx-2:#c9c4bf;
+  --acento:#e8703f; --acento-tx:#f0a07c; --acento-claro:rgba(232,112,63,.14); --acento-anel:rgba(232,112,63,.35);
+  /* o escolhido / feito: cobre (antes verde) */
+  --verde:#c8673f; --verde-tx:#f0a07c; --verde-claro:rgba(200,103,63,.16);
+  --grad-cobre:
+    radial-gradient(80% 120% at 0% 0%,rgba(190,82,52,.95) 0%,rgba(190,82,52,0) 70%),
+    linear-gradient(100deg,#8c3a28 0%,#8a4630 55%,#7c4a33 100%);
+  --grad-verde:var(--grad-cobre);
+  --grad-laranja:
+    radial-gradient(90% 140% at 0% 0%,rgba(190,70,40,.85),rgba(190,70,40,0) 70%),
+    linear-gradient(180deg,#5a2618,#33180f);
+  --vidro:
+    radial-gradient(55% 45% at 8% 0%,rgba(150,52,30,.55) 0%,rgba(150,52,30,0) 100%),
+    radial-gradient(40% 40% at 36% 4%,rgba(120,56,40,.35) 0%,rgba(120,56,40,0) 100%),
+    radial-gradient(45% 60% at 100% 100%,rgba(110,44,30,.32) 0%,rgba(110,44,30,0) 100%),
+    linear-gradient(180deg,rgba(38,28,26,.94) 0%,rgba(26,23,23,.92) 60%,rgba(24,22,22,.92) 100%);
+  --vidro-borda:linear-gradient(160deg,rgba(255,170,130,.55) 0%,rgba(200,110,80,.25) 30%,rgba(255,255,255,.06) 60%,rgba(200,110,80,.22) 100%);
+  /* as disposições, em tons escuros (a mesma cor na linha das cenas e na linha do tempo) */
+  --d-full:rgba(255,255,255,.06);
+  --d-dividida:rgba(110,140,200,.16); --d-dividida-tx:#a9bfe6;
+  --d-canto:rgba(150,120,210,.16); --d-canto-tx:#c3b2e8;
+  --d-cheia:rgba(90,170,120,.15); --d-cheia-tx:#9fd3b2;
+  --d-motion:rgba(210,170,80,.15); --d-motion-tx:#e3c88a;
+  --d-comentario:rgba(220,120,90,.16); --d-comentario-tx:#eaa891;
+  --fonte:"Urbanist",system-ui,sans-serif;
+}
+.escuro body{background:var(--fundo-2);color:var(--tinta)}
+
+/* fundo: carvão, a grade de pontos que some nas bordas e o grão */
+.escuro .fundo{background:radial-gradient(70% 60% at 50% 45%,rgba(255,255,255,.025) 0%,rgba(255,255,255,0) 100%),linear-gradient(180deg,var(--fundo-1) 0%,var(--fundo-2) 100%)}
+.escuro .fundo::before{content:"";position:absolute;inset:0;background:radial-gradient(circle,rgba(255,255,255,.07) 1px,transparent 1.4px) 0 0/22px 22px;
+  -webkit-mask:radial-gradient(90% 80% at 50% 50%,#000 40%,rgba(0,0,0,.35) 100%);mask:radial-gradient(90% 80% at 50% 50%,#000 40%,rgba(0,0,0,.35) 100%)}
+.escuro .fundo::after{opacity:.06}
+
+/* superfícies: os painéis foscos ganham borda fina e sombra; o painel da cena é o vidro */
+.escuro .painel,.escuro .abas,.escuro .grupo,.escuro .seg-ctl,.escuro .controle,.escuro .item,.escuro .campo,.escuro .busca{border:1px solid var(--painel-borda);box-shadow:inset 0 1px 0 rgba(255,255,255,.035)}
+.escuro .painel{box-shadow:inset 0 1px 0 rgba(255,255,255,.04),0 18px 40px rgba(0,0,0,.35)}
+.escuro .p-cena{position:relative;background:var(--vidro);backdrop-filter:blur(24px);border-color:transparent;box-shadow:0 30px 80px rgba(0,0,0,.5),0 0 90px rgba(120,40,20,.16)}
+.escuro .p-cena::before{content:"";position:absolute;inset:0;border-radius:inherit;padding:1px;background:var(--vidro-borda);pointer-events:none;
+  -webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask-composite:exclude}
+.escuro .titulo-cena{font-weight:300;letter-spacing:-.3px}
+.escuro .coluna{border-left-color:rgba(255,255,255,.06)}
+.escuro .vazio{background:rgba(255,255,255,.025)}
+
+/* lateral: o fosco do tema, o item ativo numa pílula de contorno com o ícone em laranja */
+.escuro .nav{background:var(--painel);border:1px solid var(--painel-borda);box-shadow:inset 0 1px 0 rgba(255,255,255,.04),0 18px 40px rgba(0,0,0,.35)}
+.escuro .marca{font-weight:500;letter-spacing:-.3px}
+.escuro .nav-item.ativo{background:linear-gradient(180deg,rgba(255,255,255,.035),rgba(255,255,255,.01));color:#fff;border:1px solid rgba(255,255,255,.14);box-shadow:inset 0 1px 0 rgba(255,255,255,.07),0 8px 20px rgba(0,0,0,.4)}
+.escuro .nav-sep{background:rgba(255,255,255,.07)}
+.escuro .estado.editando .ponto{box-shadow:0 0 0 4px rgba(232,112,63,.16),0 0 12px rgba(232,112,63,.7)}
+
+/* o escolhido: as etapas, as pílulas, os filtros e os seletores em cobre */
+.escuro .abas button,.escuro .pilulas button,.escuro .seg-ctl button,.escuro .rot,.escuro .vel,.escuro .tag.clara,.escuro .p-detalhe p,.escuro .com-tx small,.escuro blockquote.fala,.escuro .preset .botoes button{color:var(--tx-2)}
+.escuro .abas button:hover,.escuro .pilulas button:hover:not(:disabled),.escuro .filtro:hover,.escuro .p-detalhe header button:hover{background:var(--sup)}
+.escuro .abas button.ativa,.escuro .pilulas button.ativa,.escuro .seg-ctl button.ativo,.escuro .filtro.ativo,.escuro .menu li.ativo,.escuro .btn-claro.ligado,.escuro .mudo.ligado,
+.escuro .tag.escura,.escuro .lista .acao,.escuro .preset .botoes button:hover,.escuro .escolhas li .ouvir,.escuro .ex-palavra.agora,.escuro .btn-preto,.escuro .enviar{
+  background:var(--grad-cobre);color:#fff;border-color:rgba(240,150,110,.45);box-shadow:inset 0 1px 0 rgba(255,200,170,.25),0 6px 18px rgba(150,52,30,.3)}
+.escuro .abas button.ativa .n{color:rgba(255,225,210,.7)}
+.escuro .enviar:disabled{background:var(--sup);box-shadow:none;color:var(--suave)}
+.escuro .btn-preto:hover{filter:brightness(1.1)}
+.escuro .btn-acao{background:var(--grad-laranja);border:1px solid rgba(232,120,80,.5);box-shadow:inset 0 1px 0 rgba(255,190,160,.18),0 8px 24px rgba(140,46,24,.35)}
+.escuro .btn-acao.pronto{background:var(--grad-cobre)}
+.escuro .opcao.ativa .miniatura{box-shadow:0 0 0 2px #e08a60,0 0 18px rgba(224,112,63,.35)}
+.escuro .opcao.ativa .rot{background:var(--grad-cobre);color:#fff}
+.escuro .circulo{border-color:rgba(255,255,255,.3)}
+.escuro .circulo.feito{background:var(--grad-cobre);border-color:rgba(240,150,110,.6)}
+
+/* o que era branco em cima do cinza vira uma camada clara translúcida */
+.escuro .setas button,.escuro .miniatura,.escuro .linha-cena:hover,.escuro .linha-cena.ativa,.escuro .escrever,.escuro .atalhos kbd,.escuro .item:hover,.escuro .item.ativo,
+.escuro .usos a:hover,.escuro .lista .item.tocando,.escuro .preset:hover,.escuro .preset.padrao,.escuro .tabela tr:hover td,.escuro .ex-trecho,.escuro .ex-roteiro,
+.escuro .escolhas li:hover,.escuro .escolhas li.ativo,.escuro .campo.claro,.escuro .btn-claro kbd,.escuro .lv-zoom button,.escuro .lv-chip,.escuro .ld-cena,.escuro .roteiro li:hover,
+.escuro .mudo,.escuro .chips button,.escuro .f-entradas .entrada.com,.escuro .f-legenda .bloco-leg,.escuro .seg{background:var(--sup);color:var(--tinta)}
+.escuro .setas button{background:rgba(0,0,0,.2);border:1px solid rgba(255,255,255,.08);box-shadow:none}
+.escuro .setas button:hover{background:var(--sup-2);color:#fff}
+.escuro .seg:hover{background:var(--sup-2)}
+.escuro .seg.ativo,.escuro .f-legenda .bloco-leg.ativo{background:var(--grad-cobre);color:#fff;box-shadow:inset 0 1px 0 rgba(255,200,170,.25),0 4px 14px rgba(130,44,22,.4)}
+.escuro .chips button{color:var(--acento-tx)}
+.escuro .ex-play{background:rgba(20,20,20,.75);color:#fff}
+.escuro .menu{background:#222120;border:1px solid var(--painel-borda);box-shadow:0 18px 40px rgba(0,0,0,.55)}
+
+/* o que era preto translúcido vira branco translúcido */
+.escuro .pilulas,.escuro .vel,.escuro .btn-claro,.escuro .ajuste,.escuro .preset .botoes button,.escuro .selo,.escuro .trilha-faixa,.escuro .f-entradas .entrada{background:rgba(255,255,255,.05)}
+.escuro .btn-claro:hover:not(:disabled),.escuro .ajuste:hover:not(:disabled),.escuro .escolhas li button:hover,.escuro .texto-bruto span:hover,.escuro .lv-palavra:hover,.escuro .lv-acoes button:hover{background:rgba(255,255,255,.09)}
+.escuro .selo{color:var(--tx-2)}
+.escuro .selo.fica{background:var(--grad-cobre);color:#fff}
+.escuro .coms li,.escuro .lv-topo{border-bottom-color:rgba(255,255,255,.07)}
+.escuro .escrever{border-color:var(--linha-borda)}
+.escuro .escrever:focus-within{box-shadow:0 0 0 1px var(--acento),0 0 0 4px var(--acento-claro)}
+.escuro .campo.claro,.escuro .ld-cena,.escuro .atalhos kbd,.escuro .ex-trecho,.escuro .ex-roteiro{border-color:var(--linha-borda)}
+.escuro blockquote.fala{border-left-color:rgba(255,255,255,.14)}
+.escuro .tag.clara{border-color:rgba(255,255,255,.14);background:rgba(255,255,255,.05)}
+.escuro .tag.estado-andando{background:rgba(255,255,255,.1);color:var(--tinta)}
+.escuro .item.ativo,.escuro .preset.padrao{box-shadow:0 0 0 1.5px #e08a60}
+.escuro .preset.padrao .marcado{background:var(--grad-cobre)}
+.escuro .quadro-preset .mock,.escuro .palco{background:#232222}
+.escuro .palco i{background:#5a5654}
+.escuro .ex-el{background:rgba(110,130,230,.18);color:#b9c3f5}
+.escuro .lv-corte{background:repeating-linear-gradient(135deg,rgba(240,83,28,.05) 0 6px,rgba(240,83,28,.13) 6px 7px);border-block-color:rgba(240,83,28,.22)}
+.escuro .lv-corte.aberto{background:repeating-linear-gradient(135deg,rgba(255,255,255,.015) 0 6px,rgba(255,255,255,.05) 6px 7px)}
+.escuro .lv-barra{background:var(--cinza)}
+.escuro .ld-fala,.escuro .ld-cena em,.escuro .f-legenda .bloco-leg{color:var(--tx-2)}
+.escuro .ld-num,.escuro .num{background:rgba(255,255,255,.1);color:var(--tinta)}
+.escuro .linha-cena.ativa .num{background:var(--acento);color:#fff}
+.escuro .linha-cena.ativa{box-shadow:0 0 0 1.5px #e08a60}
+.escuro .ld-guia span,.escuro .aviso{background:#2b2928;color:var(--tinta);border:1px solid var(--painel-borda)}
+.escuro .seg.com-insert:not(.ativo){background:rgba(90,170,120,.14);color:#9fd3b2}
+.escuro .dcheia{background:repeating-linear-gradient(135deg,transparent 0 4px,rgba(255,255,255,.14) 4px 5px)}
+.escuro .modal-fundo{background:rgba(0,0,0,.55)}
+
+/* o vídeo: tocar em preto com aro, a barra em cobre, a bolinha clara */
+.escuro .quadro{background:#000;box-shadow:0 20px 40px rgba(0,0,0,.4)}
+.escuro .tocar{background:#0e0e0e;border:1px solid rgba(255,255,255,.14);color:#fff}
+.escuro .tocar:hover{background:#1c1c1c}
+.escuro .slider{background:linear-gradient(to right,var(--acento) var(--p,0%),rgba(255,255,255,.12) var(--p,0%))}
+.escuro .slider::-webkit-slider-thumb{background:#efe9e4;border:0;box-shadow:0 1px 4px rgba(0,0,0,.6)}
+.escuro .barra-tempo{background:linear-gradient(to right,var(--acento) var(--p,0%),rgba(255,255,255,.12) var(--p,0%))}
+.escuro .barra-tempo::-webkit-slider-thumb{background:#efe9e4}
+
+/* linha do tempo: a onda e a agulha clara */
+.escuro .f-onda rect{fill:#6a6764}
+.escuro .f-onda.fraca rect{fill:#45423f}
+.escuro .agulha{background:#f2efec;box-shadow:0 0 8px rgba(255,255,255,.35)}
+.escuro .agulha::before{background:#f2efec;border-radius:2px;box-shadow:none}
+.escuro .marco.feito,.escuro .marco.feito .ic{color:var(--verde);fill:var(--verde);stroke:var(--verde)}
+
+/* o botão de tema, ao lado de recolher */
+.nav-tema{width:30px;height:30px;border-radius:15px;display:grid;place-items:center;color:#8c8c91}
+.nav-tema:hover{background:rgba(255,255,255,.08);color:#fff}
+.nav-tema .ic{width:15px;height:15px}
+.nav-topo-acoes{display:flex;align-items:center;gap:2px}
+.recolhida .nav-tema{display:none}

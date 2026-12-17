@@ -45,6 +45,8 @@ export default function App() {
   const [slug, setSlug] = useState(() => slugDaRota() ?? lerAbertos()[0])
   const [abertos, setAbertos] = useState(lerAbertos)
   const [recolhida, setRecolhida] = useState(() => localStorage.getItem('nav.recolhida') === '1')
+  // o tema: escuro por padrão (ds/escuro); o claro continua a um clique, guardado no navegador
+  const [escuro, setEscuro] = useState(() => localStorage.getItem('tema') !== 'claro')
   const claude = useVivo<Claude>('claude')
   const resumos = useApi<Resumo[]>('projetos').dados
   const janela = useRef<HTMLDivElement>(null)
@@ -52,6 +54,7 @@ export default function App() {
   useEffect(() => { if (slug) setAbertos((a) => (a.includes(slug) ? a : [...a, slug])) }, [slug])
   useEffect(() => { localStorage.setItem('abertos', JSON.stringify(abertos)) }, [abertos])
   useEffect(() => { localStorage.setItem('nav.recolhida', recolhida ? '1' : '0') }, [recolhida])
+  useEffect(() => { document.documentElement.classList.toggle('escuro', escuro); localStorage.setItem('tema', escuro ? 'escuro' : 'claro') }, [escuro])
   // ⌘B (Ctrl+B) recolhe ou abre a lateral, como nos editores de código (e no 18)
   useEffect(() => {
     const tecla = (e: KeyboardEvent) => {
@@ -97,7 +100,10 @@ export default function App() {
       <nav className="nav" data-surge>
         <div className="nav-topo">
           <a href="#projetos" className="marca" aria-label="Projetos"><Icone nome="marca" /><span>Editor</span></a>
-          <button className="nav-recolher" title={`${recolhida ? 'Abrir' : 'Recolher'} a lateral (⌘B)`} onClick={() => setRecolhida((r) => !r)}><Icone nome="recolher" /></button>
+          <span className="nav-topo-acoes">
+            <button className="nav-tema" title={escuro ? 'Tema claro' : 'Tema escuro'} onClick={() => setEscuro((e) => !e)}><Icone nome={escuro ? 'sol' : 'lua'} /></button>
+            <button className="nav-recolher" title={`${recolhida ? 'Abrir' : 'Recolher'} a lateral (⌘B)`} onClick={() => setRecolhida((r) => !r)}><Icone nome="recolher" /></button>
+          </span>
         </div>
         {NAV.map((x, i) => {
           if (x.length !== 3) return <hr key={`sep${i}`} className="nav-sep" />
