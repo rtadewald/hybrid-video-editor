@@ -211,8 +211,10 @@ Calibragem · Lixeira.**
   exemplo guarda a escolha final e marca "trocado de X".
 - ✅ Os vídeos feitos no 24 não precisam de decomposição: o projeto já é o exemplo. Vídeos de fora continuam passando
   pela Calibragem (Gemini).
-- ✅ Primeiros exemplos, convertidos do 19: os dois Skydive e os 5 facecam dos roteiros de exemplo. ⏳ "o img2html
-  também" (confirmar qual vídeo é).
+- ✅ Primeiros exemplos, convertidos do 19 (escolha de Rodrigo, 17/12), em duas categorias: **VSL** (VSL FID 10, VSL
+  FIA 18 · Lead 4) e **Reels/Ad** (48_image_to_html_Manychat, Eu errei, Skill do Karpathy). O Skydive A fica de fora:
+  é o vídeo de teste do 24 e serve de gabarito para comparar. Na conversão, a tela dividida do 19 vira a 50/50 (a 70/30
+  foi recusada), a caixa e o recorte embaixo viram `caixa` e `canto`, e o card de seguidor vira `comentario`.
 - ✅ A heurística melhora com o tempo, a cada vídeo aprovado.
 
 ## 6. Design
