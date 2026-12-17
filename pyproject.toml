@@ -1,0 +1,13 @@
+# Só para os testes do motor (`uv run pytest`). Os scripts de ferramentas/ trazem as dependências no próprio arquivo (PEP 723).
+[project]
+name = "hybrid-video-editor"
+version = "0.1.0"
+requires-python = ">=3.11"
+dependencies = []
+
+[dependency-groups]
+dev = ["pytest>=8"]
+
+[tool.pytest.ini_options]
+testpaths = ["motor/testes"]
+pythonpath = ["."]

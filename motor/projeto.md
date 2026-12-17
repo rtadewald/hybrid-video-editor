@@ -1,0 +1,116 @@
+# O projeto em disco
+
+Um projeto por pasta, `projetos/<slug>/`, em arquivos pequenos: o app e o Claude leem só o que precisam. Quem lê,
+valida e grava é `motor/projeto.py`; as listas fechadas (disposições, tipos de insert, estados, autores) moram em
+`motor/catalogo.json`; os códigos (BAN, MOT, PRE, TRA, SOM, TRI) em `biblioteca/codigos.json`.
+
+**Tudo depois dos cortes é preso a IDs de palavra.** Segundos só existem em `palavras.json` e nos clipes de
+`cortes.json` (tempo do bruto). O tempo do vídeo editado é sempre calculado (`projeto.Tempo`): a cena começa na sua
+primeira palavra e vai até a seguinte começar.
+
+| Arquivo | O que guarda | Quem grava |
+|---|---|---|
+| `projeto.json` | nome, formato, saída, fontes, look, áudio, estado, trava | `preparar.py`; `ed estado` |
+| `palavras.json` | a transcrição com os IDs e os silêncios do áudio | `preparar.py` (depois, nunca muda) |
+| `cortes.json` | as faixas que ficam e os clipes montados | `cortes.py aplicar` |
+| `cenas.json` | as cenas | `ed cenas aplicar`, `ed cena N …` |
+| `legenda.json` | os ajustes de texto, por palavra | `ed legenda` |
+| `comentarios.json` | os comentários no tempo (presos a uma palavra) | o app (fase 6); `ed comentario … resolver` |
+| `versoes/vN.json` | a foto de todos os de cima, menos as palavras | `ed versao salvar` |
+| `historico.jsonl` | uma linha por comando aplicado | todo comando que muda algo |
+| `midia/` | o bruto clonado, `proxy/f1.mp4`, `rosto/f1.json`, `voz/f1_leve.wav`, `audio.wav` | `preparar.py` |
+
+## projeto.json
+
+```json
+{"versao_formato": 1, "id": "skydive", "nome": "Skydive", "criado_em": "2026-12-17T10:26:00", "categoria": "facecam",
+ "formato": "9:16", "saida": {"largura": 1080, "altura": 1920},
+ "fontes": [{"id": "f1", "papel": "bruto", "arquivo": "midia/bruto.mp4", "proxy": "midia/proxy/f1.mp4",
+             "rosto": "midia/rosto/f1.json", "duracao": 37.424, "largura": 1080, "altura": 1920, "fps": "30/1"}],
+ "enquadramento": {"x": 0.5}, "look": {"lut": null, "intensidade": 1, "vinheta": "leve", "nitidez": "leve"},
+ "velocidade": 1.0,
+ "audio": {"voz": {"limpeza": "leve", "timbre": "encorpada"}, "nivel_voz": {"fonte": "f1", "db": -10.1},
+           "voz_lufs": {"f1_leve": -15.2}, "fundo": null, "fundo_mudo": false, "niveis": {"ator": 0, "presets": 0, "transicoes": 0, "fundo": 0}},
+ "legenda": {"ligada": true, "modo": "palavra"},
+ "estado": "cortado", "trava": null}
+```
+
+- `formato`: `9:16` ou `16:9` (o 16:9 já é aceito, mas ainda não tem disposições: nenhuma cena passa).
+- `estado`: preparado → cortado → inserts → enriquecimento → entregue → aprovado.
+- `trava`: `null` ou `{"de": "claude", "desde": "…"}` (enquanto o Claude edita, o criador só assiste; usada a partir da fase 6).
+
+## palavras.json
+
+```json
+{"motor": "elevenlabs",
+ "palavras": [{"id": "w00000", "texto": "E", "inicio": 0.099, "fim": 0.199}],
+ "silencios": [{"inicio": 1.82, "fim": 2.68, "dur": 0.86}]}
+```
+
+## cortes.json
+
+```json
+{"mantidas": [["w00000", "w00010"], ["w00014", "w00120"]],
+ "duvidas": [{"ini": "w00040", "fim": "w00044", "motivo": "retomada?"}],
+ "parametros": {"pausa_max": 0.15, "folga_inicio": 0.06, "folga_fim": 0.04},
+ "clipes": [{"id": "c1", "fonte": "f1", "inicio": 0.0, "fim": 2.49, "palavra_ini": "w00000", "palavra_fim": "w00010"}]}
+```
+
+O Claude escolhe as `mantidas`; os `clipes` são calculados (bordas no silêncio e na voz). `mover` (opcional): trechos
+que tocam fora da ordem da fala; o clipe movido ganha `ordem`.
+
+## cenas.json
+
+```json
+{"cenas": [
+ {"palavras": ["w00054", "w00078"],
+  "disposicao": "dividida-70-30",
+  "tipo": "video-oficial",
+  "aparece": "o agente abre o Mail e escreve o e-mail sozinho",
+  "opcoes": [
+   {"midias": ["BAN-110"]},
+   {"midias": ["BAN-220"], "nota": "mais curto"},
+   {"motion": "MOT-03", "campos": {"texto": "abra o Mail"}, "tipo": "motion", "aparece": "o prompt digitado"}],
+  "escolhida": 0,
+  "encaixe": {"preset": null, "ajustes": {}},
+  "enriquecimento": {"entrada": null, "sons": [{"som": "SOM-01", "palavra": "w00060"}]},
+  "autor": "claude"}
+]}
+```
+
+- O número da cena é a posição na lista (`ed cena 4`).
+- `palavras`: a primeira e a última. As cenas ficam em ordem, sem sobrepor.
+- `disposicao` e `tipo`: do catálogo. Uma disposição sem insert (`full-ator`) tem `tipo: null` e nenhuma opção.
+- `opcoes`: a primeira é a **recomendada**, as outras são as alternativas; `escolhida` diz qual está aplicada. Cada
+  opção tem a sua mídia (`midias`, um ou mais BAN) **ou** o seu motion (`motion` + `campos`), conforme o tipo. Uma
+  alternativa que é outro conceito traz o seu `tipo`, `aparece` e até `disposicao`, que valem no lugar dos da cena.
+  Uma cena com tipo e sem opções está esperando a mídia (aparece em `ed <slug> validar` como pendência).
+- `encaixe.preset`: `null` = o padrão da tabela de encaixe (que ainda não existe: `motor/encaixe.py` é o ponto onde ela
+  entra). `encaixe.ajustes`: zoom, posição, recorte, tamanho; só o criador grava.
+- `enriquecimento`: `entrada` (TRA; `null` = corte seco) e `sons`, cada um preso a uma palavra da cena.
+- `autor`: quem mudou a cena por último. Numa cena do `criador`, o Claude só mexe com `--a-pedido`.
+
+## legenda.json · comentarios.json
+
+```json
+{"ajustes": {"w00012": {"texto": "Asimov"}}}
+```
+```json
+{"comentarios": [{"id": "k1", "palavra": "w00031", "texto": "troca esse insert", "autor": "criador",
+                  "anexos": ["comentarios/k1.png"], "midias": ["BAN-110"], "criado_em": "…", "resolvido": false}]}
+```
+
+## versoes/vN.json · historico.jsonl
+
+```json
+{"n": 1, "quando": "…", "autor": "claude", "nota": "primeira entrega", "formato": 1,
+ "arquivos": {"projeto": {}, "cortes": {}, "cenas": {}, "legenda": {}, "comentarios": {}}}
+```
+```json
+{"n": 12, "quando": "…", "autor": "claude", "comando": "cena 4 midia BAN-111",
+ "mudancas": [{"arquivo": "cenas", "em": 3, "antes": [{"…": "a cena como era"}], "depois": [{"…": "como ficou"}]}]}
+```
+
+Em `cenas`, a mudança guarda só o pedaço da lista que mudou (`em` = a posição): com centenas de cenas, cada linha
+segue pequena. Nos outros arquivos, guarda o arquivo inteiro de antes e de depois. Desfazer acrescenta uma linha
+`{"desfaz": 12}`; se o arquivo mudou por fora depois do comando, o desfazer recusa.

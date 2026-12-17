@@ -1,0 +1,33 @@
+{
+ "formatos": {
+  "9:16": {
+   "saida": {"largura": 1080, "altura": 1920},
+   "disposicoes": [
+    {"id": "full-ator", "nome": "Full ator", "o_que_e": "Só o ator", "ator": true, "aceita": []},
+    {"id": "dividida-50-50", "nome": "Dividida 50/50", "o_que_e": "Insert em cima, ator embaixo", "ator": true, "aceita": ["midia", "motion"]},
+    {"id": "dividida-70-30", "nome": "Dividida 70/30", "o_que_e": "Insert em 70%, ator nos 30% de baixo", "ator": true, "aceita": ["midia", "motion"]},
+    {"id": "caixa", "nome": "Caixa", "o_que_e": "Insert em tela cheia, ator numa caixa recortada", "ator": true, "aceita": ["midia", "motion"]},
+    {"id": "canto", "nome": "Canto", "o_que_e": "Insert em tela cheia, ator recortado no canto", "ator": true, "aceita": ["midia", "motion"]},
+    {"id": "insert-tela-cheia", "nome": "Insert tela cheia", "o_que_e": "Sem o ator", "ator": false, "aceita": ["midia"]},
+    {"id": "motion-tela-cheia", "nome": "Motion tela cheia", "o_que_e": "Sem o ator", "ator": false, "aceita": ["motion"]},
+    {"id": "comentario", "nome": "Comentário", "o_que_e": "O card de comentário de seguidor com o ator (em aberto no spec §9)", "ator": true, "aceita": ["motion"]}
+   ]
+  },
+  "16:9": {
+   "saida": {"largura": 1920, "altura": 1080},
+   "disposicoes": []
+  }
+ },
+ "tipos_de_insert": [
+  {"id": "gravacao-de-tela", "nome": "gravação de tela nossa", "fonte": "midia"},
+  {"id": "video-oficial", "nome": "vídeo oficial", "fonte": "midia"},
+  {"id": "video-da-comunidade", "nome": "vídeo da comunidade", "fonte": "midia"},
+  {"id": "pagina-ou-print", "nome": "página ou print", "fonte": "midia"},
+  {"id": "b-roll-do-criador", "nome": "b-roll do criador", "fonte": "midia"},
+  {"id": "b-roll-real", "nome": "b-roll real", "fonte": "midia"},
+  {"id": "motion", "nome": "motion", "fonte": "motion"},
+  {"id": "lettering", "nome": "lettering", "fonte": "motion"}
+ ],
+ "autores": ["claude", "criador"],
+ "estados": ["preparado", "cortado", "inserts", "enriquecimento", "entregue", "aprovado"]
+}
