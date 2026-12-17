@@ -26,7 +26,7 @@ chama os mesmos comandos do `ed` (`motor/comandos.py`) e avisa a interface das m
 {"slug": "skydive", "projeto": {…projeto.json…}, "cortes": {…}, "legenda": {…}, "comentarios": [ {…, "t": 22.4} ],
  "duracao": 76.3,
  "clipes": [{"fonte": "f1", "inicio": 0.0, "fim": 2.49, "ini": 0.0, "fim_saida": 2.49}],
- "fontes": {"f1": {"proxy": "/midia/projetos/skydive/midia/proxy/f1.mp4", "rosto": "/midia/…/rosto/f1.json", "largura": 1080, "altura": 1920, "duracao": 37.4}},
+ "fontes": {"f1": {"proxy": "/midia/projetos/skydive/midia/proxy/f1.mp4", "original": "/midia/…/midia/bruto.mp4", "rosto": "/midia/…/rosto/f1.json", "largura": 1080, "altura": 1920, "duracao": 37.4}},
  "palavras": [{"id": "w00000", "texto": "E", "ini": 0.1, "fim": 0.2}],
  "cenas": [{"n": 1, …a cena de cenas.json…, "efetiva": {…projeto.efetiva(cena)…}, "ini": 0.0, "fim": 4.1,
             "fala": "…", "opcoes_info": [{"midias": [{codigo, nome, tipo, formato, duracao, miniatura, url}], "motion": {codigo, nome, previa}|null}],
@@ -62,3 +62,5 @@ chama os mesmos comandos do `ed` (`motor/comandos.py`) e avisa a interface das m
 `GET /midia/<caminho>`: um arquivo de `projetos/` ou `biblioteca/` (caminho relativo à raiz do 24), com `Range` (o
 `<video>` busca no meio do arquivo; também `HEAD`). Nada fora dessas duas pastas é servido (`..` e pastas ocultas
 voltam 404).
+
+`GET /api/motions/fonte/<pro|rounded|mono>`: as fontes SF que os motions usam, lidas do próprio Mac.

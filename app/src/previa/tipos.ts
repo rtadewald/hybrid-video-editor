@@ -57,7 +57,7 @@ export type ProjetoApi = {
   legenda?: { ajustes?: Record<string, { texto?: string }> }
   duracao: number
   clipes: { fonte: string; inicio: number; fim: number; ini: number; fim_saida: number }[]
-  fontes: Record<string, { proxy: string; rosto?: string | null; largura?: number; altura?: number; fps?: string }>
+  fontes: Record<string, { proxy: string; original?: string | null; rosto?: string | null; largura?: number; altura?: number; fps?: string }>
   palavras: { id: string; texto: string; ini: number; fim: number }[]
   cenas: CenaApi[]
 }

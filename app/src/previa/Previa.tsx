@@ -99,13 +99,15 @@ export function Previa({ dados, biblioteca, t, tocando, velocidade = 1, onTempo,
     const f = fonteDo(0)?.fps?.split('/').map(Number)
     return f && f[0] && f[1] ? f[0] / f[1] : 30
   })()
+  // na exportação, o ator sai do bruto (o proxy de 720p é só para a prévia ao vivo)
+  const arquivoDo = (k: number) => (render ? fonteDo(k)?.original : null) ?? fonteDo(k)?.proxy ?? ''
   /** Leva o vídeo ao ponto do bruto do instante `s` da saída (trocando o arquivo se o clipe é de outra fonte). */
   const buscar = (s: number) => {
     const v = videoRef.current
     if (!v || !m.clipes.length) return
     const { k, t: tb } = m.noBruto(s)
     estado.current.k = k
-    const src = fonteDo(k)?.proxy ?? ''
+    const src = arquivoDo(k)
     if (src && v.getAttribute('src') !== src) {
       v.setAttribute('src', src)
       v.addEventListener('loadedmetadata', () => buscar(s), { once: true })
@@ -148,7 +150,7 @@ export function Previa({ dados, biblioteca, t, tocando, velocidade = 1, onTempo,
       est.k = k
       // clipes colados no bruto (mesma fonte): segue tocando, sem salto
       if (antes && antes.fonte === c.fonte && Math.abs(c.inicio - antes.fim) < 0.0005) return
-      if (fonteDo(k)?.proxy !== v.getAttribute('src')) {
+      if (arquivoDo(k) !== v.getAttribute('src')) {
         buscar(c.ini)
         v.addEventListener('loadedmetadata', () => void v.play().catch(() => {}), { once: true })
         return

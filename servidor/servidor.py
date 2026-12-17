@@ -185,6 +185,7 @@ def detalhe(slug: str) -> dict:
                       'encaixe_linha': {'padrao': linha['padrao'], 'permitidos': linha['permitidos']} if linha else None})
     comentarios = [{**c, 't': t_da(c['palavra'])} for c in p['comentarios']['comentarios']]
     fontes = {f['id']: {'proxy': url(pasta / f['proxy']) if f.get('proxy') else url(pasta / f['arquivo']),
+                        'original': url(pasta / f['arquivo']) if f.get('arquivo') else None,
                         'rosto': url(pasta / f['rosto']) if f.get('rosto') else None,
                         'largura': f.get('largura'), 'altura': f.get('altura'), 'duracao': f.get('duracao')}
               for f in p['projeto'].get('fontes') or []}
@@ -665,7 +666,22 @@ class Handler(BaseHTTPRequestHandler):
             return self._eventos()
         if caminho.startswith('/midia/'):
             return self._midia(caminho)
+        if caminho.startswith('/api/motions/fonte/'):
+            return self._fonte_do_mac(caminho.rsplit('/', 1)[1])
         self._api('GET')
+
+    def _fonte_do_mac(self, qual: str):
+        """As fontes SF que os motions usam (do 19): lidas do próprio Mac, nunca copiadas para o projeto."""
+        arq = Path('/System/Library/Fonts') / {'pro': 'SFNS.ttf', 'rounded': 'SFNSRounded.ttf', 'mono': 'SFNSMono.ttf'}.get(qual, '-')
+        if not arq.is_file():
+            return self._json({'erro': 'fonte não encontrada'}, 404)
+        corpo = arq.read_bytes()
+        self.send_response(200)
+        self.send_header('Content-Type', 'font/ttf')
+        self.send_header('Content-Length', str(len(corpo)))
+        self._cabecalhos_comuns()
+        self.end_headers()
+        self.wfile.write(corpo)
 
     def do_HEAD(self):
         caminho = urlparse(self.path).path

@@ -260,13 +260,18 @@ heurística em duas vistas, a skill.
 
 ## 8. Ordem de construção
 
-1. **Fundação:** a pasta, este spec, o design system, o esqueleto do app com as nove telas navegáveis.
-2. **Motor:** biblioteca importada, preparar, cortes, o formato do projeto, a linha de comando.
-3. **Prévia ao vivo:** o ator, as disposições, os inserts parados, a legenda, o áudio.
+1. **Fundação:** a pasta, este spec, o design system, o esqueleto do app com as nove telas navegáveis. *(feito)*
+2. **Motor:** biblioteca importada, preparar, cortes, o formato do projeto, a linha de comando. *(feito)*
+3. **Prévia ao vivo:** o ator, as disposições, os inserts parados, a legenda, o áudio. *(feito, 17/12; falta a máscara
+   do ator no Canto)*
 4. **Fase 1 de ponta a ponta:** direção de inserts, alternativas, tabela de encaixe, a tela do Editor de verdade.
-5. **Fase 2:** presets em tempo real, sons, transições.
-6. **Revisão:** comentários no tempo, prints, @mídia, edição à mão, versões, trava.
-7. **Exportação 4K**, saídas e CTAs, b-rolls reais.
+   *(app e servidor feitos, 17/12: a tabela tem a 1ª versão, 42 linhas, a revisar na tela de Presets; falta um vídeo
+   real editado pela skill)*
+5. **Fase 2:** presets em tempo real, sons, transições. *(presets e sons na prévia; faltam as transições e a LUT)*
+6. **Revisão:** comentários no tempo, prints, @mídia, edição à mão, versões, trava. *(feito, 17/12: na mão, por ora,
+   opção, disposição e preset; o resto da lista do §2.5 vem com o uso)*
+7. **Exportação 4K**, saídas e CTAs, b-rolls reais. *(a exportação 4K existe, 17/12; saídas, CTAs e b-rolls reais
+   não)*
 8. **Heurística e Calibragem.**
 9. **Segundo marco:** 16:9 e vídeo longo.
 
