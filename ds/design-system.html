@@ -6,95 +6,104 @@
 <title>Editor Design System</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="assets/overview/assets/styles.css">
 <link rel="stylesheet" href="assets/catalog.css">
 </head>
 <body class="catalogo">
+<div class="fundo fundo-fixo"></div>
 <nav class="cat-nav">
-  <div class="marca"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5l2.3 7.2 7.2 2.3-7.2 2.3L12 21.5l-2.3-7.2L2.5 12l7.2-2.3z"/></svg><span>Editor</span></div>
-  <div class="abas">
-    <a class="aba ativa" href="#overview">Overview</a>
-    <a class="aba" href="#components">Components</a>
-  </div>
+  <div class="marca"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5l2.300 7.200 7.200 2.300-7.200 2.300L12 21.5l-2.300-7.200L2.5 12l7.200-2.300z"/></svg><span>Editor</span></div>
+  <div class="cat-abas"><a class="ativo" href="#overview">Overview</a><a href="#components">Components</a></div>
 </nav>
 <main class="cat-area">
   <iframe id="overview" src="assets/overview/index.html" title="Overview"></iframe>
   <section id="components" class="ds" hidden>
-    <nav class="ds-lado"><a href="#g-tipografia">Tipografia</a><a href="#g-cores">Cores</a><a href="#g-fundos">Fundos</a><a href="#g-superficies">Superfícies</a><a href="#g-icones">Ícones</a><a href="#g-acoes">Ações</a><a href="#g-navegac-o">Navegação</a><a href="#g-entradas">Entradas</a><a href="#g-estado">Estado</a><a href="#g-cenas">Cenas</a><a href="#g-opcoes">Opções</a><a href="#g-linha-do-tempo">Linha do tempo</a></nav>
-    <div class="ds-corpo"><section class="grupo" id="g-tipografia"><h2 class="g-tit">Tipografia</h2>
-<div class="tipo"><div><b>Título</b><small>Inter 400</small></div><h1>Editor <em>design system</em></h1><code>46px</code></div>
-<div class="tipo"><div><b>Marca</b><small>Inter 400</small></div><p class="t-marca">Editor</p><code>17px</code></div>
-<div class="tipo"><div><b>Título de painel</b><small>Inter 400</small></div><h2>Cenas (18)</h2><code>15px</code></div>
-<div class="tipo"><div><b>Texto</b><small>Inter 400 · 500 na cena ativa</small></div><p class="t-corpo">Basta você falar o que quer, que ela já sai usando o seu computador.</p><code>13.5px | 13px</code></div>
-<div class="tipo"><div><b>Seção</b><small>Inter 500</small></div><h3>Encaixe</h3><code>12.5px</code></div>
-<div class="tipo"><div><b>Pílula e rótulo</b><small>Inter 400</small></div><p><span class="pil">Dividida 70/30</span></p><code>11.5px</code></div>
-<div class="tipo"><div><b>Tempo</b><small>Inter 400, algarismos tabulares</small></div><p class="tempo"><b>0:22</b> / 1:16</p><code>12.5px | 11px</code></div></section><section class="grupo" id="g-cores"><h2 class="g-tit">Cores</h2>
-<h4>Acento</h4><ul class="cores"><li><i class="amostra " style="background:var(--acento)"></i><b>Acento laranja</b><code>--acento · #f0531c</code><span>comentários, ponto de estado</span></li><li><i class="amostra " style="background:var(--acento-2)"></i><b>Acento verde</b><code>--acento-2 · #2fae5a</code><span>aprovado, concluído</span></li><li><i class="amostra larga" style="background:var(--grad-laranja)"></i><b>Degradê laranja</b><code>--grad-laranja · radial</code><span>cartão do Claude</span></li><li><i class="amostra larga" style="background:var(--grad-verde)"></i><b>Degradê verde</b><code>--grad-verde · radial</code><span>selo de aprovado</span></li></ul>
-<h4>Superfícies</h4><ul class="cores"><li><i class="amostra " style="background:var(--fundo)"></i><b>Fundo</b><code>--fundo · #dedede</code><span>a tela</span></li><li><i class="amostra " style="background:var(--painel)"></i><b>Painel</b><code>--painel · #e9e9e9</code><span>painéis e chips</span></li><li><i class="amostra " style="background:var(--pil)"></i><b>Pílula</b><code>--pil · #d6d6d6</code><span>pílulas, campos, segmentos</span></li><li><i class="amostra " style="background:var(--escuro)"></i><b>Barra lateral</b><code>--escuro · #1c1c1d</code><span>menu</span></li></ul>
-<h4>Texto e ícones</h4><ul class="cores"><li><i class="amostra " style="background:var(--tinta)"></i><b>Tinta</b><code>--tinta · #141414</code><span>texto, botões, estado ativo</span></li><li><i class="amostra " style="background:var(--cinza)"></i><b>Cinza</b><code>--cinza · #7c7c7c</code><span>rótulos, segunda palavra do título</span></li><li><i class="amostra " style="background:var(--suave)"></i><b>Suave</b><code>--suave · #a9a9a9</code><span>traços, trilho dos controles</span></li><li><i class="amostra " style="background:var(--escuro-tx)"></i><b>Texto do menu</b><code>--escuro-tx · #c9c9c9</code><span>itens do menu</span></li></ul>
-<h4>Fios</h4><ul class="cores"><li><i class="amostra " style="background:var(--fio)"></i><b>Fio</b><code>--fio · rgba(0,0,0,.09)</code><span>separa linhas dentro de um painel</span></li></ul></section><section class="grupo" id="g-fundos"><h2 class="g-tit">Fundos</h2><div class="fundo-esp">Fundo liso <code>--fundo</code>. É o fundo desta página.</div></section><section class="grupo" id="g-superficies"><h2 class="g-tit">Superfícies</h2><div class="sup"><section class="painel">Painel<code>.painel · raio 26px · sem borda, sem sombra</code></section><aside class="lateral mini">Barra lateral<code>.lateral · raio 30px</code></aside></div><p class="regra">Regra: no máximo um nível de painel. Dentro dele, espaço e fio fino (<code>--fio</code>), nunca outro cartão.</p></section><section class="grupo" id="g-icones"><h2 class="g-tit">Ícones</h2><div class="icones"><figure><svg class="ic " viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7.5A1.5 1.5 0 0 1 4.5 6h4l2 2h9A1.5 1.5 0 0 1 21 9.5v8A1.5 1.5 0 0 1 19.5 19h-15A1.5 1.5 0 0 1 3 17.5z"/></svg><figcaption>Projetos</figcaption></figure><figure><svg class="ic " viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="M10.5 9.5v5l4-2.5z"/></svg><figcaption>Editor</figcaption></figure><figure><svg class="ic " viewBox="0 0 24 24" aria-hidden="true"><ellipse cx="12" cy="7" rx="7.5" ry="3"/><path d="M4.5 7v5c0 1.700 3.400 3 7.5 3s7.5-1.300 7.5-3V7M4.5 12v5c0 1.700 3.400 3 7.5 3s7.5-1.300 7.5-3v-5"/></svg><figcaption>Banco</figcaption></figure><figure><svg class="ic " viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="3.5" width="17" height="17" rx="3"/><path d="M8 15l3-4 2 2.5 3-4"/></svg><figcaption>Presets</figcaption></figure><figure><svg class="ic " viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5" width="6" height="14" rx="1.5"/><rect x="14.5" y="5" width="6" height="14" rx="1.5"/></svg><figcaption>Motions</figcaption></figure><figure><svg class="ic " viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="4.5" width="17" height="15" rx="3"/><path d="M12 4.5v15M15 10l2 2-2 2"/></svg><figcaption>Transições</figcaption></figure><figure><svg class="ic " viewBox="0 0 24 24" aria-hidden="true"><path d="M5 9v6M9 5v14M13 8v8M17 10.5v3"/></svg><figcaption>Sons</figcaption></figure><figure><svg class="ic " viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h10M18 7h2M4 12h3M11 12h9M4 17h8M16 17h4"/><circle cx="16" cy="7" r="2"/><circle cx="9" cy="12" r="2"/><circle cx="14" cy="17" r="2"/></svg><figcaption>Calibragem</figcaption></figure><figure><svg class="ic " viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9 7V4.5h6V7M6.5 7l1 12.5h9l1-12.5M10 11v5M14 11v5"/></svg><figcaption>Lixeira</figcaption></figure><figure><svg class="ic " viewBox="0 0 24 24" aria-hidden="true"><path d="M8 6L4 10l4 4"/><path d="M4 10h10a5 5 0 0 1 0 10h-3"/></svg><figcaption>Desfazer</figcaption></figure><figure><svg class="ic " viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V4M8 8l4-4 4 4M5 13v5.5A1.5 1.5 0 0 0 6.5 20h11a1.5 1.5 0 0 0 1.5-1.5V13"/></svg><figcaption>Exportar</figcaption></figure><figure><svg class="ic " viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4.5v15l12-7.5z" fill="currentColor"/></svg><figcaption>Tocar</figcaption></figure><figure><svg class="ic " viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5zM15.5 9a4.5 4.5 0 0 1 0 6M18 6.5a8 8 0 0 1 0 11"/></svg><figcaption>Volume</figcaption></figure><figure><svg class="ic " viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg><figcaption>Tela cheia</figcaption></figure></div><p class="regra">SVG em linha, 24 de caixa, traço 1.5, pontas redondas <code>.ic</code></p></section><section class="grupo" id="g-acoes"><h2 class="g-tit">Ações</h2><div class="fila"><button class="btn"><svg class="ic " viewBox="0 0 24 24" aria-hidden="true"><path d="M8 6L4 10l4 4"/><path d="M4 10h10a5 5 0 0 1 0 10h-3"/></svg>Desfazer</button><button class="btn"><svg class="ic " viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V4M8 8l4-4 4 4M5 13v5.5A1.5 1.5 0 0 0 6.5 20h11a1.5 1.5 0 0 0 1.5-1.5V13"/></svg>Exportar</button><button class="ctl"><svg class="ic " viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4.5v15l12-7.5z" fill="currentColor"/></svg></button><button class="ctl"><svg class="ic " viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5zM15.5 9a4.5 4.5 0 0 1 0 6M18 6.5a8 8 0 0 1 0 11"/></svg></button></div><code>.btn · .ctl</code></section><section class="grupo" id="g-navegac-o"><h2 class="g-tit">Navegação</h2><div class="fila topo-al"><aside class="lateral solta">
-    <div class="marca"><svg class="ic " viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5l2.300 7.200 7.200 2.300-7.200 2.300L12 21.5l-2.300-7.200L2.5 12l7.200-2.300z"/></svg><span>Editor</span></div>
-    <nav class="menu">
-      <a href="#" class="menu-item"><svg class="ic " viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7.5A1.5 1.5 0 0 1 4.5 6h4l2 2h9A1.5 1.5 0 0 1 21 9.5v8A1.5 1.5 0 0 1 19.5 19h-15A1.5 1.5 0 0 1 3 17.5z"/></svg><span>Projetos</span></a><a href="#" class="menu-item ativo"><svg class="ic " viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="M10.5 9.5v5l4-2.5z"/></svg><span>Editor</span></a><a href="#" class="menu-item"><svg class="ic " viewBox="0 0 24 24" aria-hidden="true"><ellipse cx="12" cy="7" rx="7.5" ry="3"/><path d="M4.5 7v5c0 1.700 3.400 3 7.5 3s7.5-1.300 7.5-3V7M4.5 12v5c0 1.700 3.400 3 7.5 3s7.5-1.300 7.5-3v-5"/></svg><span>Banco</span></a><a href="#" class="menu-item"><svg class="ic " viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="3.5" width="17" height="17" rx="3"/><path d="M8 15l3-4 2 2.5 3-4"/></svg><span>Presets</span></a><a href="#" class="menu-item"><svg class="ic " viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5" width="6" height="14" rx="1.5"/><rect x="14.5" y="5" width="6" height="14" rx="1.5"/></svg><span>Motions</span></a><a href="#" class="menu-item"><svg class="ic " viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="4.5" width="17" height="15" rx="3"/><path d="M12 4.5v15M15 10l2 2-2 2"/></svg><span>Transições</span></a><a href="#" class="menu-item"><svg class="ic " viewBox="0 0 24 24" aria-hidden="true"><path d="M5 9v6M9 5v14M13 8v8M17 10.5v3"/></svg><span>Sons</span></a><a href="#" class="menu-item"><svg class="ic " viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h10M18 7h2M4 12h3M11 12h9M4 17h8M16 17h4"/><circle cx="16" cy="7" r="2"/><circle cx="9" cy="12" r="2"/><circle cx="14" cy="17" r="2"/></svg><span>Calibragem</span></a><a href="#" class="menu-item"><svg class="ic " viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9 7V4.5h6V7M6.5 7l1 12.5h9l1-12.5M10 11v5M14 11v5"/></svg><span>Lixeira</span></a>
-    </nav>
-    <div class="claude">
-      <p><i class="ponto"></i>Claude editando · inserts</p>
-      <strong>12/18</strong>
-      <div class="barra"><span></span></div>
+    <nav class="ds-lado"><a href="#g-tipografia">Tipografia</a><a href="#g-cores">Cores</a><a href="#g-fundos">Fundos</a><a href="#g-superficies">Superfícies</a><a href="#g-cartoes">Cartões em degradê</a><a href="#g-icones">Ícones</a><a href="#g-navegacao">Navegação</a><a href="#g-indicadores">Indicadores</a><a href="#g-acoes">Ações e marcas</a><a href="#g-listas">Listas</a><a href="#g-previa">Prévia</a><a href="#g-linha-do-tempo">Linha do tempo</a><a href="#g-movimento">Movimento</a></nav>
+    <div class="ds-corpo">
+<section class="grupo" id="g-tipografia"><h2 class="g-tit">Tipografia</h2><div class="tipo"><div><b>Título da tela</b><small>Inter 600 · -2.4</small></div><p class="titulo t-solto">Skydive <em>revisão</em></p><code>62px</code></div><div class="tipo"><div><b>Número de cartão</b><small>Inter 600 · -2</small></div><p class="numero t-escuro"><b>4</b><span>/ 18</span></p><code>74px | 19px</code></div><div class="tipo"><div><b>Título de painel</b><small>Inter 500</small></div><h2 class="t-painel">Cenas</h2><code>17px</code></div><div class="tipo"><div><b>Marca</b><small>Inter 500</small></div><p class="t-marca">Editor</p><code>21px</code></div><div class="tipo"><div><b>Linha</b><small>Inter 500</small></div><p class="t-linha">Basta você falar o que quer, que ela já sai usando o seu computador.</p><code>12.5px</code></div><div class="tipo"><div><b>Meta</b><small>Inter 400, cinza</small></div><p class="t-meta">Dividida 70/30 · vídeo oficial · 6 s</p><code>11px</code></div><div class="tipo"><div><b>Rótulo</b><small>Inter 400, caixa alta, +0.5</small></div><p class="t-rotulo">DURAÇÃO</p><code>10–11px</code></div><div class="tipo"><div><b>Tempo</b><small>Inter 400, algarismos tabulares</small></div><p class="t-tempo">0:22 / 1:16</p><code>13px</code></div></section>
+<section class="grupo" id="g-cores"><h2 class="g-tit">Cores</h2><h4>Acentos</h4><ul class="cores"><li><i class="amostra larga" data-var="--grad-laranja"></i><b>Degradê laranja</b><code>--grad-laranja</code><span>o cartão do momento: cena atual</span></li><li><i class="amostra larga" data-var="--grad-verde"></i><b>Degradê verde</b><code>--grad-verde</code><span>o cartão de escolha: encaixe e opções</span></li><li><i class="amostra" data-var="--acento"></i><b>Laranja</b><code>--acento</code><span>comentários, ponto de estado</span></li></ul><h4>Superfícies</h4><ul class="cores"><li><i class="amostra" data-var="--fundo-1"></i><b>Fundo, alto</b><code>--fundo-1</code><span>topo do degradê</span></li><li><i class="amostra" data-var="--fundo-2"></i><b>Fundo, baixo</b><code>--fundo-2</code><span>pé do degradê</span></li><li><i class="amostra" data-var="--painel"></i><b>Painel</b><code>--painel</code><span>fosco, 78% + desfoque 14</span></li><li><i class="amostra" data-var="--linha"></i><b>Linha</b><code>--linha</code><span>itens dentro do painel</span></li><li><i class="amostra" data-var="--branco"></i><b>Ativo</b><code>--branco</code><span>linha e barra escolhidas</span></li><li><i class="amostra" data-var="--escuro"></i><b>Escuro</b><code>--escuro</code><span>lateral e cartão do Claude</span></li><li><i class="amostra" data-var="--escuro-2"></i><b>Escuro 2</b><code>--escuro-2</code><span>contadores e botões no escuro</span></li></ul><h4>Texto</h4><ul class="cores"><li><i class="amostra" data-var="--tinta"></i><b>Tinta</b><code>--tinta</code><span>texto, números, ativo</span></li><li><i class="amostra" data-var="--cinza"></i><b>Cinza</b><code>--cinza</code><span>rótulos, 2ª palavra do título</span></li><li><i class="amostra" data-var="--suave"></i><b>Suave</b><code>--suave</code><span>meta das linhas</span></li><li><i class="amostra" data-var="--escuro-tx"></i><b>Texto no escuro</b><code>--escuro-tx</code><span>itens do menu</span></li></ul></section>
+<section class="grupo" id="g-fundos"><h2 class="g-tit">Fundos</h2><div class="esp-fundo"><div class="fundo"></div><span>Degradê vertical em duas luzes, brilho atrás do título e grão <code>.fundo</code></span></div></section>
+<section class="grupo" id="g-superficies"><h2 class="g-tit">Superfícies</h2><div class="fila topo-al"><div class="esp"><section class="painel bloco-p">Painel fosco</section><code>.painel · raio 24</code></div><section class="claude">
+    <div class="claude-topo"><span class="avatar">C</span><span class="tag-escura"><i class="ponto"></i>~2 MIN</span></div>
+    <h3>Claude editando</h3>
+    <p>Fase 1: inserts · 12 de 18 cenas</p>
+    <button class="btn-escuro"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4c4.4 0 8 3 8 7s-3.6 7-8 7c-1 0-2-.1-2.9-.4L5 19l1.2-3.3C5 14.4 4 12.8 4 11c0-4 3.6-7 8-7z"/><path d="M8.5 11h.01M12 11h.01M15.5 11h.01"/></svg><span>Ver no chat</span></button>
+  </section><div class="esp"><div class="conectado"><i class="ponto"></i>Servidor conectado</div><code>.conectado</code></div></div><p class="regra">Regra: um nível de painel. Dentro dele, itens em <b>linhas mais claras</b> (<code>--linha</code>), nunca outro painel. Os cartões em degradê são a exceção que chama o olho: no máximo dois por tela, laranja para o momento, verde para a escolha.</p><p class="meta"><code>.painel · .claude · .conectado</code></p></section>
+<section class="grupo" id="g-cartoes"><h2 class="g-tit">Cartões em degradê</h2><div class="fila topo-al"><section class="card laranja">
+    <div class="card-topo"><span>Cena atual</span><span class="tag">ESTÁVEL</span></div>
+    <p class="numero"><b id="cena-num">4</b><span>/ 18</span></p>
+    <p class="frase" id="cena-frase">Basta você falar o que quer, que ela já sai usando o seu computador.</p>
+    <div class="tracos" id="tracos"></div>
+  </section><section class="card verde">
+    <div class="card-topo"><h2>Encaixe</h2><span class="tag">ÓTIMO</span></div>
+    <div class="opcoes" id="opcoes">
+      <button class="opcao ativa"><span class="miniatura"><img src="assets/overview/assets/op1.png" alt=""><i class="marcado"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 12.5l4 4 8-9"/></svg></i></span><span class="rot">Recomendada</span></button>
+      <button class="opcao"><span class="miniatura"><img src="assets/overview/assets/op2.png" alt=""><i class="marcado"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 12.5l4 4 8-9"/></svg></i></span><span class="rot">Alternativa 1</span></button>
+      <button class="opcao"><span class="miniatura"><img src="assets/overview/assets/op3.png" alt=""><i class="marcado"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 12.5l4 4 8-9"/></svg></i></span><span class="rot">Alternativa 2</span></button>
     </div>
-  </aside><div class="col"><div class="abas" role="tablist">
-      <button class="aba ativa" data-aba="cena">Cena</button>
-      <button class="aba" data-aba="comentarios">Comentários <span class="conta">3</span></button>
-      <button class="aba" data-aba="banco">Banco</button>
-      <button class="aba" data-aba="audio">Áudio</button>
-    </div><code>.abas · .aba · .aba.ativa · .conta</code></div></div><code>.lateral · .menu-item · .menu-item.ativo</code></section><section class="grupo" id="g-entradas"><h2 class="g-tit">Entradas</h2><div class="col estreita"><input class="campo" type="text" placeholder="Comente… use @ para mídia"><div class="linha"><label>Posição do ator</label><input type="range" value="28"></div><div class="linha"><label>Disposição</label><span class="pil escura">Dividida 70/30</span></div></div><code>.campo · .busca · input[type=range] · .linha</code></section><section class="grupo" id="g-estado"><h2 class="g-tit">Estado</h2><div class="fila"><div class="claude solta"><p><i class="ponto"></i>Claude editando · inserts</p><strong>12/18</strong><div class="barra"><span></span></div></div><div class="claude verde solta"><p><i class="ponto"></i>Versão pronta · v2</p><strong>18/18</strong><div class="barra"><span class="cheia"></span></div></div><span class="selo"><i class="ponto"></i>Claude editando</span><span class="selo verde"><i class="ponto"></i>v1 aprovada</span></div><div class="chips">
-      <span class="chip"><svg class="ic " viewBox="0 0 24 24" aria-hidden="true"><rect x="7" y="3" width="10" height="18" rx="2.5"/></svg>9:16</span>
-      <span class="chip"><svg class="ic " viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 12.5V5a1.5 1.5 0 0 1 1.5-1.5h7.5l8 8-9 9z"/><circle cx="8" cy="8" r="1.200"/></svg>v2</span>
-      <span class="chip"><svg class="ic " viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15" rx="2.5"/><path d="M3.5 9.5h17M8 3v4M16 3v4"/></svg>18 cenas</span>
-      <span class="chip"><svg class="ic " viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg>1:16</span>
-    </div><div class="fila"><span class="pil">Full ator</span><span class="pil escura">PRE-07 Vitrine</span><i class="ponto"></i></div><code>.claude · .claude.verde · .selo · .selo.verde · .chip · .pil · .pil.escura · .ponto</code></section><section class="grupo" id="g-cenas"><h2 class="g-tit">Cenas</h2><section class="painel solto"><ul class="cenas">
-        <li class="cena" data-cena="1" tabindex="0">
-          <span class="cena-n">1</span>
-          <img class="cena-th" src="assets/op2.png" alt="">
-          <div class="cena-tx"><span class="pil">Full ator</span><p>Esse é o Skydive.</p></div>
-        </li>
-        <li class="cena" data-cena="2" tabindex="0">
-          <span class="cena-n">2</span>
-          <img class="cena-th" src="assets/op1.png" alt="">
-          <div class="cena-tx"><span class="pil">Dividida 70/30</span><p>Ele entende o que você quer.</p></div>
-        </li>
-        <li class="cena" data-cena="3" tabindex="0">
-          <span class="cena-n">3</span>
-          <img class="cena-th" src="assets/op3.png" alt="">
-          <div class="cena-tx"><span class="pil">Canto</span><p>E usa o computador para fazer por você.</p></div>
-        </li>
-        <li class="cena ativa" data-cena="4" tabindex="0">
-          <span class="cena-n"><i class="ponto"></i>4</span>
-          <img class="cena-th" src="assets/previa.png" alt="">
-          <div class="cena-tx"><span class="pil">Dividida 70/30</span><p>Basta você falar o que quer, que ela já sai usando o seu computador.</p></div>
-        </li>
-        <li class="cena" data-cena="5" tabindex="0">
-          <span class="cena-n">5</span>
-          <img class="cena-th" src="assets/op2.png" alt="">
-          <div class="cena-tx"><span class="pil">Motion</span><p>Do começo ao fim.</p></div>
-        </li>
-        <li class="cena" data-cena="6" tabindex="0">
-          <span class="cena-n">6</span>
-          <img class="cena-th" src="assets/op3.png" alt="">
-          <div class="cena-tx"><span class="pil">Caixa</span><p>Abre o e-mail, escreve e envia sozinha.</p></div>
-        </li>
-        <li class="cena" data-cena="7" tabindex="0">
-          <span class="cena-n"><i class="ponto"></i>7</span>
-          <img class="cena-th" src="assets/op1.png" alt="">
-          <div class="cena-tx"><span class="pil">Dividida 70/30</span><p>E já tem gente mostrando casos de uso.</p></div>
-        </li>
-    </ul></section><code>.cenas · .cena · .cena.ativa · .cena-th</code></section><section class="grupo" id="g-opcoes"><h2 class="g-tit">Opções</h2><section class="painel solto estreito"><div class="opcoes">
-        <button class="opcao ativa"><img src="assets/op1.png" alt=""><span>Recomendada</span></button>
-        <button class="opcao"><img src="assets/op2.png" alt=""><span>Alternativa 1</span></button>
-        <button class="opcao"><img src="assets/op3.png" alt=""><span>Alternativa 2</span></button>
-      </div>
-      </section><code>.opcoes · .opcao · .opcao.ativa</code></section><section class="grupo" id="g-linha-do-tempo"><h2 class="g-tit">Linha do tempo</h2><section class="painel solto"><div class="trilha t-com"><span class="rot">Comentários</span><div class="faixa"><div class="nota" style="left:28%"><span><b>0:22</b>trocar por gravação nossa</span></div></div></div><div class="trilha"><span class="rot">Cenas</span><div class="faixa"><div class="seg" style="left:0;width:24%">1</div><div class="seg ativa" style="left:25%;width:24%">2</div><div class="seg" style="left:50%;width:24%">3</div><div class="seg" style="left:75%;width:25%">4</div></div></div><div class="trilha"><span class="rot">Sons</span><div class="faixa"><div class="traco forte" style="left:2%;width:12%"></div><div class="traco" style="left:20%;width:30%"></div></div></div><div class="trilha"><span class="rot">Trilha</span><div class="faixa"><div class="traco cheia" style="left:0;width:100%"></div></div></div></section><code>.trilha · .seg · .seg.ativa · .nota · .traco · .agulha</code></section></div>
+    <div class="ajuste"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="5" width="16" height="14" rx="2"/><path d="M4 12h16M12 12v7"/></svg><span>Disposição</span><b>Dividida 70/30</b></div>
+    <div class="ajuste"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h9M17 8h3M4 16h3M11 16h9"/><circle cx="15" cy="8" r="2"/><circle cx="9" cy="16" r="2"/></svg><span>Preset</span><b>PRE-07 Vitrine</b></div>
+  </section></div><p class="meta"><code>.card.laranja · .card.verde · .tag · .numero · .tracos</code></p></section>
+<section class="grupo" id="g-icones"><h2 class="g-tit">Ícones</h2><div class="icones"><figure><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="M10.5 9.5v5l4-2.5z"/></svg><figcaption>Editor</figcaption></figure><figure><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7.5A1.5 1.5 0 0 1 4.5 6h4l2 2h9A1.5 1.5 0 0 1 21 9.5v8A1.5 1.5 0 0 1 19.5 19h-15A1.5 1.5 0 0 1 3 17.5z"/></svg><figcaption>Projetos</figcaption></figure><figure><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><ellipse cx="12" cy="7" rx="7.5" ry="3"/><path d="M4.5 7v5c0 1.700 3.400 3 7.5 3s7.5-1.300 7.5-3V7M4.5 12v5c0 1.700 3.400 3 7.5 3s7.5-1.300 7.5-3v-5"/></svg><figcaption>Banco</figcaption></figure><figure><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="3.5" width="17" height="17" rx="3"/><path d="M8 15l3-4 2 2.5 3-4"/></svg><figcaption>Presets</figcaption></figure><figure><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5" width="6" height="14" rx="1.5"/><rect x="14.5" y="5" width="6" height="14" rx="1.5"/></svg><figcaption>Motions</figcaption></figure><figure><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="4.5" width="17" height="15" rx="3"/><path d="M12 4.5v15M15 10l2 2-2 2"/></svg><figcaption>Transições</figcaption></figure><figure><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 9v6M9 5v14M13 8v8M17 10.5v3"/></svg><figcaption>Sons</figcaption></figure><figure><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h10M18 7h2M4 12h3M11 12h9M4 17h8M16 17h4"/><circle cx="16" cy="7" r="2"/><circle cx="9" cy="12" r="2"/><circle cx="14" cy="17" r="2"/></svg><figcaption>Calibragem</figcaption></figure></div><p class="meta"><code>SVG em linha · 24 de caixa · traço 1.6 · .ic</code></p></section>
+<section class="grupo" id="g-navegacao"><h2 class="g-tit">Navegação</h2><div class="fila topo-al"><aside class="lateral">
+    <div class="marca"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5l2.300 7.200 7.200 2.300-7.200 2.300L12 21.5l-2.300-7.200L2.5 12l7.200-2.300z"/></svg><span>Editor</span></div>
+    <nav class="menu">
+      <a href="#" class="menu-item"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7.5A1.5 1.5 0 0 1 4.5 6h4l2 2h9A1.5 1.5 0 0 1 21 9.5v8A1.5 1.5 0 0 1 19.5 19h-15A1.5 1.5 0 0 1 3 17.5z"/></svg><span>Projetos</span><b class="conta">12</b></a>
+      <a href="#" class="menu-item ativo"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="M10.5 9.5v5l4-2.5z"/></svg><span>Editor</span></a>
+      <a href="#" class="menu-item"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><ellipse cx="12" cy="7" rx="7.5" ry="3"/><path d="M4.5 7v5c0 1.700 3.400 3 7.5 3s7.5-1.300 7.5-3V7M4.5 12v5c0 1.700 3.400 3 7.5 3s7.5-1.300 7.5-3v-5"/></svg><span>Banco</span><b class="conta">2097</b></a>
+      <a href="#" class="menu-item"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="3.5" width="17" height="17" rx="3"/><path d="M8 15l3-4 2 2.5 3-4"/></svg><span>Presets</span><b class="conta">18</b></a>
+      <a href="#" class="menu-item"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5" width="6" height="14" rx="1.5"/><rect x="14.5" y="5" width="6" height="14" rx="1.5"/></svg><span>Motions</span><b class="conta">131</b></a>
+      <a href="#" class="menu-item"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="4.5" width="17" height="15" rx="3"/><path d="M12 4.5v15M15 10l2 2-2 2"/></svg><span>Transições</span><b class="conta">7</b></a>
+      <a href="#" class="menu-item"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 9v6M9 5v14M13 8v8M17 10.5v3"/></svg><span>Sons</span><b class="conta">89</b></a>
+      <a href="#" class="menu-item"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h10M18 7h2M4 12h3M11 12h9M4 17h8M16 17h4"/><circle cx="16" cy="7" r="2"/><circle cx="9" cy="12" r="2"/><circle cx="14" cy="17" r="2"/></svg><span>Calibragem</span></a>
+      <a href="#" class="menu-item"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9 7V4.5h6V7M6.5 7l1 12.5h9l1-12.5M10 11v5M14 11v5"/></svg><span>Lixeira</span><b class="conta">3</b></a>
+    </nav>
+  </aside></div><p class="meta"><code>.lateral · .menu-item · .menu-item.ativo · .conta</code></p></section>
+<section class="grupo" id="g-indicadores"><h2 class="g-tit">Indicadores</h2><div class="stats">
+    <div class="stat"><span class="stat-ic"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="7" y="3" width="10" height="18" rx="2.5"/></svg></span><span><small>FORMATO</small><b>9:16</b></span></div>
+    <div class="stat"><span class="stat-ic"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 12.5V5a1.5 1.5 0 0 1 1.5-1.5h7.5l8 8-9 9z"/><circle cx="8" cy="8" r="1.200"/></svg></span><span><small>VERSÃO</small><b>v2</b></span></div>
+    <div class="stat"><span class="stat-ic"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15" rx="2.5"/><path d="M3.5 9.5h17M8 3v4M16 3v4"/></svg></span><span><small>CENAS</small><b>18</b></span></div>
+    <div class="stat"><span class="stat-ic"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg></span><span><small>DURAÇÃO</small><b>1:16</b></span></div>
+  </div><p class="meta"><code>.stats · .stat · .stat-ic</code></p></section>
+<section class="grupo" id="g-acoes"><h2 class="g-tit">Ações e marcas</h2><div class="fila"><button class="btn-escuro"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="M10.5 9.5v5l4-2.5z"/></svg><span>Ver no chat</span></button><div class="seg-ctl solto"><button class="ativo">Cenas</button><button>Sons</button><button>Trilha</button><button>Legenda</button></div><span class="tag no-escuro">ÓTIMO</span><span class="tag-escura"><i class="ponto"></i>~2 MIN</span><span class="conta">2097</span><i class="ponto"></i></div><p class="meta"><code>.btn-escuro · .seg-ctl · .tag · .tag-escura · .conta · .ponto</code></p></section>
+<section class="grupo" id="g-listas"><h2 class="g-tit">Listas</h2><div class="fila topo-al"><section class="painel p-cenas">
+    <h2>Cenas</h2>
+    <p class="sub">18 cenas · 1:16</p>
+    <ul class="cenas" id="cenas">
+      <li class="cena" data-cena="1"><span class="num">1</span><span class="cena-tx"><b>Esse é o Skydive.</b><small>Dividida 70/30 · vídeo oficial · 5 s</small></span><span class="flag"><i class="ponto"></i>1 comentário</span></li>
+      <li class="cena" data-cena="2"><span class="num">2</span><span class="cena-tx"><b>Ele entende o que você quer editar.</b><small>Dividida 70/30 · vídeo oficial · 6 s</small></span></li>
+      <li class="cena" data-cena="3"><span class="num">3</span><span class="cena-tx"><b>Você não precisa editar linha do tempo.</b><small>Dividida 70/30 · vídeo oficial · 6 s</small></span></li>
+      <li class="cena ativa" data-cena="4"><span class="num">4</span><span class="cena-tx"><b>Basta você falar o que quer, que ela já sai usando o seu computador.</b><small>Dividida 70/30 · vídeo oficial · 6 s</small></span><span class="flag"><i class="ponto"></i>1 comentário</span></li>
+      <li class="cena" data-cena="5"><span class="num">5</span><span class="cena-tx"><b>E faz o resto pra você.</b><small>Dividida 70/30 · vídeo oficial · 5 s</small></span></li>
+      <li class="cena" data-cena="6"><span class="num">6</span><span class="cena-tx"><b>Corta, ajusta e melhora seu vídeo.</b><small>Dividida 70/30 · vídeo oficial · 6 s</small></span><span class="flag"><i class="ponto"></i>1 comentário</span></li>
+      <li class="cena" data-cena="7"><span class="num">7</span><span class="cena-tx"><b>Tudo com rapidez e precisão.</b><small>Dividida 70/30 · vídeo oficial · 5 s</small></span></li>
+    </ul>
+  </section><section class="painel p-com">
+    <h2>Comentários</h2>
+    <ul class="coms" id="coms">
+      <li data-t="22"><svg class="ic bolha" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5h14a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H10l-4 3v-3H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1z"/></svg><span><b>0:22</b><small>trocar por gravação nossa</small></span></li>
+      <li data-t="41"><svg class="ic bolha" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5h14a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H10l-4 3v-3H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1z"/></svg><span><b>0:41</b><small>zoom demais aqui</small></span></li>
+      <li data-t="62"><svg class="ic bolha" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5h14a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H10l-4 3v-3H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1z"/></svg><span><b>1:02</b><small>som mais baixo</small></span></li>
+    </ul>
+  </section></div><p class="meta"><code>.cena · .cena.ativa · .num · .flag · .coms li</code></p></section>
+<section class="grupo" id="g-previa"><h2 class="g-tit">Prévia</h2><section class="previa">
+    <div class="quadro"><img src="assets/overview/assets/previa.png" alt="Prévia da cena 4"></div>
+    <div class="controles">
+      <button class="ctl" id="tocar" aria-label="Tocar"><svg class="ic cheio" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 5l12 7-12 7z"/></svg></button>
+      <button class="ctl" aria-label="Volume"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5zM15.5 9a4.5 4.5 0 0 1 0 6M18 6.5a8 8 0 0 1 0 11"/></svg></button>
+      <span class="tempo" id="tempo">0:22 / 1:16</span>
+      <button class="ctl" aria-label="Recortar"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
+      <button class="ctl" aria-label="Tela cheia"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
+    </div>
+  </section><p class="meta"><code>.previa · .quadro · .controles · .ctl</code></p></section>
+<section class="grupo" id="g-linha-do-tempo"><h2 class="g-tit">Linha do tempo</h2><section class="painel p-tempo">
+    <h2>Linha do tempo</h2>
+    <div class="seg-ctl" id="faixas"><button class="ativo">Cenas</button><button>Sons</button><button>Trilha</button><button>Legenda</button></div>
+    <div class="barras" id="barras"></div>
+  </section><p class="meta"><code>.p-tempo · .barra · .barra.ativa · .marco</code></p></section>
+<section class="grupo" id="g-movimento"><h2 class="g-tit">Movimento</h2><div class="mov"><button class="btn-escuro" id="repetir"><span>Repetir a entrada</span></button><p>Os blocos surgem um de cada vez, na ordem de leitura: fade, 10 px para cima e um desfoque leve que some (0,75 s, a cada 110 ms). O que mora dentro do bloco vem logo atrás, em cascata curta (45 ms). Nada pisca nem quica; com movimento reduzido, tudo já aparece.</p></div><div class="mov-palco" id="mov-palco"></div><p class="meta"><code>.surge · .entra · @keyframes surge, surge-bloco</code></p></section>
+    </div>
   </section>
 </main>
 <script src="assets/catalog.js"></script>
