@@ -1,4 +1,4 @@
-import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { Fragment, memo, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import Icone from '../Icone'
 import { tempo, type Cena, type Comentario, type Dados, type Palavra, type PalavraBruta } from '../projeto'
 
@@ -380,14 +380,14 @@ const BlocoRoteiro = memo(function BlocoRoteiro({ c, ws, t, ativa, completo, nom
     for (const s of c.enriquecimento?.sons ?? []) extras.push(['Som', `${s.som} em “${texto(s.palavra)}”`])
   }
   return (
-    <div ref={refAtiva} className={`rd-bloco d-${ef.disposicao}${ativa ? ' ativa' : ''}${t >= c.fim ? ' passou' : ''}`} onClick={() => onIr(c.ini + 0.001)}>
+    <div ref={refAtiva} className={`rd-bloco${ativa ? ' ativa' : ''}${t >= c.fim ? ' passou' : ''}`} onClick={() => onIr(c.ini + 0.001)}>
       <p className="rd-dir">[<b>{nomeDisp(ef.disposicao)}</b>{ef.aparece ? `: ${ef.aparece}` : ''}
         {extras.map(([k, v]) => <span key={k + v} className="rd-extra"><br />{k}: <code>{v}</code></span>)}]
         {c.autor === 'criador' && <i className="sua" title="Mudada por você" />}
       </p>
-      <p className="rd-fala"><span className="rd-tempo">{(ws[0]?.ini ?? c.ini).toFixed(1)}s:</span> “{ws.map((w) => (
-        <span key={w.id} className={t >= w.ini && t < w.fim ? 'agora' : t >= w.fim ? 'dita' : ''}
-          onClick={(e) => { e.stopPropagation(); onIr(w.ini + 0.001) }}>{w.texto} </span>
+      <p className="rd-fala"><span className="rd-tempo">{(ws[0]?.ini ?? c.ini).toFixed(1)}s:</span> “{ws.map((w, i) => (
+        <Fragment key={w.id}>{i > 0 && ' '}<span className={t >= w.ini && t < w.fim ? 'agora' : t >= w.fim ? 'dita' : ''}
+          onClick={(e) => { e.stopPropagation(); onIr(w.ini + 0.001) }}>{w.texto}</span></Fragment>
       ))}”</p>
     </div>
   )
