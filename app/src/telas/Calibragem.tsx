@@ -94,13 +94,14 @@ export default function Calibragem() {
                 <span className="capa">
                   {e.miniatura && <img src={e.miniatura} alt="" loading="lazy" />}
                   {e.categoria && <span className="tag categoria">{e.categoria}</span>}
+                  {e.duracao && !decupando(e) && a?.estado !== 'erro' ? <span className="duracao">{tempo(e.duracao)}</span> : null}
                   {decupando(e) && <span className="decupando"><i style={{ width: `${a?.total ? Math.round(((a.feitos ?? 0) / a.total) * 100) : 8}%` }} />
                     <small>{PASSOS[a?.passo ?? ''] ?? 'Na fila'}{a?.total ? ` ${a.feitos}/${a.total}` : '…'}</small></span>}
                   {a?.estado === 'erro' && <span className="decupando erro"><small>{a.erro}</small>
                     <span className="btn-claro" onClick={(ev) => { ev.stopPropagation(); fetch(`/api/calibragem/${e.id}/tentar`, { method: 'POST' }).then(recarregar) }}>Tentar de novo</span></span>}
                 </span>
                 <b>{e.nome}</b>
-                <span className="linha-meta"><Cod c={e.codigo} nome={e.nome} /><small>{[e.duracao ? tempo(e.duracao) : null, pronto ? `${e.cenas.length} cenas` : null].filter(Boolean).join(' · ')}</small></span>
+                <span className="linha-meta"><Cod c={e.codigo} nome={e.nome} /></span>
               </button>
             )
           })}
@@ -170,7 +171,6 @@ function ModalExemplo({ ex, onFechar, pagina }: { ex: Exemplo; onFechar: () => v
           {ex.categoria && <span className="tag categoria">{ex.categoria}</span>}
           <h2>{ex.nome}</h2>
           <Cod c={ex.codigo} nome={ex.nome} />
-          <span className="sub">{ex.cenas.length} cenas · {tempo(dur)}</span>
           <button className="icone-btn" title={pagina ? 'Voltar à lista (Esc)' : 'Fechar (Esc)'} onClick={onFechar}><Icone nome="fechar" /></button>
         </header>
         <div className={`ex-corpo${deitado ? ' deitado' : ''}`}>

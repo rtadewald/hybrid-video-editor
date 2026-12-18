@@ -214,4 +214,5 @@ button.item{text-align:left}
 .ex-preset{width:140px}
 .ex-corpo.deitado{grid-template-columns:minmax(0,1.7fr) minmax(220px,1fr) minmax(180px,.7fr)}
 .ex-corpo.deitado .ex-video .quadro{flex:none;width:100%;aspect-ratio:16/9}
-.ex-corpo.deitado .ex-video video{object-fit:contain}
+.ex-corpo.deitado .ex-video video{position:absolute;inset:0;object-fit:contain}
+.projeto .capa .duracao{position:absolute;right:8px;bottom:8px;padding:2px 7px;border-radius:8px;background:rgba(0,0,0,.6);color:#fff;font-size:11.5px;font-variant-numeric:tabular-nums}
