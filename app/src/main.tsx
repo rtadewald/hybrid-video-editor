@@ -2,10 +2,11 @@ import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import './index.css'
 import App from './App'
+import { aplicarTema, lerTema } from './tema'
 import './cor.css' // a camada de cor, por último: vale sobre o CSS de cada tela
-import './tema-escuro.css' // o tema escuro, com <html class="escuro">
+import './tema.css' // o tema: <html class="neo escuro|clara">; o claro v2 é sem classe
 
-// o tema antes do primeiro quadro, para não piscar claro
-document.documentElement.classList.toggle('escuro', localStorage.getItem('tema') !== 'claro')
+// o tema antes do primeiro quadro, para não piscar
+aplicarTema(lerTema())
 
 createRoot(document.getElementById('root')!).render(<StrictMode><App /></StrictMode>)

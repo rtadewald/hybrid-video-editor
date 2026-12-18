@@ -1,0 +1,226 @@
+/* ------------------------------------------------------------------ O TEMA DO APP (17/12, ds/escuro · EDT-083)
+   Um desenho só, em duas luzes: <html class="neo escuro"> ou <html class="neo clara">. As regras do desenho moram em
+   .neo e só leem tokens; cada luz dá os valores. Fundo com grade de pontos, painéis foscos de borda fina, um só vidro
+   por tela (a cena em edição), o escolhido em cobre (no lugar do verde), o laranja nos pontos e marcos. Urbanist:
+   título fino, rótulos médios. Os tokens do tema claro antigo (v2, index.css) ficam por baixo e quase todos mudam. */
+:root.neo{
+  --fonte:"Urbanist",system-ui,sans-serif;
+  --grad-cobre:
+    radial-gradient(80% 120% at 0% 0%,rgba(190,82,52,.95) 0%,rgba(190,82,52,0) 70%),
+    linear-gradient(100deg,#8c3a28 0%,#8a4630 55%,#7c4a33 100%);
+  --grad-verde:var(--grad-cobre);
+}
+
+/* ---- a luz escura (o padrão) */
+:root.escuro{
+  color-scheme:dark;
+  --fundo-1:#131313; --fundo-2:#0c0c0d; --luz:rgba(255,255,255,.025); --pontos:rgba(255,255,255,.07); --grao:.06;
+  --painel:rgba(24,24,25,.92); --painel-borda:rgba(255,255,255,.075);
+  --linha:rgba(255,255,255,.04); --linha-borda:rgba(255,255,255,.065);
+  --branco:rgba(255,255,255,.08); --sup:rgba(255,255,255,.07); --sup-2:rgba(255,255,255,.1);
+  --tenue:rgba(255,255,255,.05); --tenue-2:rgba(255,255,255,.09); --sep:rgba(255,255,255,.07); --borda-forte:rgba(255,255,255,.14);
+  --brilho:rgba(255,255,255,.04); --sombra:0 18px 40px rgba(0,0,0,.35);
+  --tinta:#ece7e2; --cinza:#9a948f; --suave:#6c6763; --tx-2:#c9c4bf;
+  --escuro:#171717; --escuro-2:#232222; --escuro-tx:#c9c4bf;
+  --acento:#e8703f; --acento-tx:#f0a07c; --acento-claro:rgba(232,112,63,.14); --acento-anel:rgba(232,112,63,.35);
+  --verde:#c8673f; --verde-tx:#f0a07c; --verde-claro:rgba(200,103,63,.16); --anel:#e08a60;
+  --grad-laranja:
+    radial-gradient(90% 140% at 0% 0%,rgba(190,70,40,.85),rgba(190,70,40,0) 70%),
+    linear-gradient(180deg,#5a2618,#33180f);
+  --vidro:
+    radial-gradient(55% 45% at 8% 0%,rgba(150,52,30,.55) 0%,rgba(150,52,30,0) 100%),
+    radial-gradient(40% 40% at 36% 4%,rgba(120,56,40,.35) 0%,rgba(120,56,40,0) 100%),
+    radial-gradient(45% 60% at 100% 100%,rgba(110,44,30,.32) 0%,rgba(110,44,30,0) 100%),
+    linear-gradient(180deg,rgba(38,28,26,.94) 0%,rgba(26,23,23,.92) 60%,rgba(24,22,22,.92) 100%);
+  --vidro-borda:linear-gradient(160deg,rgba(255,170,130,.55) 0%,rgba(200,110,80,.25) 30%,rgba(255,255,255,.06) 60%,rgba(200,110,80,.22) 100%);
+  --vidro-sombra:0 30px 80px rgba(0,0,0,.5),0 0 90px rgba(120,40,20,.16);
+  /* a lateral */
+  --nav-tx:#c9c4bf; --nav-forte:#fff; --nav-fraco:#a2a2a7; --nav-hover:rgba(255,255,255,.06); --nav-linha:rgba(255,255,255,.12);
+  --nav-ativo:linear-gradient(180deg,rgba(255,255,255,.035),rgba(255,255,255,.01));
+  --nav-ativo-sombra:inset 0 1px 0 rgba(255,255,255,.07),0 8px 20px rgba(0,0,0,.4);
+  --estado-fundo:var(--escuro-2);
+  /* peças soltas */
+  --menu:#222120; --aviso:#2b2928; --mock:#232222; --mock-i:#5a5654; --modal:rgba(0,0,0,.55);
+  --seta:rgba(0,0,0,.2); --tocar:#0e0e0e; --tocar-hover:#1c1c1c; --tocar-borda:rgba(255,255,255,.14);
+  --quadro-sombra:0 20px 40px rgba(0,0,0,.4); --trilho:rgba(255,255,255,.12); --thumb:#efe9e4;
+  --onda:#6a6764; --onda-fraca:#45423f; --agulha:#f2efec; --agulha-luz:rgba(255,255,255,.35);
+  --ex-el:rgba(110,130,230,.18); --ex-el-tx:#b9c3f5; --insert:rgba(90,170,120,.14); --insert-tx:#9fd3b2;
+  /* as disposições (a mesma cor na linha das cenas e na linha do tempo) */
+  --d-full:rgba(255,255,255,.06);
+  --d-dividida:rgba(110,140,200,.16); --d-dividida-tx:#a9bfe6;
+  --d-canto:rgba(150,120,210,.16); --d-canto-tx:#c3b2e8;
+  --d-cheia:rgba(90,170,120,.15); --d-cheia-tx:#9fd3b2;
+  --d-motion:rgba(210,170,80,.15); --d-motion-tx:#e3c88a;
+  --d-comentario:rgba(220,120,90,.16); --d-comentario-tx:#eaa891;
+}
+
+/* ---- a luz clara: o mesmo desenho em papel quente; o vidro vira um fosco branco com o brilho cobre */
+:root.clara{
+  color-scheme:light;
+  --fundo-1:#f5f3f0; --fundo-2:#e8e4df; --luz:rgba(255,255,255,.7); --pontos:rgba(60,40,30,.11); --grao:.035;
+  --painel:rgba(255,255,255,.8); --painel-borda:rgba(60,40,30,.08);
+  --linha:rgba(60,40,30,.03); --linha-borda:rgba(60,40,30,.075);
+  --branco:#fff; --sup:rgba(60,40,30,.045); --sup-2:rgba(60,40,30,.08);
+  --tenue:rgba(60,40,30,.045); --tenue-2:rgba(60,40,30,.08); --sep:rgba(60,40,30,.08); --borda-forte:rgba(60,40,30,.15);
+  --brilho:rgba(255,255,255,.95); --sombra:0 14px 34px rgba(80,50,30,.08);
+  --tinta:#1d1a18; --cinza:#78716b; --suave:#a8a19b; --tx-2:#4a4440;
+  --escuro:#1d1a18; --escuro-2:#2b2724; --escuro-tx:#d6d1cc;
+  --acento:#e0612c; --acento-tx:#b8481c; --acento-claro:rgba(224,97,44,.1); --acento-anel:rgba(224,97,44,.3);
+  --verde:#c0592f; --verde-tx:#a5471f; --verde-claro:rgba(192,89,47,.1); --anel:#d0683a;
+  --grad-laranja:
+    radial-gradient(90% 140% at 0% 0%,rgba(255,150,100,.9),rgba(255,150,100,0) 70%),
+    linear-gradient(180deg,#e06a38,#c24f28);
+  --vidro:
+    radial-gradient(55% 45% at 8% 0%,rgba(236,120,80,.26) 0%,rgba(236,120,80,0) 100%),
+    radial-gradient(40% 40% at 36% 4%,rgba(240,160,120,.18) 0%,rgba(240,160,120,0) 100%),
+    radial-gradient(45% 60% at 100% 100%,rgba(230,130,95,.16) 0%,rgba(230,130,95,0) 100%),
+    linear-gradient(180deg,rgba(255,250,247,.92) 0%,rgba(255,253,251,.86) 60%,rgba(255,255,255,.84) 100%);
+  --vidro-borda:linear-gradient(160deg,rgba(226,110,70,.6) 0%,rgba(232,140,100,.28) 30%,rgba(255,255,255,.8) 60%,rgba(226,120,80,.3) 100%);
+  --vidro-sombra:0 30px 70px rgba(90,50,30,.12),0 0 90px rgba(230,120,80,.12);
+  --nav-tx:#4a4440; --nav-forte:#1d1a18; --nav-fraco:#857e78; --nav-hover:rgba(60,40,30,.05); --nav-linha:rgba(60,40,30,.12);
+  --nav-ativo:linear-gradient(180deg,#fff,rgba(255,255,255,.75));
+  --nav-ativo-sombra:inset 0 1px 0 #fff,0 6px 16px rgba(80,50,30,.1);
+  --estado-fundo:rgba(60,40,30,.05);
+  --menu:#fff; --aviso:#fff; --mock:#ece8e4; --mock-i:#c4beb8; --modal:rgba(40,28,20,.28);
+  --seta:rgba(255,255,255,.75); --tocar:#1d1a18; --tocar-hover:#38322e; --tocar-borda:transparent;
+  --quadro-sombra:0 20px 40px rgba(80,50,30,.16); --trilho:rgba(60,40,30,.12); --thumb:#fff;
+  --onda:#aaa39d; --onda-fraca:#d8d3ce; --agulha:#1d1a18; --agulha-luz:rgba(0,0,0,.15);
+  --ex-el:rgba(90,110,220,.12); --ex-el-tx:#3f4fa8; --insert:rgba(60,140,90,.12); --insert-tx:#2f6b47;
+  --d-full:rgba(60,40,30,.05);
+  --d-dividida:#dfe8f7; --d-dividida-tx:#3a5a8c; --d-canto:#e9e2f7; --d-canto-tx:#5e4a8a;
+  --d-cheia:#dcefe3; --d-cheia-tx:#2f6b47; --d-motion:#f6ecd2; --d-motion-tx:#7a5a12; --d-comentario:#f6e2da; --d-comentario-tx:#8a4330;
+}
+
+/* ================================================================== o desenho */
+.neo body{background:var(--fundo-2);color:var(--tinta)}
+
+/* fundo: liso, a grade de pontos que some nas bordas e o grão */
+.neo .fundo{background:radial-gradient(70% 60% at 50% 45%,var(--luz) 0%,transparent 100%),linear-gradient(180deg,var(--fundo-1) 0%,var(--fundo-2) 100%)}
+.neo .fundo::before{content:"";position:absolute;inset:0;background:radial-gradient(circle,var(--pontos) 1px,transparent 1.4px) 0 0/22px 22px;
+  -webkit-mask:radial-gradient(90% 80% at 50% 50%,#000 40%,rgba(0,0,0,.35) 100%);mask:radial-gradient(90% 80% at 50% 50%,#000 40%,rgba(0,0,0,.35) 100%)}
+.neo .fundo::after{opacity:var(--grao)}
+
+/* superfícies: os painéis foscos ganham borda fina e sombra; o painel da cena é o vidro */
+.neo .painel,.neo .abas,.neo .grupo,.neo .seg-ctl,.neo .controle,.neo .item,.neo .campo,.neo .busca{border:1px solid var(--painel-borda);box-shadow:inset 0 1px 0 var(--brilho)}
+.neo .painel{box-shadow:inset 0 1px 0 var(--brilho),var(--sombra)}
+.neo .p-cena{position:relative;background:var(--vidro);backdrop-filter:blur(24px);border-color:transparent;box-shadow:var(--vidro-sombra)}
+.neo .p-cena::before{content:"";position:absolute;inset:0;border-radius:inherit;padding:1px;background:var(--vidro-borda);pointer-events:none;
+  -webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask-composite:exclude}
+.neo .titulo-cena{font-weight:300;letter-spacing:-.3px}
+.neo .coluna{border-left-color:var(--sep)}
+.neo .vazio{background:var(--linha)}
+
+/* lateral: o fosco do tema, o item ativo numa pílula de contorno */
+.neo .nav{background:var(--painel);color:var(--nav-tx);border:1px solid var(--painel-borda);box-shadow:inset 0 1px 0 var(--brilho),var(--sombra)}
+.neo .marca{font-weight:500;letter-spacing:-.3px;color:var(--nav-forte)}
+.neo .marca .ic{fill:var(--nav-forte)}
+.neo .nav-recolher,.neo .nav-tema{color:var(--nav-fraco)}
+.neo .nav-recolher:hover,.neo .nav-tema:hover{background:var(--nav-hover);color:var(--nav-forte)}
+.neo .nav-item{color:var(--nav-tx)}
+.neo .nav-item:hover,.neo .nav-projeto:hover{background:var(--nav-hover);color:var(--nav-forte)}
+.neo .nav-item.ativo{background:var(--nav-ativo);color:var(--nav-forte);border:1px solid var(--borda-forte);box-shadow:var(--nav-ativo-sombra)}
+.neo .nav-abertos{border-left-color:var(--nav-linha)}
+.neo .nav-projeto{color:var(--nav-fraco)}
+.neo .nav-projeto.ativo{color:var(--nav-forte)}
+.neo .nav-projeto button:hover{background:var(--tenue-2)}
+.neo .nav-sep{background:var(--sep)}
+.neo .estado{background:var(--estado-fundo);color:var(--tinta)}
+.neo .estado small{color:var(--cinza)}
+.neo .estado.editando .ponto{box-shadow:0 0 0 4px var(--acento-claro),0 0 12px rgba(232,112,63,.7)}
+
+/* o escolhido: as etapas, as pílulas, os filtros e os seletores em cobre */
+.neo .abas button,.neo .pilulas button,.neo .seg-ctl button,.neo .rot,.neo .vel,.neo .tag.clara,.neo .p-detalhe p,.neo .com-tx small,.neo blockquote.fala,.neo .preset .botoes button{color:var(--tx-2)}
+.neo .abas button:hover,.neo .pilulas button:hover:not(:disabled),.neo .filtro:hover,.neo .p-detalhe header button:hover{background:var(--sup)}
+.neo .abas button.ativa,.neo .pilulas button.ativa,.neo .seg-ctl button.ativo,.neo .filtro.ativo,.neo .menu li.ativo,.neo .btn-claro.ligado,.neo .mudo.ligado,
+.neo .tag.escura,.neo .lista .acao,.neo .preset .botoes button:hover,.neo .escolhas li .ouvir,.neo .ex-palavra.agora,.neo .btn-preto,.neo .enviar{
+  background:var(--grad-cobre);color:#fff;border-color:rgba(240,150,110,.45);box-shadow:inset 0 1px 0 rgba(255,200,170,.25),0 6px 18px rgba(150,52,30,.3)}
+.neo .abas button.ativa .n{color:rgba(255,225,210,.7)}
+.neo .enviar:disabled{background:var(--sup);box-shadow:none;color:var(--suave)}
+.neo .btn-preto:hover{filter:brightness(1.1)}
+.neo .btn-acao{background:var(--grad-laranja);border:1px solid rgba(232,120,80,.5);box-shadow:inset 0 1px 0 rgba(255,190,160,.18),0 8px 24px rgba(140,46,24,.3)}
+.neo .btn-acao.pronto{background:var(--grad-cobre)}
+.neo .opcao.ativa .miniatura{box-shadow:0 0 0 2px var(--anel),0 0 18px rgba(224,112,63,.35)}
+.neo .opcao.ativa .rot{background:var(--grad-cobre);color:#fff}
+.neo .circulo{border-color:var(--borda-forte)}
+.neo .circulo.feito{background:var(--grad-cobre);border-color:rgba(240,150,110,.6)}
+
+/* o que era branco em cima do cinza vira uma camada translúcida do tema */
+.neo .setas button,.neo .miniatura,.neo .linha-cena:hover,.neo .linha-cena.ativa,.neo .escrever,.neo .atalhos kbd,.neo .item:hover,.neo .item.ativo,
+.neo .usos a:hover,.neo .lista .item.tocando,.neo .preset:hover,.neo .preset.padrao,.neo .tabela tr:hover td,.neo .ex-trecho,.neo .ex-roteiro,
+.neo .escolhas li:hover,.neo .escolhas li.ativo,.neo .campo.claro,.neo .btn-claro kbd,.neo .lv-zoom button,.neo .lv-chip,.neo .ld-cena,.neo .roteiro li:hover,
+.neo .mudo,.neo .chips button,.neo .f-entradas .entrada.com,.neo .f-legenda .bloco-leg,.neo .seg{background:var(--sup);color:var(--tinta)}
+.neo .setas button{background:var(--seta);border:1px solid var(--linha-borda);box-shadow:none}
+.neo .setas button:hover{background:var(--sup-2);color:var(--tinta)}
+.neo .seg:hover{background:var(--sup-2)}
+.neo .seg.ativo,.neo .f-legenda .bloco-leg.ativo{background:var(--grad-cobre);color:#fff;box-shadow:inset 0 1px 0 rgba(255,200,170,.25),0 4px 14px rgba(130,44,22,.3)}
+.neo .chips button{color:var(--acento-tx)}
+.neo .ex-play{background:rgba(20,20,20,.75);color:#fff}
+.neo .menu{background:var(--menu);border:1px solid var(--painel-borda);box-shadow:0 18px 40px rgba(0,0,0,.25)}
+
+/* o que era preto translúcido vira o tênue do tema */
+.neo .pilulas,.neo .vel,.neo .btn-claro,.neo .ajuste,.neo .preset .botoes button,.neo .selo,.neo .trilha-faixa,.neo .f-entradas .entrada{background:var(--tenue)}
+.neo .btn-claro:hover:not(:disabled),.neo .ajuste:hover:not(:disabled),.neo .escolhas li button:hover,.neo .texto-bruto span:hover,.neo .lv-palavra:hover,.neo .lv-acoes button:hover{background:var(--tenue-2)}
+.neo .selo{color:var(--tx-2)}
+.neo .selo.fica{background:var(--grad-cobre);color:#fff}
+.neo .coms li,.neo .lv-topo{border-bottom-color:var(--sep)}
+.neo .escrever{border-color:var(--linha-borda)}
+.neo .escrever:focus-within{box-shadow:0 0 0 1px var(--acento),0 0 0 4px var(--acento-claro)}
+.neo .campo.claro,.neo .ld-cena,.neo .atalhos kbd,.neo .ex-trecho,.neo .ex-roteiro{border-color:var(--linha-borda)}
+.neo blockquote.fala{border-left-color:var(--borda-forte)}
+.neo .tag.clara{border-color:var(--borda-forte);background:var(--tenue)}
+.neo .tag.estado-andando{background:var(--tenue-2);color:var(--tinta)}
+.neo .item.ativo,.neo .preset.padrao{box-shadow:0 0 0 1.5px var(--anel)}
+.neo .preset.padrao .marcado{background:var(--grad-cobre)}
+.neo .quadro-preset .mock,.neo .palco{background:var(--mock)}
+.neo .palco i{background:var(--mock-i)}
+.neo .ex-el{background:var(--ex-el);color:var(--ex-el-tx)}
+.neo .lv-corte{background:repeating-linear-gradient(135deg,rgba(240,83,28,.05) 0 6px,rgba(240,83,28,.13) 6px 7px);border-block-color:rgba(240,83,28,.22)}
+.neo .lv-corte.aberto{background:repeating-linear-gradient(135deg,transparent 0 6px,var(--tenue) 6px 7px)}
+.neo .lv-barra{background:var(--cinza)}
+.neo .ld-fala,.neo .ld-cena em,.neo .f-legenda .bloco-leg{color:var(--tx-2)}
+.neo .ld-num,.neo .num{background:var(--sup-2);color:var(--tinta)}
+.neo .linha-cena.ativa .num{background:var(--acento);color:#fff}
+.neo .linha-cena.ativa{box-shadow:0 0 0 1.5px var(--anel)}
+.neo .ld-guia span,.neo .aviso{background:var(--aviso);color:var(--tinta);border:1px solid var(--painel-borda)}
+.neo .seg.com-insert:not(.ativo){background:var(--insert);color:var(--insert-tx)}
+.neo .dcheia{background:repeating-linear-gradient(135deg,transparent 0 4px,var(--borda-forte) 4px 5px)}
+.neo .modal-fundo{background:var(--modal)}
+
+/* o vídeo: tocar escuro, a barra em laranja, a bolinha clara */
+.neo .quadro{background:#000;box-shadow:var(--quadro-sombra)}
+.neo .tocar{background:var(--tocar);border:1px solid var(--tocar-borda);color:#fff}
+.neo .tocar:hover{background:var(--tocar-hover)}
+.neo .slider{background:linear-gradient(to right,var(--acento) var(--p,0%),var(--trilho) var(--p,0%))}
+.neo .slider::-webkit-slider-thumb{background:var(--thumb);border:0;box-shadow:0 1px 4px rgba(0,0,0,.45)}
+.neo .barra-tempo{background:linear-gradient(to right,var(--acento) var(--p,0%),var(--trilho) var(--p,0%))}
+.neo .barra-tempo::-webkit-slider-thumb{background:var(--thumb)}
+
+/* linha do tempo: a onda e a agulha */
+.neo .f-onda rect{fill:var(--onda)}
+.neo .f-onda.fraca rect{fill:var(--onda-fraca)}
+.neo .agulha{background:var(--agulha);box-shadow:0 0 8px var(--agulha-luz)}
+.neo .agulha::before{background:var(--agulha);border-radius:2px;box-shadow:none}
+.neo .marco.feito,.neo .marco.feito .ic{color:var(--verde);fill:var(--verde);stroke:var(--verde)}
+
+/* o botão de tema, ao lado de recolher */
+.nav-tema{width:30px;height:30px;border-radius:15px;display:grid;place-items:center;color:#8c8c91}
+.nav-tema:hover{background:rgba(255,255,255,.08);color:#fff}
+.nav-tema .ic{width:15px;height:15px}
+.nav-topo-acoes{display:flex;align-items:center;gap:2px}
+.recolhida .nav-tema{display:none}
+
+/* o seletor de temas: um menu pequeno sob o botão, com a amostra de cada um */
+.nav-topo{position:relative}
+.temas{position:absolute;left:-6px;right:-6px;top:calc(100% + 6px);z-index:20;padding:6px;border-radius:18px;background:#fff;color:#121212;border:1px solid rgba(0,0,0,.08);box-shadow:0 18px 40px rgba(0,0,0,.25)}
+.temas li{display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:12px;cursor:pointer}
+.temas li:hover{background:rgba(0,0,0,.05)}
+.temas li.ativo{box-shadow:inset 0 0 0 1.5px var(--acento)}
+.temas b{display:block;font-size:12.5px;font-weight:500}
+.temas small{display:block;font-size:11px;color:#7b7b80;white-space:nowrap}
+.temas-amostra{width:26px;height:26px;border-radius:9px;flex:none;border:1px solid rgba(0,0,0,.1)}
+.temas-amostra.escuro{background:radial-gradient(70% 70% at 20% 10%,rgba(190,82,52,.9),transparent 70%),#151414}
+.temas-amostra.clara{background:radial-gradient(70% 70% at 20% 10%,rgba(236,120,80,.55),transparent 70%),#f5f3f0}
+.temas-amostra.v2{background:linear-gradient(180deg,#e2e2e4,#c8c9cb);box-shadow:inset -9px 0 0 #202020}
+.neo .temas{background:var(--menu);color:var(--tinta);border-color:var(--painel-borda)}
+.neo .temas li:hover{background:var(--tenue)}
+.neo .temas small{color:var(--cinza)}

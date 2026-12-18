@@ -12,6 +12,7 @@ import Lixeira from './telas/Lixeira'
 import { aquecer, useApi } from './api'
 import { entrada } from './entrada'
 import { emCampo, useVivo } from './projeto'
+import { TEMAS, aplicarTema, lerTema, type Tema } from './tema'
 
 // A casca, no design system v2 (ds/): à esquerda, a navegação do app numa lateral grafite (a da referência Orra),
 // aberta por padrão (⌘B recolhe), com os projetos abertos embaixo de Projetos (o Editor não tem item próprio) e o estado do Claude embaixo. O que é de
@@ -45,8 +46,9 @@ export default function App() {
   const [slug, setSlug] = useState(() => slugDaRota() ?? lerAbertos()[0])
   const [abertos, setAbertos] = useState(lerAbertos)
   const [recolhida, setRecolhida] = useState(() => localStorage.getItem('nav.recolhida') === '1')
-  // o tema: escuro por padrão (ds/escuro); o claro continua a um clique, guardado no navegador
-  const [escuro, setEscuro] = useState(() => localStorage.getItem('tema') !== 'claro')
+  // o tema: os que já fizemos, num seletor na lateral (guardado no navegador); o escuro é o padrão
+  const [tema, setTema] = useState<Tema>(lerTema)
+  const [temasAberto, setTemasAberto] = useState(false)
   const claude = useVivo<Claude>('claude')
   const resumos = useApi<Resumo[]>('projetos').dados
   const janela = useRef<HTMLDivElement>(null)
@@ -54,7 +56,8 @@ export default function App() {
   useEffect(() => { if (slug) setAbertos((a) => (a.includes(slug) ? a : [...a, slug])) }, [slug])
   useEffect(() => { localStorage.setItem('abertos', JSON.stringify(abertos)) }, [abertos])
   useEffect(() => { localStorage.setItem('nav.recolhida', recolhida ? '1' : '0') }, [recolhida])
-  useEffect(() => { document.documentElement.classList.toggle('escuro', escuro); localStorage.setItem('tema', escuro ? 'escuro' : 'claro') }, [escuro])
+  useEffect(() => { aplicarTema(tema); localStorage.setItem('tema', tema) }, [tema])
+  useEffect(() => { if (!temasAberto) return; const fechar = () => setTemasAberto(false); addEventListener('click', fechar); return () => removeEventListener('click', fechar) }, [temasAberto])
   // ⌘B (Ctrl+B) recolhe ou abre a lateral, como nos editores de código (e no 18)
   useEffect(() => {
     const tecla = (e: KeyboardEvent) => {
@@ -101,7 +104,16 @@ export default function App() {
         <div className="nav-topo">
           <a href="#projetos" className="marca" aria-label="Projetos"><Icone nome="marca" /><span>Editor</span></a>
           <span className="nav-topo-acoes">
-            <button className="nav-tema" title={escuro ? 'Tema claro' : 'Tema escuro'} onClick={() => setEscuro((e) => !e)}><Icone nome={escuro ? 'sol' : 'lua'} /></button>
+            <button className="nav-tema" title="Tema" aria-expanded={temasAberto} onClick={(e) => { e.stopPropagation(); setTemasAberto((a) => !a) }}><Icone nome={tema === 'escuro' ? 'lua' : 'sol'} /></button>
+            {temasAberto && (
+              <ul className="temas" role="menu">
+                {TEMAS.map((t) => (
+                  <li key={t.id} role="menuitemradio" aria-checked={t.id === tema} className={t.id === tema ? 'ativo' : ''} onClick={() => setTema(t.id)}>
+                    <i className={`temas-amostra ${t.id}`} /><span><b>{t.nome}</b><small>{t.sub}</small></span>
+                  </li>
+                ))}
+              </ul>
+            )}
             <button className="nav-recolher" title={`${recolhida ? 'Abrir' : 'Recolher'} a lateral (⌘B)`} onClick={() => setRecolhida((r) => !r)}><Icone nome="recolher" /></button>
           </span>
         </div>

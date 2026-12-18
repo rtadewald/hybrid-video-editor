@@ -229,9 +229,12 @@ Calibragem · Lixeira.**
 - ✅ **Tema escuro, o padrão do app** (`ds/escuro/`, 17/12, da tela EDT-083 do Neo Stitch): carvão quase preto com
   grade de pontos, painéis foscos, **um só painel de vidro fumê com brilho vermelho por tela** (a cena em edição), o
   escolhido em **cobre** (no escuro o cobre faz o papel do verde; o laranja fica nos pontos e marcos); Urbanist,
-  título fino (300) e rótulos médios (500). No app é `app/src/tema-escuro.css` com `<html class="escuro">`; o botão
-  ao lado de recolher a lateral troca para o claro (guardado no navegador).
-- ⏳ **Versão clara desse design** (pedido do Rodrigo, 17/12): o mesmo desenho do escuro em claro, no lugar do v2.
+  título fino (300) e rótulos médios (500).
+- ✅ **Versão clara desse design** (pedido do Rodrigo, 17/12): o mesmo desenho em papel quente, com pontos escuros,
+  painéis brancos foscos e a cena num fosco branco com o brilho cobre. No app é `app/src/tema.css`: o desenho mora em
+  `.neo` e só lê tokens; `<html class="neo escuro">` ou `<html class="neo clara">` dão os valores.
+- ✅ **Seletor de temas** (17/12): o botão ao lado de recolher a lateral abre os temas já feitos (Escuro, Claro e o
+  Claro v2, o primeiro, sem classe), guardado no navegador (`app/src/tema.ts`). Tema novo entra na lista de lá.
 - ✅ **Acentos que marcam, não enfeitam** (17/12; os cartões em degradê com números saíram): **laranja** = onde se está
   (a etapa ativa, a cena e a palavra sob a agulha, a agulha, o comentário pendente, o Claude editando); **verde** = o
   que está escolhido ou feito (a opção escolhida, a entrada escolhida, o comentário aplicado, o que o criador mudou).
@@ -241,7 +244,7 @@ Calibragem · Lixeira.**
   Editor, os filtros das bibliotecas). Sem título grande nas páginas. As telas são desenhadas pelo Rodrigo.
 - ✅ **Entrada animada:** ao abrir uma tela, os blocos surgem um de cada vez (fade leve), e o que mora dentro deles em
   cascata curta.
-- ✅ **Seletor de temas** no futuro. 💡 Todas as cores são variáveis desde o primeiro dia.
+- 💡 Todas as cores são variáveis desde o primeiro dia.
 
 ## 7. Arquitetura (💡 proposta)
 
