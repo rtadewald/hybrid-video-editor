@@ -9,7 +9,7 @@
     Preset: PRE-11]
     0.0s: "Isso aí está horrível."
 
-    uv run ferramentas/calibragem.py decupar <vídeo> [--nome N] [--categoria Reels/Ad|VSL] [--referencia]   um vídeo vira exemplo (ou referência)
+    uv run ferramentas/calibragem.py decupar <vídeo> [--nome N] [--categoria Reels|Ad|VSL] [--referencia]   um vídeo vira exemplo (ou referência)
     uv run ferramentas/calibragem.py decupar --id <id>             retoma (o app dispara assim; o feito é reaproveitado)
     uv run ferramentas/calibragem.py inserir <id>|todos [--forcar]   reescreve o "o que inserir" de cada cena (o modelo do .env)
     uv run ferramentas/calibragem.py roteiro <id>|todos              grava o `usado` (nome + código) e o roteiro.md
@@ -514,12 +514,12 @@ def main_decupar(args: list[str]) -> None:
         return padrao
     id = opcao('--id')
     nome = opcao('--nome')
-    categoria = opcao('--categoria', 'Reels/Ad')
+    categoria = opcao('--categoria', 'Reels')
     colecao = 'referencias' if '--referencia' in args else 'exemplos'
     args = [a for a in args if a != '--referencia']
     if not id:
         if len(args) != 1 or not Path(args[0]).is_file():
-            raise SystemExit('Uso: calibragem.py decupar <vídeo> [--nome N] [--categoria Reels/Ad|VSL] [--referencia]')
+            raise SystemExit('Uso: calibragem.py decupar <vídeo> [--nome N] [--categoria Reels|Ad|VSL] [--referencia]')
         video = Path(args[0])
         id = novo_exemplo(video, nome or video.stem, categoria, colecao)
         print(f'{id}: criado', flush=True)

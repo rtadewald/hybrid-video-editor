@@ -12,11 +12,11 @@ uv run ferramentas/cortes.py ver <slug>        # the cut speech
 ## 1. Read the examples — the light view only
 
 Each example is `biblioteca/exemplos/<id>.json` (also `GET :8724/api/calibragem`), with `categoria` (`VSL` or
-`Reels/Ad`), the code REF-… (in `biblioteca/codigos.json`) and `cenas` [{n, fala, disposicao, aparece (what to
+`Reels` or `Ad`), the code REF-… (in `biblioteca/codigos.json`) and `cenas` [{n, fala, disposicao, aparece (what to
 insert: the kind of insert that fits and why), usado ([{codigo, nome}] of what actually went in), insert (its description,
 for media from outside the bank: what appears), destaque, midias, motion, preset, texto_na_tela, zoom_ator, camera, duracao, ini, fim}]; beside
 it, `exemplos/<id>/roteiro.md` (the same direction in the creator's format, the Completo mode of the app). Category of the
-project → examples: `vsl` → `VSL`; facecam, voiceover, nativo, ad, cta → `Reels/Ad`. Examples with `analise.estado` other
+project → examples: `vsl` → `VSL`; ad, cta → `Ad` (while it has no approved example yet, read `Reels`); facecam, voiceover, nativo → `Reels`. Examples with `analise.estado` other
 than `pronto` are still being decomposed (or failed): skip them. Only these approved examples train the direction;
 the Referências (`biblioteca/referencias/`, code VID-…) are videos from outside that he cites in a comment or briefing
 ("como no VID-03·p4"): resolve them with `ed codigo` and follow that scene, but don't read them as the creator's style.
@@ -27,7 +27,7 @@ on-screen text and zoom are noise at this point: don't load them. Run this (from
 optional terms that filter by speech or intent — the kind of moment: `ferramenta`, `nome`, `prova`, `lista`, `preço`…):
 
 ```bash
-python3 - 'Reels/Ad' [termos…] <<'PY'
+python3 - 'Reels' [termos…] <<'PY'
 import glob, json, sys
 cat, termos = sys.argv[1], [t.lower() for t in sys.argv[2:]]
 ref = {v['id']: k for k, v in json.load(open('biblioteca/codigos.json')).items() if v['tipo'] == 'exemplo'}

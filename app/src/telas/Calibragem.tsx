@@ -26,9 +26,9 @@ type Exemplo = {
 }
 const PASSOS: Record<string, string> = { proxy: 'Preparando o vídeo', transcricao: 'Transcrevendo', cortes: 'Achando os cortes',
   trechos: 'Analisando os trechos', inserts: 'Vendo os inserts', inserir: 'Escrevendo a direção', quadros: 'Quadros e roteiro' }
-const CATEGORIAS = ['Reels/Ad', 'VSL']
-const ROTULO: Record<string, string> = { 'Reels/Ad': '📱 Reels', VSL: '📺 VSL' }
-const rotulo = (c?: string) => ROTULO[c ?? 'Reels/Ad'] ?? c ?? ''
+const CATEGORIAS = ['Reels', 'Ad', 'VSL']
+const ROTULO: Record<string, string> = { Reels: '📱 Reels', Ad: '💰 Ad', VSL: '📺 VSL' }
+const rotulo = (c?: string) => ROTULO[c ?? 'Reels'] ?? c ?? ''
 type Colecao = 'calibragem' | 'referencias'
 const decupando = (e: Exemplo) => e.analise?.estado === 'na_fila' || e.analise?.estado === 'analisando'
 type Palavra = { id: string; texto: string; inicio: number; fim: number }
@@ -70,7 +70,7 @@ function Colecao({ colecao }: { colecao: Colecao }) {
     return () => clearInterval(id)
   }, [algumDecupando])
   // uma categoria por vez (sem "Todas"), lembrada por tela
-  const [cat, setCat] = useState(() => localStorage.getItem(`${colecao}.categoria`) ?? 'Reels/Ad')
+  const [cat, setCat] = useState(() => (c => (c && CATEGORIAS.includes(c) ? c : 'Reels'))(localStorage.getItem(`${colecao}.categoria`)))
   useEffect(() => { localStorage.setItem(`${colecao}.categoria`, cat) }, [cat, colecao])
   const [busca, setBusca] = useState('')
   // o exemplo aberto é a rota (#calibragem/<id>): abre no lugar da lista, e a lateral lista os abertos (como os projetos)
@@ -78,13 +78,13 @@ function Colecao({ colecao }: { colecao: Colecao }) {
   useEffect(() => { const ouvir = () => setAberto(exemploDaRota(colecao)); addEventListener('hashchange', ouvir); return () => removeEventListener('hashchange', ouvir) }, [colecao])
   const abrir = (id: string | null) => { location.hash = id ? `${colecao}/${encodeURIComponent(id)}` : colecao }
   const itens = exemplos
-    .filter((e) => (e.categoria ?? 'Reels/Ad') === cat)
+    .filter((e) => (e.categoria ?? 'Reels') === cat)
     .filter((e) => casa(busca, e.nome, e.codigo, e.categoria, ...e.cenas.map((c) => c.fala)))
   const sel = exemplos.find((e) => e.id === aberto)
 
   const filtros = (
     <Grupo titulo="Categoria" valor={cat} onValor={setCat}
-      opcoes={CATEGORIAS.map((c): [string, string, number] => [c, rotulo(c), exemplos.filter((e) => (e.categoria ?? 'Reels/Ad') === c).length])} />
+      opcoes={CATEGORIAS.map((c): [string, string, number] => [c, rotulo(c), exemplos.filter((e) => (e.categoria ?? 'Reels') === c).length])} />
   )
   if (sel) return <ModalExemplo ex={sel} pagina onFechar={() => abrir(null)} onMudou={recarregar} />
   return (
@@ -274,7 +274,7 @@ function ModalExemplo({ ex, onFechar, pagina, onMudou }: { ex: Exemplo; onFechar
 // Mandar um vídeo para as Referências: o nome e a categoria; o servidor grava e decupa em segundo plano (o cartão mostra o andamento).
 function ModalEnviar({ colecao, arquivo, categoria, onFechar, onEnviado }: { colecao: Colecao; arquivo: File; categoria: string; onFechar: () => void; onEnviado: () => void }) {
   const [nome, setNome] = useState(arquivo.name.replace(/\.[^.]+$/, ''))
-  const [cat, setCat] = useState(CATEGORIAS.includes(categoria) ? categoria : 'Reels/Ad')
+  const [cat, setCat] = useState(CATEGORIAS.includes(categoria) ? categoria : 'Reels')
   const [progresso, setProgresso] = useState<number | null>(null)
   const [erro, setErro] = useState('')
   const mandar = () => {

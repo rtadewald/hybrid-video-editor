@@ -11,7 +11,7 @@ uv run ferramentas/ed.py <slug> trava ligar "preparado; cortes"
 - **Name**: 2–3 words, the subject only, no subtitle ("Claude Advisor", not the Reels title). It becomes the slug.
 - **Category** (`--categoria`): `facecam` (default: him in the studio talking to the camera), `voiceover`, `nativo`,
   `vsl`, `ad`, `cta`. Infer it from the briefing and the raw video; when in doubt, ask. It decides **which examples the
-  direction reads**: `vsl` → the `VSL` examples; everything else → `Reels/Ad` (`etapas/03-direcao.md`).
+  direction reads**: `vsl` → the `VSL` examples; `ad` and `cta` → `Ad`; everything else → `Reels` (`etapas/03-direcao.md`).
 - **Audio recorded separately** (a .m4a/.wav next to the video, the same speech at higher quality): `--audio`. It is
   synced with the camera's and the transcript, silences and clean voice come from it. Not to be confused with an audio
   briefing (which talks *about* the video).

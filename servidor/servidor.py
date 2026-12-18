@@ -498,12 +498,12 @@ def _disparar_decupagem(args: list[str], chave: str) -> None:
 def enviar_para_calibragem(h, colecao: str = 'exemplos') -> dict:
     """O vídeo vem cru no corpo (?nome=…&categoria=…&arquivo=…), é gravado aos pedaços e a decupagem começa."""
     q = {k: v[0] for k, v in parse_qs(urlparse(h.path).query).items()}
-    nome, categoria, arquivo = (q.get('nome') or '').strip(), q.get('categoria') or 'Reels/Ad', q.get('arquivo') or 'video.mp4'
+    nome, categoria, arquivo = (q.get('nome') or '').strip(), q.get('categoria') or 'Reels', q.get('arquivo') or 'video.mp4'
     ext = Path(arquivo).suffix.lower()
     if ext not in ('.mp4', '.mov', '.m4v', '.webm', '.mkv'):
         raise Recusa('Mande um vídeo (MP4, MOV, WebM).')
-    if categoria not in ('Reels/Ad', 'VSL'):
-        raise Recusa('A categoria é Reels/Ad ou VSL.')
+    if categoria not in ('Reels', 'Ad', 'VSL'):
+        raise Recusa('A categoria é Reels, Ad ou VSL.')
     n = int(h.headers.get('Content-Length') or 0)
     if not n:
         raise Recusa('O vídeo veio vazio.')
