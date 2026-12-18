@@ -359,23 +359,33 @@ type PropsCenas = {
   onIr: (t: number) => void; onInicio: (n: number, palavra: string) => void
 }
 
-// O roteiro da direção, como o .md da Calibragem: cada cena é um bloco "#n · tempo · Disposição · tipo" com o que
-// aparece e a fala embaixo; enquanto toca, a palavra que o ator diz marca-se uma a uma. Só o bloco da cena atual recebe
-// o tempo (os outros ficam parados: nada de redesenhar a fala inteira a cada aviso da prévia).
-const BlocoRoteiro = memo(function BlocoRoteiro({ c, ws, t, ativa, nomeDisp, nomeTipo, onIr, refAtiva }: {
-  c: Cena; ws: Palavra[]; t: number; ativa: boolean; nomeDisp: (id: string) => string; nomeTipo: (id: string | null) => string
+// O roteiro da direção, no formato do criador: cada cena é "[Disposição: o que aparece]" e, embaixo, "0.1s: “a fala”"
+// (o tempo é o começo da fala no vídeo cortado). No modo Completo, dentro dos colchetes entram também a mídia (ou o
+// motion), o preset, a transição de entrada e os sons. Enquanto toca, a palavra que o ator diz marca-se uma a uma; só o
+// bloco da cena atual recebe o tempo (os outros ficam parados).
+const BlocoRoteiro = memo(function BlocoRoteiro({ c, ws, t, ativa, completo, nomeDisp, onIr, refAtiva }: {
+  c: Cena; ws: Palavra[]; t: number; ativa: boolean; completo: boolean; nomeDisp: (id: string) => string
   onIr: (t: number) => void; refAtiva?: React.Ref<HTMLDivElement>
 }) {
   const ef = c.efetiva ?? c
+  const op = c.opcoes?.[c.escolhida ?? 0]
+  const texto = (id: string) => ws.find((w) => w.id === id)?.texto ?? id
+  const extras: [string, string][] = []
+  if (completo) {
+    if (op?.midias?.length) extras.push(['Mídia usada', op.midias.join(', ')])
+    else if (op?.motion) extras.push(['Motion usado', op.motion + (op.campos && Object.keys(op.campos).length ? ` (${Object.entries(op.campos).map(([k, v]) => `${k}: ${v}`).join(', ')})` : '')])
+    else if (ef.tipo) extras.push(['Mídia usada', 'nenhuma'])
+    if (c.encaixe?.preset) extras.push(['Preset', c.encaixe.preset])
+    if (c.enriquecimento?.entrada) extras.push(['Transição de entrada', c.enriquecimento.entrada])
+    for (const s of c.enriquecimento?.sons ?? []) extras.push(['Som', `${s.som} em “${texto(s.palavra)}”`])
+  }
   return (
     <div ref={refAtiva} className={`rd-bloco d-${ef.disposicao}${ativa ? ' ativa' : ''}${t >= c.fim ? ' passou' : ''}`} onClick={() => onIr(c.ini + 0.001)}>
-      <div className="rd-cab">
-        <span className="ld-num">{c.n}</span><span className="rd-tempo">{tempo(c.ini)}</span>
-        <b>{nomeDisp(ef.disposicao)}</b>{ef.tipo && <span className="rd-tipo">· {nomeTipo(ef.tipo)}</span>}
+      <p className="rd-dir">[<b>{nomeDisp(ef.disposicao)}</b>{ef.aparece ? `: ${ef.aparece}` : ''}
+        {extras.map(([k, v]) => <span key={k + v} className="rd-extra"><br />{k}: <code>{v}</code></span>)}]
         {c.autor === 'criador' && <i className="sua" title="Mudada por você" />}
-      </div>
-      {ef.aparece && <p className="rd-aparece">{ef.aparece}</p>}
-      <p className="rd-fala">“{ws.map((w) => (
+      </p>
+      <p className="rd-fala"><span className="rd-tempo">{(ws[0]?.ini ?? c.ini).toFixed(1)}s:</span> “{ws.map((w) => (
         <span key={w.id} className={t >= w.ini && t < w.fim ? 'agora' : t >= w.fim ? 'dita' : ''}
           onClick={(e) => { e.stopPropagation(); onIr(w.ini + 0.001) }}>{w.texto} </span>
       ))}”</p>
@@ -383,7 +393,7 @@ const BlocoRoteiro = memo(function BlocoRoteiro({ c, ws, t, ativa, nomeDisp, nom
   )
 })
 
-function RoteiroCenas(p: PropsCenas) {
+function RoteiroCenas(p: PropsCenas & { completo: boolean }) {
   const lista = useRef<HTMLDivElement>(null)
   const ativa = useRef<HTMLDivElement>(null)
   const porCena = useMemo(() => p.cenas.map((c) => p.palavras.filter((w) => w.ini >= c.ini - 1e-4 && w.ini < c.fim - 1e-4)), [p.cenas, p.palavras])
@@ -400,14 +410,14 @@ function RoteiroCenas(p: PropsCenas) {
       {p.cenas.map((c, i) => {
         const at = c.n === n
         const tc = at ? p.t : p.t >= c.fim ? Infinity : -1
-        return <BlocoRoteiro key={c.n} c={c} ws={porCena[i]} t={tc} ativa={at} nomeDisp={p.nomeDisp} nomeTipo={p.nomeTipo} onIr={p.onIr} refAtiva={at ? ativa : undefined} />
+        return <BlocoRoteiro key={c.n} c={c} ws={porCena[i]} t={tc} ativa={at} completo={p.completo} nomeDisp={p.nomeDisp} onIr={p.onIr} refAtiva={at ? ativa : undefined} />
       })}
     </div>
   )
 }
 
 export function LinhaCenas(p: PropsCenas) {
-  const [modo, setModo] = useState<'roteiro' | 'linha'>(() => (localStorage.getItem('direcao.modo') === 'linha' ? 'linha' : 'roteiro'))
+  const [modo, setModo] = useState<'roteiro' | 'completo' | 'linha'>(() => { const m = localStorage.getItem('direcao.modo'); return m === 'linha' || m === 'completo' ? m : 'roteiro' })
   useEffect(() => { localStorage.setItem('direcao.modo', modo) }, [modo])
   const [px, setPx] = useState(60)
   const rolagem = useRef<HTMLDivElement>(null)
@@ -480,7 +490,8 @@ export function LinhaCenas(p: PropsCenas) {
         <div className="lv-linha">
           <span className="lv-resumo">{p.cenas.length} cenas · <b>{tempo(p.duracao)}</b></span>
           <span className="rd-modo">
-            <button className={modo === 'roteiro' ? 'ativo' : ''} onClick={() => setModo('roteiro')}>Roteiro</button>
+            <button className={modo === 'roteiro' ? 'ativo' : ''} onClick={() => setModo('roteiro')} title="Só a disposição, o que aparece e a fala">Direção</button>
+            <button className={modo === 'completo' ? 'ativo' : ''} onClick={() => setModo('completo')} title="Com a mídia, o preset, a entrada e os sons">Completo</button>
             <button className={modo === 'linha' ? 'ativo' : ''} onClick={() => setModo('linha')}>Linha</button>
           </span>
           {modo === 'linha' && <span className="lv-zoom">
@@ -491,7 +502,7 @@ export function LinhaCenas(p: PropsCenas) {
         </div>
         {modo === 'linha' && <div className="lv-colunas"><span style={{ left: X_FALA }}>Fala</span><span style={{ left: X_CENAS }}>Cenas</span><span style={{ right: 8 }}><Icone nome="comentario" /></span></div>}
       </header>
-      {modo === 'roteiro' ? <RoteiroCenas {...p} /> : <div className="lv-corpo">
+      {modo !== 'linha' ? <RoteiroCenas {...p} completo={modo === 'completo'} /> : <div className="lv-corpo">
         <div className="lv-rolagem" ref={rolagem}>
           <div className="lv-conteudo" style={{ height: total + 40 }} onPointerDown={(e) => { p.onIr(tDe(e)) }}>
             {marcas.map((s) => <span key={s} className="lv-marca" style={{ top: y(s) }}>{tempo(s)}</span>)}
