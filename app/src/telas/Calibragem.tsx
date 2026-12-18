@@ -180,26 +180,6 @@ function ModalExemplo({ ex, onFechar, pagina }: { ex: Exemplo; onFechar: () => v
               <span className="relogio">{tempo(t)} <small>/ {tempo(dur)}</small></span>
             </div>
           </div>
-          {atual && (
-            <section className="ex-trecho">
-              <header>
-                <h3>Trecho {atual.n}</h3>
-                <Cod c={codCena(atual)} nome={`trecho ${atual.n} de ${ex.nome}`} />
-                <span className="quando">{tempo(atual.ini ?? 0, true)} → {tempo(atual.fim ?? 0, true)} · {(atual.duracao ?? 0).toFixed(1).replace('.', ',')} s</span>
-              </header>
-              <div className="ex-chips">
-                <span className={`chip-disp d-${atual.disposicao}`}>{DISP[atual.disposicao ?? ''] ?? atual.disposicao}</span>
-                {atual.midias?.map((m) => <Cod key={m} c={m} />)}
-                {atual.motion && <Cod c={atual.motion} />}
-                {atual.preset && <Cod c={atual.preset} />}
-              </div>
-              {atual.quadro && atual.disposicao !== 'full-ator' && <img className="ex-quadro" src={atual.quadro} alt="" />}
-              <dl className="ex-campos">
-                {atual.aparece && <><dt>{atual.disposicao === 'full-ator' ? 'Por que o rosto' : 'O que inserir'}</dt><dd>{atual.aparece}</dd></>}
-                {atual.insert && <><dt>O que aparece</dt><dd>{atual.insert}</dd></>}
-              </dl>
-            </section>
-          )}
           <section className="ex-roteiro">
             <header><h3>Direção</h3>
               <span className="rd-modo">
