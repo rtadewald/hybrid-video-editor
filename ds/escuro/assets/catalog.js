@@ -29,6 +29,17 @@ ds.querySelectorAll('.check').forEach(c => c.addEventListener('click', () => c.p
 ds.querySelectorAll('form').forEach(f => f.addEventListener('submit', e => e.preventDefault()));
 
 const palco = document.getElementById('mov-palco');
-function tocar(){ palco.innerHTML = '<iframe src="assets/overview/index.html" title="Entrada"></iframe>'; }
+function tocar(){ palco.innerHTML = '<iframe src="assets/overview/index.html' + (document.documentElement.classList.contains('clara') ? '?luz=clara' : '') + '" title="Entrada"></iframe>'; }
 document.getElementById('repetir').onclick = tocar;
 new IntersectionObserver((e,o) => { if (e[0].isIntersecting){ tocar(); o.disconnect(); } }).observe(palco);
+
+// a luz: Escuro | Claro (o mesmo desenho), guardada no navegador; a Overview e a entrada recebem ?luz=clara
+const overview = document.getElementById('overview');
+function luz(l){ document.documentElement.classList.toggle('clara', l === 'clara'); localStorage.setItem('ds-luz', l);
+  document.querySelectorAll('.cat-luz button').forEach(b => b.classList.toggle('ativo', b.dataset.luz === l));
+  const q = l === 'clara' ? '?luz=clara' : '';
+  overview.src = 'assets/overview/index.html' + q;
+  const f = palco.querySelector('iframe'); if (f) f.src = 'assets/overview/index.html' + q;
+  document.querySelectorAll('.amostra').forEach(a => { a.style.background = 'none'; a.style.background = `var(${a.dataset.var})`; }); }
+document.querySelectorAll('.cat-luz button').forEach(b => b.onclick = () => luz(b.dataset.luz));
+luz(localStorage.getItem('ds-luz') === 'clara' ? 'clara' : 'escuro');

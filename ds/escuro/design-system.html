@@ -3,12 +3,13 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Editor Design System · escuro</title>
+<title>Editor Design System · escuro e claro</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Urbanist:ital,wght@0,300;0,400;0,500;0,600;1,300&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="assets/overview/assets/styles.css">
 <link rel="stylesheet" href="assets/catalog.css">
+<script>if (localStorage.getItem('ds-luz') === 'clara') document.documentElement.classList.add('clara')</script>
 </head>
 <body class="catalogo">
 <svg width="0" height="0" class="sprite" aria-hidden="true">
@@ -42,7 +43,8 @@
 <nav class="cat-nav">
   <div class="marca"><svg class="ic"><use href="#i-estrela"/></svg><span>Editor</span></div>
   <div class="cat-abas"><a class="ativo" href="#overview">Overview</a><a href="#components">Components</a></div>
-  <a class="cat-tema" href="../design-system.html">Tema claro</a>
+  <div class="cat-luz" role="group" aria-label="Luz"><button data-luz="escuro">Escuro</button><button data-luz="clara">Claro</button></div>
+  <a class="cat-tema" href="../design-system.html">Claro v2</a>
 </nav>
 <main class="cat-area">
   <iframe id="overview" src="assets/overview/index.html" title="Overview"></iframe>

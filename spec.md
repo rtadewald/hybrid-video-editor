@@ -235,6 +235,8 @@ Calibragem · Lixeira.**
   `.neo` e só lê tokens; `<html class="neo escuro">` ou `<html class="neo clara">` dão os valores.
 - ✅ **Seletor de temas** (17/12): o botão ao lado de recolher a lateral abre os temas já feitos (Escuro, Claro e o
   Claro v2, o primeiro, sem classe), guardado no navegador (`app/src/tema.ts`). Tema novo entra na lista de lá.
+- ✅ **Design system das duas luzes** (18/12): `ds/escuro/` tem o seletor Escuro | Claro no topo (a Overview e os
+  componentes trocam juntos). Cadastrado no Neo Stitch como **EDT-095** (projeto editor-24, saindo da EDT-083).
 - ✅ **Acentos que marcam, não enfeitam** (17/12; os cartões em degradê com números saíram): **laranja** = onde se está
   (a etapa ativa, a cena e a palavra sob a agulha, a agulha, o comentário pendente, o Claude editando); **verde** = o
   que está escolhido ou feito (a opção escolhida, a entrada escolhida, o comentário aplicado, o que o criador mudou).

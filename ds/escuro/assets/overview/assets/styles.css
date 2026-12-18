@@ -240,3 +240,62 @@ kbd{font-family:inherit;font-size:11px;font-weight:500;color:var(--escuro-tx);he
 @keyframes surge{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
 @keyframes surge-bloco{from{opacity:0;translate:0 10px;filter:blur(3px)}to{opacity:1;translate:0 0;filter:none}}
 @media (prefers-reduced-motion:reduce){.surge,.sub-surge{opacity:1}.entra{animation:none}.ponto.vivo{animation:none}}
+
+/* ================================================================ A LUZ CLARA (<html class="clara">, 17/12)
+   O mesmo desenho em papel quente: os tokens trocam de valor e as poucas cores fixas acima ganham o par claro.
+   É a luz "Claro" do app (app/src/tema.css); a escura continua sendo o padrão. */
+html.clara{
+  --fundo-1:#f5f3f0; --fundo-2:#e8e4df;
+  --painel:rgba(255,255,255,.8); --painel-borda:rgba(60,40,30,.08);
+  --linha:rgba(60,40,30,.03); --linha-borda:rgba(60,40,30,.075); --branco:#1d1a18;
+  --tinta:#1d1a18; --cinza:#78716b; --suave:#a8a19b;
+  --escuro:#1d1a18; --escuro-2:rgba(60,40,30,.05); --escuro-tx:#4a4440;
+  --acento:#e0612c; --acento-claro:rgba(224,97,44,.1); --acento-anel:rgba(224,97,44,.3);
+  --vidro:
+    radial-gradient(55% 45% at 8% 0%,rgba(236,120,80,.26) 0%,rgba(236,120,80,0) 100%),
+    radial-gradient(40% 40% at 36% 4%,rgba(240,160,120,.18) 0%,rgba(240,160,120,0) 100%),
+    radial-gradient(45% 60% at 100% 100%,rgba(230,130,95,.16) 0%,rgba(230,130,95,0) 100%),
+    linear-gradient(180deg,rgba(255,250,247,.92) 0%,rgba(255,253,251,.86) 60%,rgba(255,255,255,.84) 100%);
+  --vidro-borda:linear-gradient(160deg,rgba(226,110,70,.6) 0%,rgba(232,140,100,.28) 30%,rgba(255,255,255,.8) 60%,rgba(226,120,80,.3) 100%);
+  --pontos:radial-gradient(circle,rgba(60,40,30,.11) 1px,transparent 1.4px) 0 0/22px 22px;
+}
+.clara .fundo{background:radial-gradient(70% 60% at 50% 45%,rgba(255,255,255,.7) 0%,rgba(255,255,255,0) 100%),linear-gradient(180deg,var(--fundo-1) 0%,var(--fundo-2) 100%)}
+.clara .fundo::after{opacity:.035}
+.clara .fosco,.clara .lateral,.clara .abas,.clara .previa,.clara .tempo-p,.clara .redondo,.clara .versao{box-shadow:inset 0 1px 0 rgba(255,255,255,.95),0 14px 34px rgba(80,50,30,.08)}
+.clara .recolher:hover,.clara .menu-item:hover,.clara .abas button:hover{background:rgba(60,40,30,.045)}
+.clara .menu-item .ic{color:#857e78}
+.clara .menu-item.ativo{background:linear-gradient(180deg,#fff,rgba(255,255,255,.75));border-color:rgba(60,40,30,.15);box-shadow:inset 0 1px 0 #fff,0 6px 16px rgba(80,50,30,.1)}
+.clara .abas button.ativa,.clara .opcao.ativa b,.clara .bl.ativa b{color:#fff}
+.clara .abertos{border-left-color:rgba(60,40,30,.12)}
+.clara .sep{background:rgba(60,40,30,.08)}
+.clara .redondo:hover{border-color:rgba(60,40,30,.16)}
+.clara .btn-vidro{color:#fff;background:radial-gradient(90% 140% at 0% 0%,rgba(255,150,100,.9),rgba(255,150,100,0) 70%),linear-gradient(180deg,#e06a38,#c24f28);box-shadow:inset 0 1px 0 rgba(255,200,170,.35),0 8px 22px rgba(194,79,40,.28)}
+.clara .tocar{background:#1d1a18;border-color:transparent;color:#fff}
+.clara .vel,.clara .opcao,.clara .com,.clara .campo,.clara .esq,.clara .bl{background:rgba(60,40,30,.04)}
+.clara .opcao:hover,.clara .com:hover{background:rgba(60,40,30,.07)}
+.clara input[type=range]{background:linear-gradient(90deg,var(--acento) 0 var(--v,50%),rgba(60,40,30,.12) var(--v,50%))}
+.clara input[type=range]::-webkit-slider-thumb{background:#fff;box-shadow:0 1px 4px rgba(0,0,0,.35)}
+.clara .vidro{box-shadow:0 0 0 1px rgba(60,40,30,.04),0 30px 70px rgba(90,50,30,.12),0 0 90px rgba(230,120,80,.12)}
+.clara .setas .redondo{background:rgba(255,255,255,.75);border-color:var(--linha-borda)}
+.clara .opcao img{box-shadow:0 2px 8px rgba(60,40,30,.18)}
+.clara .esq,.clara .d-caixa i{border-color:rgba(60,40,30,.12)}
+.clara .d-5050{background:linear-gradient(rgba(60,40,30,.14),rgba(60,40,30,.14)) 50% 0/1px 100% no-repeat,linear-gradient(rgba(60,40,30,.14),rgba(60,40,30,.14)) 0 48%/100% 1px no-repeat,rgba(60,40,30,.04)}
+.clara .d-7030{background:linear-gradient(rgba(60,40,30,.16),rgba(60,40,30,.16)) 0 64%/100% 1px no-repeat,rgba(60,40,30,.04)}
+.clara .disp:hover .esq,.clara .campo:hover,.clara .bl:hover{border-color:rgba(60,40,30,.2)}
+.clara .disp.ativa .esq{border-color:#d0683a;box-shadow:0 0 0 1px rgba(208,104,58,.3),0 0 16px rgba(224,112,63,.18)}
+.clara .com.feito{background:linear-gradient(100deg,rgba(224,112,63,.16),rgba(60,40,30,.03) 70%);border-color:rgba(220,130,95,.3)}
+.clara .check{border-color:rgba(60,40,30,.25)}
+.clara .com.feito .check{border-color:#c0592f;background:#c0592f;color:#fff}
+.clara .escrever{background:#fff}
+.clara .escrever button{background:rgba(60,40,30,.05);border-color:rgba(60,40,30,.08)}
+.clara .atalhos{border-bottom-color:rgba(60,40,30,.07)}
+.clara kbd{background:#fff;border-color:rgba(60,40,30,.1)}
+.clara .rotulos{border-right-color:rgba(60,40,30,.06)}
+.clara .bl{border-color:rgba(60,40,30,.08)}
+.clara .f-fala rect{fill:#aaa39d}
+.clara .som{background:rgba(60,40,30,.05);border-color:rgba(60,40,30,.08)}
+.clara .trilha{background:rgba(122,104,140,.12);border-color:rgba(122,104,140,.16)}
+.clara .agulha{background:#1d1a18;box-shadow:0 0 8px rgba(0,0,0,.15)}
+.clara .agulha::after{background:#1d1a18}
+.clara .agulha b{color:#1d1a18}
+.clara .opcao.ativa,.clara .bl.ativa{background:var(--grad-cobre)}
