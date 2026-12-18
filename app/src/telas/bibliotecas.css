@@ -216,3 +216,13 @@ button.item{text-align:left}
 .ex-corpo.deitado .ex-video .quadro{flex:none;width:100%;aspect-ratio:16/9}
 .ex-corpo.deitado .ex-video video{position:absolute;inset:0;object-fit:contain}
 .projeto .capa .duracao{position:absolute;right:8px;bottom:8px;padding:2px 7px;border-radius:8px;background:rgba(0,0,0,.6);color:#fff;font-size:11.5px;font-variant-numeric:tabular-nums}
+.ex-trecho header .editar{margin-left:auto;height:26px;padding:0 10px;font-size:11.5px}
+.ex-trecho header .quando{margin-left:0}
+.md-editando{display:flex;flex-direction:column;gap:8px;background:color-mix(in srgb,var(--tinta) 5%,transparent);border-color:color-mix(in srgb,var(--tinta) 10%,transparent)}
+.md-editando select,.md-editando textarea,.ed-enriquecimento input,.ed-enriquecimento textarea{width:100%;font:inherit;font-size:13px;line-height:1.45;resize:vertical}
+.ed-enriquecimento{display:flex;flex-direction:column;gap:10px}
+.ed-campo{display:flex;flex-direction:column;gap:4px}
+.ed-campo span{font-size:11.5px;color:var(--cinza)}
+.ed-botoes{display:flex;justify-content:flex-end;gap:8px}
+.ed-erro{margin:0;color:#e5533d;font-size:12.5px}
+.md-editando textarea,.ed-enriquecimento textarea{height:auto;min-height:88px;padding-top:8px;padding-bottom:8px}

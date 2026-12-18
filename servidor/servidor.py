@@ -514,6 +514,42 @@ def enviar_para_calibragem(h) -> dict:
     return {'ok': True}
 
 
+_CAMPOS_CENA = {'disposicao': str, 'aparece': str, 'insert': str, 'midias': list, 'motion': str, 'preset': str,
+                'entrada': str, 'destaque': str, 'sons': str, 'texto_na_tela': list}
+
+
+def editar_cena_exemplo(id: str, n: str, corpo: dict) -> dict:
+    """O criador corrige uma cena de um exemplo na Calibragem: grava, marca `editado` (a reescrita automática do "o que
+    inserir" não passa por cima) e refaz o `usado` e o roteiro.md."""
+    arq = BIBLIOTECA / 'exemplos' / f'{id}.json'
+    e = ler_json(arq)
+    if not e:
+        raise Erro('Exemplo não encontrado', 404)
+    cena = next((c for c in e.get('cenas', []) if str(c.get('n')) == n), None)
+    if not cena:
+        raise Erro('Cena não encontrada', 404)
+    disps = {d['id'] for d in catalogo()['formatos']['9:16']['disposicoes']}
+    for k, v in corpo.items():
+        if k not in _CAMPOS_CENA:
+            raise Recusa(f'O campo {k} não se edita aqui.')
+        if v in (None, '', []):
+            cena.pop(k, None)
+            continue
+        if not isinstance(v, _CAMPOS_CENA[k]):
+            raise Recusa(f'{k}: formato errado.')
+        if k == 'disposicao' and v not in disps:
+            raise Recusa(f'Disposição desconhecida: {v}.')
+        cena[k] = [str(x).strip() for x in v if str(x).strip()] if isinstance(v, list) else v.strip()
+    cena['editado'] = True
+    gravar_json(arq, e)
+    import importlib.util
+    spec = importlib.util.spec_from_file_location('calibragem_ferramenta', CALIBRAGEM)
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    mod.roteiro(id)
+    return {'ok': True}
+
+
 def tentar_decupar(id: str) -> dict:
     if not (BIBLIOTECA / 'exemplos' / f'{id}.json').exists():
         raise Erro('Exemplo não encontrado', 404)
@@ -692,6 +728,7 @@ rota('GET', '/api/luts')(lambda h: luts())
 rota('GET', '/api/calibragem')(lambda h: calibragem())
 rota('POST', '/api/calibragem/enviar')(enviar_para_calibragem)
 rota('POST', f'/api/calibragem/{S}/tentar')(lambda h, i: tentar_decupar(i))
+rota('PATCH', f'/api/calibragem/{S}/cenas/{S}')(lambda h, i, n: editar_cena_exemplo(i, n, h.corpo()))
 rota('GET', '/api/lixeira')(lambda h: lixeira())
 rota('POST', f'/api/lixeira/{S}/restaurar')(lambda h, i: restaurar(i))
 rota('GET', '/api/contagens')(lambda h: contagens())

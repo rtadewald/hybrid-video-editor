@@ -78,7 +78,7 @@ export default function Calibragem() {
     <Grupo titulo="Categoria" valor={cat} onValor={setCat}
       opcoes={[['todas', 'Todas', exemplos.length], ...cats.map((c): [string, string, number] => [c, c, exemplos.filter((e) => (e.categoria ?? SEM) === c).length])]} />
   )
-  if (sel) return <ModalExemplo ex={sel} pagina onFechar={() => abrir(null)} />
+  if (sel) return <ModalExemplo ex={sel} pagina onFechar={() => abrir(null)} onMudou={recarregar} />
   return (
     <Biblioteca titulo="Calibragem" filtros={filtros} busca={busca} onBusca={setBusca}
       topo={<label className="btn-claro enviar-video"><Icone nome="mais" />Enviar vídeo
@@ -114,7 +114,14 @@ export default function Calibragem() {
 
 export const exemploDaRota = () => { const [r, id] = location.hash.slice(1).split('/'); return r === 'calibragem' && id ? decodeURIComponent(id) : null }
 
-function ModalExemplo({ ex, onFechar, pagina }: { ex: Exemplo; onFechar: () => void; pagina?: boolean }) {
+function ModalExemplo({ ex, onFechar, pagina, onMudou }: { ex: Exemplo; onFechar: () => void; pagina?: boolean; onMudou: () => Promise<void> | void }) {
+  // editar uma cena: a direção (duplo clique no bloco) ou o enriquecimento (Editar); grava no exemplo e refaz o roteiro
+  const [editando, setEditando] = useState<{ n: number; parte: 'direcao' | 'enriquecimento' } | null>(null)
+  const [erroEd, setErroEd] = useState('')
+  const salvar = (n: number, campos: Record<string, unknown>) =>
+    fetch(`/api/calibragem/${ex.id}/cenas/${n}`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(campos) })
+      .then(async (r) => { if (!r.ok) throw new Error((await r.json().catch(() => ({}))).erro ?? `erro ${r.status}`) })
+      .then(() => onMudou()).then(() => { setEditando(null); setErroEd('') }).catch((e) => setErroEd(String(e.message ?? e)))
   const video = useRef<HTMLVideoElement>(null)
   const roteiroRef = useRef<HTMLDivElement>(null)
   const pista = useRef<HTMLDivElement>(null)
@@ -142,6 +149,8 @@ function ModalExemplo({ ex, onFechar, pagina }: { ex: Exemplo; onFechar: () => v
   const alternar = () => { const v = video.current; if (!v) return; if (v.paused) v.play().catch(() => {}); else v.pause() }
   useEffect(() => {
     const tecla = (e: KeyboardEvent) => {
+      if ((e.target as HTMLElement)?.closest?.('input, textarea, select')) return
+      if (editando) { if (e.key === 'Escape') setEditando(null); return }
       if (e.key === 'Escape') onFechar()
       else if (e.key === ' ') { e.preventDefault(); alternar() }
       else if (e.key === 'ArrowRight') { e.preventDefault(); irCena(idx + 1) }
@@ -191,8 +200,11 @@ function ModalExemplo({ ex, onFechar, pagina }: { ex: Exemplo; onFechar: () => v
             <header><h3>Direção</h3>
             </header>
             <div className="md" ref={roteiroRef}>
-              {ex.cenas.map((c) => (
-                <div key={c.n} className={`md-bloco${c === atual ? ' md-agora' : ''}`} onClick={() => c.ini != null && ir(c.ini)}>
+              {ex.cenas.map((c) => editando?.n === c.n && editando.parte === 'direcao' ? (
+                <EditarDirecao key={c.n} c={c} erro={erroEd} onSalvar={(campos) => salvar(c.n, campos)} onCancelar={() => { setEditando(null); setErroEd('') }} />
+              ) : (
+                <div key={c.n} className={`md-bloco${c === atual ? ' md-agora' : ''}`} title="Duplo clique para editar"
+                  onClick={() => c.ini != null && ir(c.ini)} onDoubleClick={() => { video.current?.pause(); setEditando({ n: c.n, parte: 'direcao' }) }}>
                   <p className="md-dir">[<b>{DISP[c.disposicao ?? ''] ?? c.disposicao}</b>{c.aparece ? `: ${c.aparece}` : ''}]</p>
                   <p className="md-fala"><span className="md-tempo">{(c.ini ?? 0).toFixed(1)}s:</span> “{c.fala}”</p>
                 </div>
@@ -203,8 +215,13 @@ function ModalExemplo({ ex, onFechar, pagina }: { ex: Exemplo; onFechar: () => v
             <section className="ex-trecho">
               <header>
                 <h3>Enriquecimento</h3>
-                <span className="quando">Trecho {atual.n} · {(atual.duracao ?? 0).toFixed(1).replace('.', ',')} s</span>
+                <span className="quando">Trecho {atual.n}</span>
+                {!(editando?.n === atual.n && editando.parte === 'enriquecimento') &&
+                  <button className="btn-claro editar" onClick={() => { video.current?.pause(); setEditando({ n: atual.n, parte: 'enriquecimento' }) }}>Editar</button>}
               </header>
+              {editando?.n === atual.n && editando.parte === 'enriquecimento' ? (
+                <EditarEnriquecimento c={atual} erro={erroEd} onSalvar={(campos) => salvar(atual.n, campos)} onCancelar={() => { setEditando(null); setErroEd('') }} />
+              ) : <>
               {!!atual.usado?.length && <div className="ex-usados">{atual.usado.map((u) => { const m = midia.get(u.codigo); return (
                 <figure key={u.codigo}><Previa className="ex-midia" imagem={m?.imagem} video={m?.video} />
                   <figcaption>{m?.nome ?? u.nome ?? u.codigo} <Cod c={u.codigo} nome={m?.nome ?? u.nome} /></figcaption></figure>) })}</div>}
@@ -213,6 +230,7 @@ function ModalExemplo({ ex, onFechar, pagina }: { ex: Exemplo; onFechar: () => v
               {extras(atual).length
                 ? <dl className="ex-campos">{extras(atual, codCena(atual)).filter(([k]) => !(['Mídia usada', 'Motion usado', 'Preset'] as string[]).includes(k)).map(([k, v]) => <Fragment key={k}><dt>{k}</dt><dd>{k === 'Ref' ? <Cod c={v} nome={`trecho ${atual.n} de ${ex.nome}`} /> : v}</dd></Fragment>)}</dl>
                 : <p className="ex-vazio">Só ele na câmera: nada entrou na tela.</p>}
+              </>}
             </section>
           )}
         </div>
@@ -276,6 +294,60 @@ function ModalEnviar({ arquivo, categoria, onFechar, onEnviado }: { arquivo: Fil
             {progresso === null ? 'Decupar' : `Enviando ${Math.round(progresso * 100)}%`}</button>
         </div>
       </div>
+    </div>
+  )
+}
+
+// A direção de uma cena, editável: a disposição e o "o que inserir".
+function EditarDirecao({ c, erro, onSalvar, onCancelar }: { c: CenaEx; erro: string; onSalvar: (campos: Record<string, unknown>) => void; onCancelar: () => void }) {
+  const [disp, setDisp] = useState(c.disposicao ?? 'full-ator')
+  const [aparece, setAparece] = useState(c.aparece ?? '')
+  return (
+    <div className="md-bloco md-editando">
+      <select className="campo" value={disp} onChange={(e) => setDisp(e.target.value)}>
+        {Object.entries(DISP).map(([id, nome]) => <option key={id} value={id}>{nome}</option>)}
+      </select>
+      <textarea className="campo" rows={4} value={aparece} onChange={(e) => setAparece(e.target.value)} placeholder="O que inserir: o tipo de insert que cabe aqui e por quê" autoFocus />
+      <p className="md-fala"><span className="md-tempo">{(c.ini ?? 0).toFixed(1)}s:</span> “{c.fala}”</p>
+      {erro && <p className="ed-erro">{erro}</p>}
+      <div className="ed-botoes"><button className="btn-claro" onClick={onCancelar}>Cancelar</button>
+        <button className="btn-preto" onClick={() => onSalvar({ disposicao: disp, aparece })}>Salvar</button></div>
+    </div>
+  )
+}
+
+// O enriquecimento de uma cena, editável: a mídia ou o motion (códigos), o que aparece, o preset, a entrada, o destaque,
+// os sons e o texto na tela (um por linha).
+function EditarEnriquecimento({ c, erro, onSalvar, onCancelar }: { c: CenaEx; erro: string; onSalvar: (campos: Record<string, unknown>) => void; onCancelar: () => void }) {
+  const [v, setV] = useState({
+    midia: [...(c.midias ?? []), ...(c.motion ? [c.motion] : [])].join(', '), insert: c.insert ?? '', preset: c.preset ?? '',
+    entrada: c.entrada ?? '', destaque: c.destaque ?? '', sons: Array.isArray(c.sons) ? c.sons.join(', ') : c.sons ?? '',
+    texto: (c.texto_na_tela ?? []).join('\n'),
+  })
+  const campo = (k: keyof typeof v, rotulo: string, longo?: boolean, dica?: string) => (
+    <label className="ed-campo"><span>{rotulo}</span>
+      {longo ? <textarea className="campo" rows={3} value={v[k]} placeholder={dica} onChange={(e) => setV({ ...v, [k]: e.target.value })} />
+        : <input className="campo" value={v[k]} placeholder={dica} onChange={(e) => setV({ ...v, [k]: e.target.value })} />}
+    </label>
+  )
+  const mandar = () => {
+    const cods = v.midia.split(/[,\s]+/).map((x) => x.trim().toUpperCase()).filter(Boolean)
+    const motion = cods.find((x) => x.startsWith('MOT-'))
+    onSalvar({ midias: cods.filter((x) => !x.startsWith('MOT-')), motion: motion ?? '', insert: v.insert, preset: v.preset.trim().toUpperCase(),
+      entrada: v.entrada, destaque: v.destaque, sons: v.sons, texto_na_tela: v.texto.split('\n') })
+  }
+  return (
+    <div className="ed-enriquecimento">
+      {campo('midia', 'Mídia usada', false, 'BAN-733, MOT-01…')}
+      {campo('insert', 'O que aparece', true)}
+      {campo('preset', 'Preset', false, 'PRE-11')}
+      {campo('entrada', 'Transição de entrada')}
+      {campo('destaque', 'Destaque')}
+      {campo('sons', 'Som')}
+      {campo('texto', 'Texto na tela (um por linha)', true)}
+      {erro && <p className="ed-erro">{erro}</p>}
+      <div className="ed-botoes"><button className="btn-claro" onClick={onCancelar}>Cancelar</button>
+        <button className="btn-preto" onClick={mandar}>Salvar</button></div>
     </div>
   )
 }

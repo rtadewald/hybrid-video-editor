@@ -145,7 +145,7 @@ def inserir(id: str, forcar: bool = False) -> int:
         print(f'  {id}: {min(k + LOTE, len(cenas))}/{len(cenas)}', flush=True)
     n = 0
     for c in cenas:
-        if c['n'] in novas:
+        if c['n'] in novas and not c.get('editado'):  # o que o criador corrigiu na Calibragem fica
             c.setdefault('aparece_antigo', c.get('aparece', ''))
             c['aparece'] = novas[c['n']]
             n += 1
