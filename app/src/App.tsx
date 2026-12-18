@@ -7,7 +7,7 @@ import Presets from './telas/Presets'
 import Motions from './telas/Motions'
 import Transicoes from './telas/Transicoes'
 import Sons from './telas/Sons'
-import Calibragem from './telas/Calibragem'
+import Calibragem, { exemploDaRota } from './telas/Calibragem'
 import Lixeira from './telas/Lixeira'
 import { aquecer, useApi } from './api'
 import { entrada } from './entrada'
@@ -31,7 +31,7 @@ type Claude = { estado: 'parado' | 'editando'; detalhe?: string; projeto?: strin
 type Resumo = { slug: string; nome: string }
 
 // os projetos abertos ficam no navegador (localStorage), como no 18
-const lerAbertos = (): string[] => { try { return [...new Set<string>(JSON.parse(localStorage.getItem('abertos') ?? '[]'))] } catch { return [] } }
+const lerAbertos = (chave = 'abertos'): string[] => { try { return [...new Set<string>(JSON.parse(localStorage.getItem(chave) ?? '[]'))] } catch { return [] } }
 
 const BIBLIOTECAS: Record<string, () => React.JSX.Element> = { projetos: Projetos, banco: Banco, presets: Presets, motions: Motions, transicoes: Transicoes, sons: Sons, calibragem: Calibragem, lixeira: Lixeira }
 
@@ -44,7 +44,16 @@ aquecer(['projetos', 'banco', 'catalogo', 'encaixe', 'presets', 'motions', 'tran
 export default function App() {
   const [tela, setTela] = useState(rota)
   const [slug, setSlug] = useState(() => slugDaRota() ?? lerAbertos()[0])
-  const [abertos, setAbertos] = useState(lerAbertos)
+  const [abertos, setAbertos] = useState(() => lerAbertos())
+  // os exemplos da Calibragem abertos (#calibragem/<id>) ficam embaixo de Calibragem, como os projetos
+  const [exAbertos, setExAbertos] = useState(() => lerAbertos('exemplos.abertos'))
+  const [exAtual, setExAtual] = useState(exemploDaRota)
+  const exemplos = useApi<{ id: string; nome: string }[]>('calibragem').dados
+  useEffect(() => { const ouvir = () => setExAtual(exemploDaRota()); addEventListener('hashchange', ouvir); return () => removeEventListener('hashchange', ouvir) }, [])
+  useEffect(() => { if (exAtual) setExAbertos((a) => (a.includes(exAtual) ? a : [...a, exAtual])) }, [exAtual])
+  useEffect(() => { localStorage.setItem('exemplos.abertos', JSON.stringify(exAbertos)) }, [exAbertos])
+  const nomeEx = (id: string) => exemplos?.find((e) => e.id === id)?.nome ?? id
+  const fecharEx = (id: string) => { setExAbertos((a) => a.filter((x) => x !== id)); if (id === exAtual) location.hash = 'calibragem' }
   const [recolhida, setRecolhida] = useState(() => localStorage.getItem('nav.recolhida') === '1')
   // o tema: os que já fizemos, num seletor na lateral (guardado no navegador); o escuro é o padrão
   const [tema, setTema] = useState<Tema>(lerTema)
@@ -122,9 +131,19 @@ export default function App() {
           const [id, rotulo, ic] = x
           return (
           <div key={id} className="nav-grupo">
-            <a href={`#${id}`} className={`nav-item${tela === id ? ' ativo' : ''}`} title={recolhida ? rotulo : undefined}>
+            <a href={`#${id}`} className={`nav-item${tela === id && !(id === 'calibragem' && exAtual) ? ' ativo' : ''}`} title={recolhida ? rotulo : undefined}>
               <Icone nome={ic} /><span>{rotulo}</span>
             </a>
+            {id === 'calibragem' && !recolhida && exAbertos.length > 0 && (
+              <div className="nav-abertos">
+                {exAbertos.map((x) => (
+                  <a key={x} href={`#calibragem/${encodeURIComponent(x)}`} className={`nav-projeto${tela === 'calibragem' && x === exAtual ? ' ativo' : ''}`}>
+                    <span>{nomeEx(x)}</span>
+                    <button aria-label="Fechar exemplo" onClick={(e) => { e.preventDefault(); fecharEx(x) }}><Icone nome="fechar" /></button>
+                  </a>
+                ))}
+              </div>
+            )}
             {id === 'projetos' && !recolhida && abertos.length > 0 && (
               <div className="nav-abertos">
                 {abertos.map((s) => (

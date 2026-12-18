@@ -202,3 +202,6 @@ button.item{text-align:left}
 .modal-enviar .pilulas{align-self:flex-start}
 .modal-enviar .erro{margin:4px 0 0;color:#c0392b;font-size:12.5px}
 .modal-enviar .botoes{display:flex;justify-content:flex-end;gap:8px;margin-top:10px}
+/* o exemplo aberto como página (no lugar da lista da Calibragem), não modal */
+.pagina-exemplo{height:100%;min-height:0;display:flex}
+.pagina-exemplo .modal-exemplo{width:100%;height:100%;max-height:none}

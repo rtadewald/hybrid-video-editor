@@ -63,7 +63,10 @@ export default function Calibragem() {
   }, [algumDecupando])
   const [cat, setCat] = useState('todas')
   const [busca, setBusca] = useState('')
-  const [aberto, setAberto] = useState<string | null>(null)
+  // o exemplo aberto é a rota (#calibragem/<id>): abre no lugar da lista, e a lateral lista os abertos (como os projetos)
+  const [aberto, setAberto] = useState<string | null>(exemploDaRota)
+  useEffect(() => { const ouvir = () => setAberto(exemploDaRota()); addEventListener('hashchange', ouvir); return () => removeEventListener('hashchange', ouvir) }, [])
+  const abrir = (id: string | null) => { location.hash = id ? `calibragem/${encodeURIComponent(id)}` : 'calibragem' }
   const cats = [...new Set(exemplos.map((e) => e.categoria ?? SEM))].sort()
   const itens = exemplos
     .filter((e) => cat === 'todas' || (e.categoria ?? SEM) === cat)
@@ -74,6 +77,7 @@ export default function Calibragem() {
     <Grupo titulo="Categoria" valor={cat} onValor={setCat}
       opcoes={[['todas', 'Todas', exemplos.length], ...cats.map((c): [string, string, number] => [c, c, exemplos.filter((e) => (e.categoria ?? SEM) === c).length])]} />
   )
+  if (sel) return <ModalExemplo ex={sel} pagina onFechar={() => abrir(null)} />
   return (
     <Biblioteca titulo="Calibragem" filtros={filtros} busca={busca} onBusca={setBusca}
       topo={<label className="btn-claro enviar-video"><Icone nome="mais" />Enviar vídeo
@@ -85,7 +89,7 @@ export default function Calibragem() {
             const a = e.analise
             const pronto = !a || a.estado === 'pronto'
             return (
-              <button key={e.id} className={`item projeto${pronto ? '' : ' em-analise'}`} onClick={() => pronto && setAberto(e.id)}>
+              <button key={e.id} className={`item projeto${pronto ? '' : ' em-analise'}`} onClick={() => pronto && abrir(e.id)}>
                 <span className="capa">
                   {e.miniatura && <img src={e.miniatura} alt="" loading="lazy" />}
                   {e.categoria && <span className="tag categoria">{e.categoria}</span>}
@@ -101,13 +105,14 @@ export default function Calibragem() {
           })}
         </div>
       )}
-      {sel && <ModalExemplo ex={sel} onFechar={() => setAberto(null)} />}
       {enviar && <ModalEnviar arquivo={enviar} categoria={cat === 'todas' ? 'Reels/Ad' : cat} onFechar={() => setEnviar(null)} onEnviado={() => { setEnviar(null); [1500, 4000, 8000].forEach((ms) => setTimeout(recarregar, ms)) }} />}
     </Biblioteca>
   )
 }
 
-function ModalExemplo({ ex, onFechar }: { ex: Exemplo; onFechar: () => void }) {
+export const exemploDaRota = () => { const [r, id] = location.hash.slice(1).split('/'); return r === 'calibragem' && id ? decodeURIComponent(id) : null }
+
+function ModalExemplo({ ex, onFechar, pagina }: { ex: Exemplo; onFechar: () => void; pagina?: boolean }) {
   const video = useRef<HTMLVideoElement>(null)
   const roteiroRef = useRef<HTMLDivElement>(null)
   const pista = useRef<HTMLDivElement>(null)
@@ -153,14 +158,14 @@ function ModalExemplo({ ex, onFechar }: { ex: Exemplo; onFechar: () => void }) {
   const codCena = (c: CenaEx) => ex.codigo ? `${ex.codigo}·p${c.n}` : undefined
 
   return (
-    <div className="modal-fundo" onClick={onFechar}>
+    <div className={pagina ? 'pagina-exemplo' : 'modal-fundo'} onClick={pagina ? undefined : onFechar}>
       <div className="painel modal-exemplo" onClick={(e) => e.stopPropagation()}>
         <header className="ex-topo">
           {ex.categoria && <span className="tag categoria">{ex.categoria}</span>}
           <h2>{ex.nome}</h2>
           <Cod c={ex.codigo} nome={ex.nome} />
           <span className="sub">{ex.cenas.length} cenas · {tempo(dur)}</span>
-          <button className="icone-btn" title="Fechar (Esc)" onClick={onFechar}><Icone nome="fechar" /></button>
+          <button className="icone-btn" title={pagina ? 'Voltar à lista (Esc)' : 'Fechar (Esc)'} onClick={onFechar}><Icone nome="fechar" /></button>
         </header>
         <div className="ex-corpo">
           <div className="ex-video">
