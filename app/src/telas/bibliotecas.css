@@ -206,3 +206,12 @@ button.item{text-align:left}
 /* o exemplo aberto como página (no lugar da lista da Calibragem), não modal */
 .pagina-exemplo{height:100%;min-height:0;display:flex}
 .pagina-exemplo .modal-exemplo{width:100%;height:100%;max-height:none}
+.ex-usados{display:flex;flex-direction:column;gap:10px}
+.ex-usados figure{margin:0;display:flex;flex-direction:column;gap:6px}
+.ex-midia{position:relative;display:block;width:100%;aspect-ratio:16/9;border-radius:12px;overflow:hidden;background:#161616}
+.ex-midia img,.ex-midia video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.ex-usados figcaption{font-size:12px;line-height:1.35;color:var(--cinza)}
+.ex-preset{width:140px}
+.ex-corpo.deitado{grid-template-columns:minmax(0,1.7fr) minmax(220px,1fr) minmax(180px,.7fr)}
+.ex-corpo.deitado .ex-video .quadro{flex:none;width:100%;aspect-ratio:16/9}
+.ex-corpo.deitado .ex-video video{object-fit:contain}

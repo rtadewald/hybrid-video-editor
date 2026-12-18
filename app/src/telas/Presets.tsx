@@ -8,7 +8,7 @@ import Biblioteca, { Aviso, Grupo, casa, Cod } from './Biblioteca'
 type Pose = { dx?: number; dy?: number; escala?: number; altura?: number; rot?: number; opacidade?: number; desfoque?: number }
 type Card = { inicio_frac?: number; fim_frac?: number | null; repouso: { cx: number; cy: number; w: number; h: number; rot?: number; raio?: number; z?: number }; entrada?: { duracao?: number; de?: Pose } | null; saida?: { duracao?: number; para?: Pose } | null }
 type Receita = { formato?: string; duracao_ref?: number; cards?: Card[] }
-type Preset = { codigo: string; id: string; nome: string; descricao?: string; formato?: string; receita?: Receita; previa?: string }
+export type Preset = { codigo: string; id: string; nome: string; descricao?: string; formato?: string; receita?: Receita; previa?: string }
 type Disposicao = { id: string; nome: string; o_que_e?: string; ator?: boolean; aceita?: string[] }
 type Catalogo = { formatos: Record<string, { disposicoes: Disposicao[] }> }
 type Linha = { disposicao?: string; formato?: string; formato_midia?: string; quantas?: number; padrao?: string | null; permitidos: string[]; saida?: string }
@@ -135,7 +135,7 @@ export default function Presets() {
   )
 }
 
-function CartaoPreset({ p, codigo, padrao, fora, acoes, ator }: { p?: Preset; codigo: string; padrao?: boolean; fora?: boolean; acoes?: ReactNode; ator: number }) {
+export function CartaoPreset({ p, codigo, padrao, fora, acoes, ator }: { p?: Preset; codigo: string; padrao?: boolean; fora?: boolean; acoes?: ReactNode; ator: number }) {
   // a ref (o trecho do vídeo de onde o preset saiu) parada no quadro do meio; ao passar o mouse, o mock da receita
   // anima por cima, do começo. Sem ref, o mock fica à vista e só anima no mouse.
   const [sobre, setSobre] = useState(false)

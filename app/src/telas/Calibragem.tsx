@@ -2,7 +2,8 @@ import { Fragment, useEffect, useMemo, useRef, useState } from 'react'
 import Icone from '../Icone'
 import { ler, useApi } from '../api'
 import { tempo } from '../projeto'
-import Biblioteca, { Aviso, Cod, Grupo, casa } from './Biblioteca'
+import Biblioteca, { Aviso, Cod, Grupo, Previa, casa } from './Biblioteca'
+import { CartaoPreset, type Preset } from './Presets'
 
 // Calibragem (spec §5): os vídeos aprovados que ensinam a direção, como no 18/19. Os filtros são as categorias; os
 // vídeos, cartões com a capa 9:16 (como os projetos). O clique abre o vídeo num modal: o vídeo à esquerda, o trecho sob
@@ -119,6 +120,13 @@ function ModalExemplo({ ex, onFechar, pagina }: { ex: Exemplo; onFechar: () => v
   const [t, setT] = useState(0)
   const [tocando, setTocando] = useState(false)
   const [palavras, setPalavras] = useState<Palavra[]>([])
+  const [deitado, setDeitado] = useState(false)  // vídeo 16:9: o quadro deita e a coluna dele cresce
+  const banco = useApi<{ codigo: string; nome: string; miniatura?: string; url?: string }[]>('banco').dados
+  const motions = useApi<{ codigo: string; nome: string; previa?: string }[]>('motions').dados
+  const presets = useApi<Preset[]>('presets').dados
+  const midia = useMemo(() => new Map<string, { nome: string; imagem?: string; video?: string }>([
+    ...(banco ?? []).map((b) => [b.codigo, { nome: b.nome, imagem: b.miniatura, video: b.url }] as const),
+    ...(motions ?? []).map((m) => [m.codigo, { nome: m.nome, video: m.previa }] as const)]), [banco, motions])
   const dur = ex.duracao || ex.cenas[ex.cenas.length - 1]?.fim || 1
   // a linha do tempo abre mostrando ~40 s por tela (os rótulos das cenas legíveis); ⌘+roda aproxima ou afasta
   const [zoom, setZoom] = useState(() => Math.max(1, dur / 40))
@@ -165,10 +173,11 @@ function ModalExemplo({ ex, onFechar, pagina }: { ex: Exemplo; onFechar: () => v
           <span className="sub">{ex.cenas.length} cenas · {tempo(dur)}</span>
           <button className="icone-btn" title={pagina ? 'Voltar à lista (Esc)' : 'Fechar (Esc)'} onClick={onFechar}><Icone nome="fechar" /></button>
         </header>
-        <div className="ex-corpo">
+        <div className={`ex-corpo${deitado ? ' deitado' : ''}`}>
           <div className="ex-video">
             <div className="quadro" onClick={alternar}>
-              <video ref={video} src={ex.video} playsInline onTimeUpdate={(e) => setT(e.currentTarget.currentTime)} onPlay={() => setTocando(true)} onPause={() => setTocando(false)} />
+              <video ref={video} src={ex.video} playsInline onTimeUpdate={(e) => setT(e.currentTarget.currentTime)} onPlay={() => setTocando(true)} onPause={() => setTocando(false)}
+                onLoadedMetadata={(e) => setDeitado(e.currentTarget.videoWidth > e.currentTarget.videoHeight)} />
               {!tocando && <span className="ex-play"><Icone nome="tocar" /></span>}
             </div>
             <div className="ex-controle">
@@ -196,8 +205,13 @@ function ModalExemplo({ ex, onFechar, pagina }: { ex: Exemplo; onFechar: () => v
                 <h3>Enriquecimento</h3>
                 <span className="quando">Trecho {atual.n} · {(atual.duracao ?? 0).toFixed(1).replace('.', ',')} s</span>
               </header>
+              {!!atual.usado?.length && <div className="ex-usados">{atual.usado.map((u) => { const m = midia.get(u.codigo); return (
+                <figure key={u.codigo}><Previa className="ex-midia" imagem={m?.imagem} video={m?.video} />
+                  <figcaption>{m?.nome ?? u.nome ?? u.codigo} <Cod c={u.codigo} nome={m?.nome ?? u.nome} /></figcaption></figure>) })}</div>}
+              {atual.preset && <div className="ex-preset"><CartaoPreset p={presets?.find((p) => p.codigo === atual.preset)} codigo={atual.preset}
+                ator={atual.disposicao === 'dividida-50-50' ? 0.5 : atual.disposicao === 'dividida-70-30' ? 0.3 : 0} /></div>}
               {extras(atual).length
-                ? <dl className="ex-campos">{extras(atual, codCena(atual)).map(([k, v]) => <Fragment key={k}><dt>{k}</dt><dd>{k === 'Ref' ? <Cod c={v} nome={`trecho ${atual.n} de ${ex.nome}`} /> : v}</dd></Fragment>)}</dl>
+                ? <dl className="ex-campos">{extras(atual, codCena(atual)).filter(([k]) => !(['Mídia usada', 'Motion usado', 'Preset'] as string[]).includes(k)).map(([k, v]) => <Fragment key={k}><dt>{k}</dt><dd>{k === 'Ref' ? <Cod c={v} nome={`trecho ${atual.n} de ${ex.nome}`} /> : v}</dd></Fragment>)}</dl>
                 : <p className="ex-vazio">Só ele na câmera: nada entrou na tela.</p>}
             </section>
           )}
