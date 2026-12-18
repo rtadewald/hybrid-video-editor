@@ -5,14 +5,14 @@ import { cache } from './api'
 
 export type MidiaInfo = { codigo: string; nome: string; tipo: string; formato?: string; duracao?: number; miniatura?: string; url?: string }
 export type OpcaoInfo = { midias: MidiaInfo[]; motion: { codigo: string; nome: string; previa?: string } | null }
-export type Opcao = { midias?: string[]; motion?: string; campos?: Record<string, string>; tipo?: string; aparece?: string; disposicao?: string; nota?: string }
+export type Opcao = { midias?: string[]; motion?: string; campos?: Record<string, string>; aparece?: string; disposicao?: string; nota?: string }
 export type Cena = {
-  n: number; palavras: [string, string]; disposicao: string; tipo: string | null; aparece: string
+  n: number; palavras: [string, string]; disposicao: string; aparece: string
   opcoes: Opcao[]; escolhida: number
   encaixe: { preset: string | null; ajustes: Record<string, unknown> }
   enriquecimento: { entrada: string | null; sons: { som: string; palavra: string }[] }
   autor: 'claude' | 'criador'
-  efetiva?: { disposicao: string; tipo: string | null; aparece: string }
+  efetiva?: { disposicao: string; aparece: string }
   ini: number; fim: number; fala: string
   opcoes_info?: OpcaoInfo[]
   encaixe_linha?: { padrao: string; permitidos: string[] } | null

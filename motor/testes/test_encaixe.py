@@ -53,7 +53,7 @@ def test_midia_sem_formato_nao_e_conferida():
 
 def test_o_validador_recusa_a_midia_que_nao_cabe(pasta):
     p = Projeto(pasta, REG)
-    cena = {**cena_nova('w00000', 'w00002', 'dividida-70-30'), 'tipo': 'video-oficial', 'opcoes': [{'midias': ['BAN-R']}]}
+    cena = {**cena_nova('w00000', 'w00002', 'dividida-70-30'), 'opcoes': [{'midias': ['BAN-R']}]}
     e = validar_cenas({'cenas': [cena]}, p['projeto'], p['palavras'], registro=REG)
     assert len(e) == 1 and 'não cabe' in e[0]
     cena['disposicao'] = 'caixa'

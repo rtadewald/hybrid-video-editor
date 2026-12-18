@@ -144,7 +144,6 @@ function ModalExemplo({ ex, onFechar }: { ex: Exemplo; onFechar: () => void }) {
               </header>
               <div className="ex-chips">
                 <span className={`chip-disp d-${atual.disposicao}`}>{DISP[atual.disposicao ?? ''] ?? atual.disposicao}</span>
-                {atual.tipo && <span className="tag clara">{atual.tipo}</span>}
                 {atual.midias?.map((m) => <Cod key={m} c={m} />)}
                 {atual.motion && <Cod c={atual.motion} />}
                 {atual.preset && <Cod c={atual.preset} />}

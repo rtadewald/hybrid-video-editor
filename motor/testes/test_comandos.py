@@ -13,7 +13,7 @@ def ed(pasta, registro, tmp_path):
     direcao = tmp_path / 'direcao.json'
     direcao.write_text(json.dumps({'cenas': [
         {'palavras': ['w00000', 'w00002']},
-        {'palavras': ['w00003', 'w00005'], 'disposicao': 'dividida-70-30', 'tipo': 'video-oficial', 'aparece': 'o agente abre o Mail'},
+        {'palavras': ['w00003', 'w00005'], 'disposicao': 'dividida-70-30', 'aparece': 'o agente abre o Mail'},
         {'palavras': ['w00008', 'w00011']}]}))
 
     def rodar(*args, autor='claude', a_pedido=False):
@@ -28,7 +28,7 @@ def cenas(pasta):
 
 def test_cenas_e_cena(ed):
     lista = ed('cenas').splitlines()
-    assert len(lista) == 3 and lista[1].startswith('#2 0:01,5–0:03,0 [Dividida 70/30 · vídeo oficial: sem mídia, o agente abre o Mail]')
+    assert len(lista) == 3 and lista[1].startswith('#2 0:01,5–0:03,0 [Dividida 70/30: o agente abre o Mail · sem mídia]')
     assert ed('cenas', '2-2').splitlines() == [lista[1]]
     assert 'fala: "p3 p4 p5"' in ed('cena', '2') and 'autor: claude' in ed('cena', '2')
 
@@ -36,12 +36,12 @@ def test_cenas_e_cena(ed):
 def test_comandos_mudam_a_cena(ed, pasta):
     assert 'BAN-001' in ed('cena', '2', 'midia', 'BAN-001')
     ed('cena', '2', 'opcao', '+BAN-002')
-    ed('cena', '2', 'opcao', '+MOT-01', 'tipo=motion', 'disposicao=motion-tela-cheia', 'texto=Skydive')
+    ed('cena', '2', 'opcao', '+MOT-01', 'disposicao=motion-tela-cheia', 'texto=Skydive')
     c = cenas(pasta)[1]
     assert c['opcoes'] == [{'midias': ['BAN-001']}, {'midias': ['BAN-002']},
-                           {'motion': 'MOT-01', 'tipo': 'motion', 'disposicao': 'motion-tela-cheia', 'campos': {'texto': 'Skydive'}}]
+                           {'motion': 'MOT-01', 'disposicao': 'motion-tela-cheia', 'campos': {'texto': 'Skydive'}}]
     assert c['escolhida'] == 0
-    assert '[Motion tela cheia · motion: MOT-01' in ed('cena', '2', 'opcao', '3')
+    assert '[Motion tela cheia: o agente abre o Mail · MOT-01' in ed('cena', '2', 'opcao', '3')
     ed('cena', '2', 'opcao', '-3')
     assert cenas(pasta)[1]['escolhida'] == 0 and len(cenas(pasta)[1]['opcoes']) == 2
     assert 'Dividida 50/50' in ed('cena', '2', 'disposicao', 'Dividida 50/50')  # pelo nome também
@@ -53,15 +53,16 @@ def test_comandos_mudam_a_cena(ed, pasta):
 
 
 def test_valor_fora_do_catalogo_e_recusado_com_as_opcoes(ed, pasta):
+    ed('cena', '2', 'midia', 'BAN-001')
     antes = cenas(pasta)
     n = len(historico(pasta))
     with pytest.raises(Recusa, match='dividida-50-50, dividida-70-30'):
         ed('cena', '2', 'disposicao', 'dividida-80-20')
-    with pytest.raises(Recusa, match='gravacao-de-tela, video-oficial'):
+    with pytest.raises(Recusa, match='tipo de insert saiu'):
         ed('cena', '2', 'tipo', 'gif')
     with pytest.raises(Recusa, match='BAN-…'):
         ed('cena', '2', 'midia', 'BAN-999')
-    with pytest.raises(Recusa, match='não aceita o tipo video-oficial'):
+    with pytest.raises(Recusa, match='não aceita mídia do banco'):
         ed('cena', '2', 'disposicao', 'motion-tela-cheia')
     with pytest.raises(Recusa, match='não tem insert'):
         ed('cena', '1', 'midia', 'BAN-001')
@@ -74,10 +75,10 @@ def test_valor_fora_do_catalogo_e_recusado_com_as_opcoes(ed, pasta):
 
 def test_full_ator_tira_o_insert_e_o_desfazer_devolve(ed, pasta):
     ed('cena', '2', 'midia', 'BAN-001')
-    assert 'saíram o tipo video-oficial e 1 opção' in ed('cena', '2', 'disposicao', 'full-ator')
-    assert cenas(pasta)[1]['opcoes'] == [] and cenas(pasta)[1]['tipo'] is None
+    assert 'saíram o que aparece e 1 opção' in ed('cena', '2', 'disposicao', 'full-ator')
+    assert cenas(pasta)[1]['opcoes'] == [] and cenas(pasta)[1]['aparece'] == ''
     ed('desfazer')
-    assert cenas(pasta)[1]['opcoes'] == [{'midias': ['BAN-001']}] and cenas(pasta)[1]['tipo'] == 'video-oficial'
+    assert cenas(pasta)[1]['opcoes'] == [{'midias': ['BAN-001']}] and cenas(pasta)[1]['aparece'] == 'o agente abre o Mail'
 
 
 def test_desfazer_passo_a_passo(ed, pasta):

@@ -29,7 +29,7 @@ Comments are tied to a word: use the word's ID, not the second. Each kind of req
 | asks about | step | commands |
 |---|---|---|
 | speech (cut, restore, repetition) | `02-cortes.md` | `cortes tirar` / `manter` |
-| disposição, tipo, what appears, scene boundaries | `03-direcao.md` | `cena N disposicao`, `tipo`, `aparece`, `inicio`, `dividir`, `juntar` |
+| disposição, what appears, scene boundaries | `03-direcao.md` | `cena N disposicao`, `aparece`, `inicio`, `dividir`, `juntar` |
 | wrong or missing media, another alternative | `04-inserts.md` | `cena N midia`, `opcao` |
 | preset, sound, entrance | `05-enriquecimento.md` | `cena N preset`, `som`, `entrada` |
 | motion | `06-motions.md` | `cena N motion` |

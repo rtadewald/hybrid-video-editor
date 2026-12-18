@@ -21,9 +21,9 @@ def test_projeto_preparado_e_valido(pasta, registro):
 
 def test_cenas_validas(pasta, registro):
     cenas = [_cena('w00000', 'w00002'),
-             _cena('w00003', 'w00005', disposicao='dividida-70-30', tipo='video-oficial', aparece='o agente abre o Mail',
-                   opcoes=[{'midias': ['BAN-001']}, {'midias': ['BAN-002.1']}, {'motion': 'MOT-01', 'tipo': 'motion', 'disposicao': 'motion-tela-cheia'}]),
-             _cena('w00008', 'w00011', disposicao='motion-tela-cheia', tipo='lettering', opcoes=[{'motion': 'MOT-01', 'campos': {'texto': 'Skydive'}}])]
+             _cena('w00003', 'w00005', disposicao='dividida-70-30', aparece='o agente abre o Mail',
+                   opcoes=[{'midias': ['BAN-001']}, {'midias': ['BAN-002.1']}, {'motion': 'MOT-01', 'disposicao': 'motion-tela-cheia'}]),
+             _cena('w00008', 'w00011', disposicao='motion-tela-cheia', opcoes=[{'motion': 'MOT-01', 'campos': {'texto': 'Skydive'}}])]
     assert _erros(pasta, registro, cenas) == []
 
 
@@ -32,33 +32,30 @@ def test_disposicao_fora_do_catalogo_diz_as_validas(pasta, registro):
     assert len(e) == 1 and 'dividida-80-20' in e[0] and 'dividida-70-30' in e[0] and 'full-ator' in e[0]
 
 
-def test_tipo_fora_do_catalogo(pasta, registro):
-    e = _erros(pasta, registro, [_cena('w00000', 'w00002', disposicao='caixa', tipo='gif')])
-    assert 'gif' in e[0] and 'video-oficial' in e[0]
-
-
 def test_full_ator_nao_tem_insert(pasta, registro):
-    e = _erros(pasta, registro, [_cena('w00000', 'w00002', tipo='video-oficial', opcoes=[{'midias': ['BAN-001']}])])
+    e = _erros(pasta, registro, [_cena('w00000', 'w00002', opcoes=[{'midias': ['BAN-001']}])])
     assert 'não tem insert' in e[0]
 
 
-def test_disposicao_que_nao_aceita_o_tipo(pasta, registro):
-    e = _erros(pasta, registro, [_cena('w00000', 'w00002', disposicao='insert-tela-cheia', tipo='lettering', opcoes=[{'motion': 'MOT-01'}])])
-    assert 'não aceita o tipo lettering' in e[0]
-    e = _erros(pasta, registro, [_cena('w00000', 'w00002', disposicao='motion-tela-cheia', tipo='video-oficial', opcoes=[{'midias': ['BAN-001']}])])
-    assert 'não aceita o tipo video-oficial' in e[0]
+def test_disposicao_que_nao_aceita_o_conteudo(pasta, registro):
+    e = _erros(pasta, registro, [_cena('w00000', 'w00002', disposicao='insert-tela-cheia', opcoes=[{'motion': 'MOT-01'}])])
+    assert 'não aceita um motion' in e[0]
+    e = _erros(pasta, registro, [_cena('w00000', 'w00002', disposicao='motion-tela-cheia', opcoes=[{'midias': ['BAN-001']}])])
+    assert 'não aceita mídia do banco' in e[0]
 
 
-def test_midia_em_tipo_de_motion_e_o_contrario(pasta, registro):
-    e = _erros(pasta, registro, [_cena('w00000', 'w00002', disposicao='caixa', tipo='lettering', opcoes=[{'midias': ['BAN-001']}])])
-    assert 'pede um motion' in e[0]
-    e = _erros(pasta, registro, [_cena('w00000', 'w00002', disposicao='caixa', tipo='video-oficial', opcoes=[{'motion': 'MOT-01'}])])
-    assert 'pede mídia do banco' in e[0]
+def test_midia_e_motion_juntos(pasta, registro):
+    e = _erros(pasta, registro, [_cena('w00000', 'w00002', disposicao='caixa', opcoes=[{'midias': ['BAN-001'], 'motion': 'MOT-01'}])])
+    assert 'não os dois' in e[0]
+
+
+def test_tipo_de_projeto_antigo_e_ignorado(pasta, registro):
+    assert _erros(pasta, registro, [_cena('w00000', 'w00002', disposicao='caixa', tipo='video-oficial', opcoes=[{'midias': ['BAN-001'], 'tipo': 'x'}])]) == []
 
 
 def test_codigo_que_nao_existe_ou_de_outro_tipo(pasta, registro):
     for codigo in ('BAN-999', 'MOT-01', 'banana'):
-        e = _erros(pasta, registro, [_cena('w00000', 'w00002', disposicao='caixa', tipo='video-oficial', opcoes=[{'midias': [codigo]}])])
+        e = _erros(pasta, registro, [_cena('w00000', 'w00002', disposicao='caixa', opcoes=[{'midias': [codigo]}])])
         assert codigo in e[0] and 'BAN-' in e[0]
     e = _erros(pasta, registro, [_cena('w00000', 'w00002', encaixe={'preset': 'PRE-99', 'ajustes': {}})])
     assert 'PRE-99' in e[0]
@@ -80,7 +77,7 @@ def test_palavras_das_cenas(pasta, registro):
 
 
 def test_escolhida_e_autor(pasta, registro):
-    e = _erros(pasta, registro, [_cena('w00000', 'w00002', disposicao='caixa', tipo='video-oficial', opcoes=[{'midias': ['BAN-001']}], escolhida=3)])
+    e = _erros(pasta, registro, [_cena('w00000', 'w00002', disposicao='caixa', opcoes=[{'midias': ['BAN-001']}], escolhida=3)])
     assert 'escolhida' in e[0]
     assert 'autor' in _erros(pasta, registro, [_cena('w00000', 'w00002', autor='gemini')])[0]
 
@@ -137,7 +134,7 @@ def test_centenas_de_cenas(tmp_path, registro):
     ws = [{'id': f'w{i:05d}', 'texto': 'p', 'inicio': i * 0.5, 'fim': i * 0.5 + 0.4} for i in range(3000)]
     proj = {'id': 'l', 'nome': 'l', 'formato': '9:16', 'saida': {'largura': 1080, 'altura': 1920}, 'estado': 'cortado',
             'fontes': [{'id': 'f1', 'papel': 'bruto', 'arquivo': 'x', 'duracao': 1500}]}
-    cenas = [_cena(ws[i]['id'], ws[i + 4]['id'], disposicao='caixa', tipo='video-oficial', opcoes=[{'midias': ['BAN-001']}, {'midias': ['BAN-002']}])
+    cenas = [_cena(ws[i]['id'], ws[i + 4]['id'], disposicao='caixa', opcoes=[{'midias': ['BAN-001']}, {'midias': ['BAN-002']}])
              for i in range(0, 3000, 5)]
     assert validar_cenas({'cenas': cenas}, proj, {'palavras': ws}, registro=registro) == []
     cortes = {'clipes': [{'id': 'c1', 'fonte': 'f1', 'inicio': 0, 'fim': 1500, 'palavra_ini': ws[0]['id'], 'palavra_fim': ws[-1]['id']}]}

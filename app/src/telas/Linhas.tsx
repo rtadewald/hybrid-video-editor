@@ -355,7 +355,7 @@ const X_FALA = 50, X_CENAS = 190, L_COMS = 30
 
 type PropsCenas = {
   cenas: Cena[]; palavras: Palavra[]; comentarios: Comentario[]; duracao: number; t: number; tocando: boolean; atual?: Cena
-  nomeDisp: (id: string) => string; nomeTipo: (id: string | null) => string; travado: boolean
+  nomeDisp: (id: string) => string; travado: boolean
   onIr: (t: number) => void; onInicio: (n: number, palavra: string) => void
 }
 
@@ -374,7 +374,7 @@ const BlocoRoteiro = memo(function BlocoRoteiro({ c, ws, t, ativa, completo, nom
   if (completo) {
     if (op?.midias?.length) extras.push(['Mídia usada', op.midias.join(', ')])
     else if (op?.motion) extras.push(['Motion usado', op.motion + (op.campos && Object.keys(op.campos).length ? ` (${Object.entries(op.campos).map(([k, v]) => `${k}: ${v}`).join(', ')})` : '')])
-    else if (ef.tipo) extras.push(['Mídia usada', 'nenhuma'])
+    else if (ef.disposicao !== 'full-ator') extras.push(['Mídia usada', 'nenhuma'])
     if (c.encaixe?.preset) extras.push(['Preset', c.encaixe.preset])
     if (c.enriquecimento?.entrada) extras.push(['Transição de entrada', c.enriquecimento.entrada])
     for (const s of c.enriquecimento?.sons ?? []) extras.push(['Som', `${s.som} em “${texto(s.palavra)}”`])
@@ -517,9 +517,9 @@ export function LinhaCenas(p: PropsCenas) {
               const ef = c.efetiva ?? c
               return (
                 <div key={c.n} className={`ld-cena d-${ef.disposicao}${c.n === p.atual?.n ? ' ativa' : ''}`} style={{ top: y(c.ini) + 1, height: Math.max(3, h - 2), left: X_CENAS, right: L_COMS + 8 }}
-                  onPointerDown={(e) => { e.stopPropagation(); p.onIr(c.ini) }} title={`${c.n} · ${p.nomeDisp(ef.disposicao)}${ef.tipo ? ` · ${p.nomeTipo(ef.tipo)}` : ''}\n${c.fala}`}>
+                  onPointerDown={(e) => { e.stopPropagation(); p.onIr(c.ini) }} title={`${c.n} · ${p.nomeDisp(ef.disposicao)}${ef.aparece ? ` · ${ef.aparece}` : ''}\n${c.fala}`}>
                   {h >= 16 && <b><span className="ld-num">{c.n}</span>{p.nomeDisp(ef.disposicao)}{c.autor === 'criador' && <i className="sua" title="Mudada por você" />}</b>}
-                  {h >= 34 && ef.tipo && <small>{p.nomeTipo(ef.tipo)}</small>}
+                  {h >= 34 && ef.aparece && <small>{ef.aparece}</small>}
                   {h >= 52 && ef.aparece && <em>{ef.aparece}</em>}
                 </div>
               )

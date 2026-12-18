@@ -13,19 +13,18 @@ from pathlib import Path
 from . import biblioteca, cortes as cortes_m
 from .base import BIBLIOTECA, Recusa, gravar_json, ler_json
 from .projeto import (Projeto, cena_nova, catalogo, desfazer, disposicoes, efetiva, historico, salvar_versao,
-                      tipos_de_insert, versoes, voltar_versao)
+                      versoes, voltar_versao)
 
 AJUDA = """ed <slug>                                  o resumo do projeto
 ed <slug> cenas [a-b]                      a lista resumida das cenas (ou só de a até b)
 ed <slug> cenas aplicar <arquivo.json>     a direção inteira de uma vez: {"cenas": [{"palavras": [ini, fim], "disposicao": …,
-                                           "tipo": …, "aparece": …, "opcoes": […]}, …]} (o que faltar recebe o padrão)
+                                           "aparece": …, "opcoes": […]}, …]} (o que faltar recebe o padrão)
 ed <slug> cena N                           uma cena inteira
 ed <slug> cena N disposicao <id>           full-ator, dividida-50-50, dividida-70-30, caixa, canto, insert-tela-cheia…
-ed <slug> cena N tipo <id|->               gravacao-de-tela, video-oficial, motion, lettering…
 ed <slug> cena N aparece "<texto>"         o que aparece no insert
 ed <slug> cena N midia BAN-… [BAN-…]       a mídia da opção escolhida (cria a primeira opção se não houver)
 ed <slug> cena N motion MOT-… [campo=valor …]
-ed <slug> cena N opcao +BAN-…|+MOT-… [tipo=… aparece="…" disposicao=… campo=valor]   uma alternativa
+ed <slug> cena N opcao +BAN-…|+MOT-… [aparece="…" disposicao=… campo=valor]   uma alternativa
 ed <slug> cena N opcao K | opcao -K        escolhe a opção K | tira a opção K
 ed <slug> cena N preset PRE-…|padrao       um dos permitidos da tabela de encaixe (biblioteca/encaixe.json)
 ed <slug> cena N entrada TRA-…|-           a transição de entrada (- = corte seco)
@@ -49,10 +48,10 @@ ed <slug> desfazer                         desfaz o último comando (repetir vol
 ed <slug> historico [n]
 ed <slug> versao salvar ["nota"] | versao listar | versao voltar N
 ed <slug> validar                          erros e pendências
-ed catalogo                                as disposições e os tipos de insert
+ed catalogo                                as disposições
 ed codigo <cód> [<cód> …]                  o que é um código citado (BAN, MOT, PRE, TRA, SOM, TRI, REF; cena de exemplo: REF-47·p3)
 Em qualquer comando: --autor criador (padrão: claude) · --a-pedido (o Claude mexe numa cena do criador porque um comentário pediu)"""
-CHAVES_DE_DIRECAO = ('tipo', 'aparece', 'disposicao', 'nota')
+CHAVES_DE_DIRECAO = ('aparece', 'disposicao', 'nota')
 
 
 # ---------------------------------------------------------------- miudezas
@@ -122,11 +121,11 @@ def _conteudo(o: dict) -> str:
 
 
 def _colchete(p: Projeto, cena: dict) -> str:
-    disps, tipos = disposicoes(p['projeto']['formato'], p.cat), tipos_de_insert(p.cat)
+    disps = disposicoes(p['projeto']['formato'], p.cat)
     ef = efetiva(cena)
     s = disps.get(ef['disposicao'], {}).get('nome', ef['disposicao'])
-    if ef['tipo']:
-        s += f' · {tipos[ef["tipo"]]["nome"]}: {_conteudo(ef)}' + (f', {ef["aparece"]}' if ef['aparece'] else '')
+    if disps.get(ef['disposicao'], {}).get('aceita'):
+        s += (f': {ef["aparece"]}' if ef['aparece'] else '') + f' · {_conteudo(ef)}'
     return f'[{s}]'
 
 
@@ -139,10 +138,10 @@ def linha_da_cena(p: Projeto, n: int, tempos: list | None = None) -> str:
 
 def cena_inteira(p: Projeto, n: int) -> str:
     cena = p['cenas']['cenas'][n - 1]
-    tipos = tipos_de_insert(p.cat)
+    tem_insert = bool(disposicoes(p['projeto']['formato'], p.cat).get(cena['disposicao'], {}).get('aceita'))
     out = [linha_da_cena(p, n).replace(f'"{_fala(p, cena, 70)}"', '').rstrip(),
            f'palavras: {cena["palavras"][0]}..{cena["palavras"][1]}', f'fala: "{_fala(p, cena)}"',
-           f'direção: {cena["disposicao"]} · {cena["tipo"] or "sem insert"}' + (f' · {cena["aparece"]}' if cena['aparece'] else '')]
+           f'direção: {cena["disposicao"]}' + (f' · {cena["aparece"]}' if cena['aparece'] else '')]
     for k, o in enumerate(cena['opcoes']):
         marca = '→' if k == cena['escolhida'] else ' '
         papel = 'recomendada' if k == 0 else f'alternativa {k}'
@@ -150,8 +149,8 @@ def cena_inteira(p: Projeto, n: int) -> str:
         desc = [biblioteca.descrever(m) for m in o.get('midias') or []] or ([biblioteca.descrever(o['motion'])] if o.get('motion') else ['sem mídia'])
         campos = f' {json.dumps(o["campos"], ensure_ascii=False)}' if o.get('campos') else ''
         out.append(f' {marca} opção {k + 1} ({papel}): {" + ".join(desc)}{campos}' + (f' [{outro}]' if outro else ''))
-    if not cena['opcoes'] and cena['tipo']:
-        out.append(f'   sem opções ainda ({tipos[cena["tipo"]]["nome"]})')
+    if not cena['opcoes'] and tem_insert:
+        out.append('   sem opções ainda')
     enc, enr = cena['encaixe'], cena['enriquecimento']
     out.append(f'encaixe: preset {enc.get("preset") or "padrão"}' + (f' · ajustes {json.dumps(enc["ajustes"], ensure_ascii=False)}' if enc.get('ajustes') else ''))
     sons = ', '.join(f'{s["som"]} em {s["palavra"]}' for s in enr.get('sons', [])) or '—'
@@ -171,9 +170,9 @@ def _escolhida(cena: dict) -> dict:
 
 
 def _direcao(p: Projeto, cena: dict, alvo: dict, pares: dict) -> None:
-    """`tipo=`, `aparece=`, `disposicao=` e `nota=` de um comando: vão para `alvo` (a cena ou uma opção), conferidos."""
+    """`aparece=`, `disposicao=` e `nota=` de um comando: vão para `alvo` (a cena ou uma opção), conferidos."""
     if 'tipo' in pares:
-        alvo['tipo'] = _achar(pares.pop('tipo'), tipos_de_insert(p.cat), 'O tipo de insert')
+        raise Recusa('O tipo de insert saiu: descreva o que aparece na tela em aparece="…".')
     if 'disposicao' in pares:
         alvo['disposicao'] = _achar(pares.pop('disposicao'), disposicoes(p['projeto']['formato'], p.cat), 'A disposição')
     for k in ('aparece', 'nota'):
@@ -207,7 +206,7 @@ def _cmd_cena(p: Projeto, n: int, args: list[str], autor: str) -> str:
     if not args:
         return cena_inteira(p, n)
     cena, cmd, resto = cenas[n - 1], args[0], args[1:]
-    disps, tipos = disposicoes(p['projeto']['formato'], p.cat), tipos_de_insert(p.cat)
+    disps = disposicoes(p['projeto']['formato'], p.cat)
     nota = ''
 
     def falta(o_que: str):
@@ -217,18 +216,12 @@ def _cmd_cena(p: Projeto, n: int, args: list[str], autor: str) -> str:
     if cmd == 'disposicao':
         falta('a disposição')
         cena['disposicao'] = _achar(' '.join(resto), disps, 'A disposição')
-        if not disps[cena['disposicao']]['aceita'] and (cena['tipo'] or cena['opcoes']):
-            nota = f'\n(a disposição não tem insert: saíram o tipo {cena["tipo"]} e {len(cena["opcoes"])} opção(ões); `desfazer` traz de volta)'
-            cena.update(tipo=None, aparece='', opcoes=[], escolhida=0)
+        if not disps[cena['disposicao']]['aceita'] and (cena['aparece'] or cena['opcoes']):
+            nota = f'\n(a disposição não tem insert: saíram o que aparece e {len(cena["opcoes"])} opção(ões); `desfazer` traz de volta)'
+            cena.update(aparece='', opcoes=[], escolhida=0)
+            cena.pop('tipo', None)
     elif cmd == 'tipo':
-        falta('o tipo')
-        cena['tipo'] = None if resto[0] == '-' else _achar(' '.join(resto), tipos, 'O tipo de insert')
-        fonte = tipos[cena['tipo']]['fonte'] if cena['tipo'] else None
-        fora = [o for o in cena['opcoes'] if 'tipo' not in o and ((o.get('midias') and fonte != 'midia') or (o.get('motion') and fonte != 'motion'))]
-        if fora:
-            cena['opcoes'] = [o for o in cena['opcoes'] if o not in fora]
-            cena['escolhida'] = 0
-            nota = f'\n(o tipo mudou de natureza: saíram {len(fora)} opção(ões) que não servem mais; `desfazer` traz de volta)'
+        raise Recusa('O tipo de insert saiu: descreva o que aparece na tela com `cena N aparece "…"`.')
     elif cmd == 'aparece':
         cena['aparece'] = ' '.join(resto)
     elif cmd in ('midia', 'motion'):
@@ -360,8 +353,6 @@ def texto_do_catalogo(cat: dict | None = None) -> str:
     for f, d in cat['formatos'].items():
         out.append(f'Disposições {f}:' + ('' if d['disposicoes'] else ' (ainda não definidas)'))
         out += [f'  {x["id"]:<20}{x["o_que_e"]}' + (f' · aceita {", ".join(x["aceita"])}' if x['aceita'] else '') for x in d['disposicoes']]
-    out.append('Tipos de insert:')
-    out += [f'  {t["id"]:<20}{t["nome"]} ({"mídia do banco, BAN-…" if t["fonte"] == "midia" else "motion, MOT-…"})' for t in cat['tipos_de_insert']]
     return '\n'.join(out)
 
 

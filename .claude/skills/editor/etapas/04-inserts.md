@@ -1,6 +1,6 @@
 # 04 · Inserts (phase 1: the media of each scene)
 
-Each scene with a tipo gets its media: a bank item (BAN) or a motion (MOT). It enters **parada, encaixada, em corte
+Each scene whose disposição takes an insert gets its media: a bank item (BAN) or a motion (MOT). It enters **parada, encaixada, em corte
 seco**: the encaixe comes from the default preset of the tabela de encaixe; you never set zoom or position. Work on each
 until it is "that's it", not the first one that will do.
 
@@ -9,7 +9,7 @@ uv run ferramentas/ed.py <slug> cena N                         # the scene: spee
 uv run ferramentas/ed.py <slug> cena N midia BAN-… [BAN-…]      # the recommended (creates option 1)
 uv run ferramentas/ed.py <slug> cena N motion MOT-… campo=valor # or a motion (fields: /api/motions → campos)
 uv run ferramentas/ed.py <slug> cena N opcao +BAN-… nota="…"    # an alternative
-uv run ferramentas/ed.py <slug> cena N opcao +MOT-… tipo=motion disposicao=motion-tela-cheia aparece="…" campo=valor
+uv run ferramentas/ed.py <slug> cena N opcao +MOT-… disposicao=motion-tela-cheia aparece="…" campo=valor
 uv run ferramentas/ed.py <slug> trava ligar "inserts 7/18"      # the progress, after each few scenes
 ```
 
@@ -17,7 +17,7 @@ uv run ferramentas/ed.py <slug> trava ligar "inserts 7/18"      # the progress, 
 
 Every scene whose media came from a search has **the recommended (applied) + 1 or 2 alternatives**, a click away in the
 preview. An alternative can be **another concept** (the recommended is a screen recording, the alternative a motion;
-then give it its own `tipo`, `aparece` and, if needed, `disposicao`). Where the media is obvious (his own recording, the
+then give it its own `aparece` and, if needed, `disposicao`). Where the media is obvious (his own recording, the
 official video of the thing named), only one. `opcao K` chooses, `opcao -K` removes.
 
 ## Finding codes

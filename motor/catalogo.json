@@ -18,16 +18,6 @@
    "disposicoes": []
   }
  },
- "tipos_de_insert": [
-  {"id": "gravacao-de-tela", "nome": "gravação de tela nossa", "fonte": "midia"},
-  {"id": "video-oficial", "nome": "vídeo oficial", "fonte": "midia"},
-  {"id": "video-da-comunidade", "nome": "vídeo da comunidade", "fonte": "midia"},
-  {"id": "pagina-ou-print", "nome": "página ou print", "fonte": "midia"},
-  {"id": "b-roll-do-criador", "nome": "b-roll do criador", "fonte": "midia"},
-  {"id": "b-roll-real", "nome": "b-roll real", "fonte": "midia"},
-  {"id": "motion", "nome": "motion", "fonte": "motion"},
-  {"id": "lettering", "nome": "lettering", "fonte": "motion"}
- ],
  "autores": ["claude", "criador"],
  "estados": ["preparado", "cortado", "inserts", "enriquecimento", "entregue", "aprovado"]
 }

@@ -23,7 +23,7 @@ are about to do that step.
 1. **Prepare** (`etapas/01-preparar.md`): project, transcript, proxy, face, clean voice. Then `ed <slug> trava ligar`.
 2. **Cuts** (`etapas/02-cortes.md`): the words that stay.
 3. **Phase 1 · Direction** (`etapas/03-direcao.md`): read the approved examples of the category in the **light view**
-   (fala, disposição, tipo, aparece/insert only), write the inserts layer, `ed <slug> cenas aplicar direcao.json`.
+   (fala, disposição, aparece/insert only), write the inserts layer, `ed <slug> cenas aplicar direcao.json`.
 4. **Phase 1 · Inserts** (`etapas/04-inserts.md`): the media of each scene (BAN/MOT), recommended + 1–2 alternatives,
    parada, encaixada, corte seco. A motion that doesn't exist yet: `etapas/06-motions.md`.
 5. **Phase 2 · Enrichment** (`etapas/05-enriquecimento.md`), only after every insert is placed: read the examples'

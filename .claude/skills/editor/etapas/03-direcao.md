@@ -12,12 +12,13 @@ uv run ferramentas/cortes.py ver <slug>        # the cut speech
 ## 1. Read the examples — the light view only
 
 Each example is `biblioteca/exemplos/<id>.json` (also `GET :8724/api/calibragem`), with `categoria` (`VSL` or
-`Reels/Ad`), the code REF-… (in `biblioteca/codigos.json`) and `cenas` [{n, fala, disposicao, tipo, aparece (what to
+`Reels/Ad`), the code REF-… (in `biblioteca/codigos.json`) and `cenas` [{n, fala, disposicao, aparece (what to
 insert: what appears and the effect), insert (the media actually used), midias, motion, preset, texto_na_tela, zoom_ator,
 camera, duracao, ini, fim}]; beside it, `exemplos/<id>/roteiro.md` (the same direction in running text). Category of the
 project → examples: `vsl` → `VSL`; facecam, voiceover, nativo, ad, cta → `Reels/Ad`.
 
-In the direction you read **only fala + disposição + tipo + aparece/insert** of each scene. Preset, sounds, entrance,
+In the direction you read **only fala + disposição + aparece/insert** of each scene (the examples still carry an old
+`tipo` label: ignore it). Preset, sounds, entrance,
 on-screen text and zoom are noise at this point: don't load them. Run this (from the 24's root; the category, then
 optional terms that filter by speech or intent — the kind of moment: `ferramenta`, `nome`, `prova`, `lista`, `preço`…):
 
@@ -32,7 +33,7 @@ for f in sorted(glob.glob('biblioteca/exemplos/*.json')):
         continue
     print(f"\n## {ref.get(i)} · {e['nome']}")
     for c in e['cenas']:
-        linha = (f"{ref.get(i)}·p{c['n']} [{c.get('disposicao')} · {c.get('tipo') or '—'}: {c.get('aparece') or '—'}"
+        linha = (f"{ref.get(i)}·p{c['n']} [{c.get('disposicao')}: {c.get('aparece') or '—'}"
                  f" | usado: {c.get('insert') or '—'}] \"{c['fala']}\"")
         if not termos or any(t in linha.lower() for t in termos):
             print(linha)
@@ -51,26 +52,33 @@ the why in a few words. **Invent only when nothing similar exists**, and say whi
 
 ## 3. Write the inserts layer, then apply it
 
-Think in the format of spec §3 (it is how you explain a scene to the creator):
+Think in the creator's format (the Direção tab of the app shows it exactly so; the time is where the speech starts):
 
 ```
-#1 [Canto · vídeo oficial: o agente abre o Mail e escreve o e-mail sozinho]
-"A OpenAI acabou de lançar uma IA que usa o seu computador mais rápido do que você."
-#2 [Full ator]
-"O nome dela é"
-#3 [Motion tela cheia · lettering: «Skydive»]
-"Skydive."
+[Canto: o filme oficial, o agente abre o Mail e escreve o e-mail sozinho]
+0.0s: "A OpenAI acabou de lançar uma IA que usa o seu computador mais rápido do que você."
+
+[Full ator]
+3.4s: "O nome dela é"
+
+[Motion tela cheia: o nome Skydive sozinho na tela]
+4.3s: "Skydive."
 ```
+
+There is **no insert category** (the old `tipo` — vídeo oficial, gravação de tela, lettering… — was dropped on
+2026-12-18 by the creator: "prefiro uma boa descrição do que deveria estar aparecendo na tela"). Everything the category
+said goes into `aparece`: the source and the moment (the official film, a community video, our screen recording, the
+page) as part of the description.
 
 and write it as `projetos/<slug>/direcao.json`:
 
 ```json
 {"cenas": [
- {"palavras": ["w00000", "w00012"], "disposicao": "canto", "tipo": "video-oficial",
-  "aparece": "o agente abre o Mail e escreve o e-mail sozinho",
+ {"palavras": ["w00000", "w00012"], "disposicao": "canto",
+  "aparece": "o filme oficial: o agente abre o Mail e escreve o e-mail sozinho",
   "opcoes": [{"midias": ["BAN-3265.6"], "nota": "como REF-47·p18: a ferramenta na tela, provando"}]},
  {"palavras": ["w00013", "w00015"], "disposicao": "full-ator"},
- {"palavras": ["w00016", "w00016"], "disposicao": "motion-tela-cheia", "tipo": "lettering",
+ {"palavras": ["w00016", "w00016"], "disposicao": "motion-tela-cheia",
   "aparece": "o nome Skydive sozinho na tela", "opcoes": [{"motion": "MOT-118", "campos": {"texto": "Skydive"}}]}
 ]}
 ```
@@ -80,15 +88,17 @@ uv run ferramentas/ed.py <slug> cenas aplicar projetos/<slug>/direcao.json
 uv run ferramentas/ed.py <slug> cenas          # check: every word covered, times, disposições
 ```
 
-- Scene keys: `palavras` [first, last] (in order, no overlap, covering the whole cut speech), `disposicao`, `tipo`,
+- Scene keys: `palavras` [first, last] (in order, no overlap, covering the whole cut speech), `disposicao`,
   `aparece`, `opcoes`. `opcoes` may stay empty here and be filled in `04-inserts.md`; `validar` lists what is missing.
-- `disposicao` and `tipo` come from `ed catalogo`. `full-ator` has no tipo and no option.
+- `disposicao` comes from `ed catalogo` (it says whether the scene takes a bank media, a motion or nothing).
+  `full-ator` has no `aparece` and no option.
 - `aparece` (PT-BR, he reads it): what happens on screen, concretely and in order — the exact material when you know it
   (the site, the screen, the moment of the film, the detail that matters), not the layout the disposição already says.
+  It is the whole direction of the scene: the creator reads only this line and the speech.
   Vague (`uma notícia sobre…`) becomes a search in the dark.
 - **Lettering and elements that carry content** (the tool's name, the follower's question) belong to this layer (a
-  `lettering` scene, MOT-118 `lettering-palavras`, the default). Tarja and decorative highlight belong to phase 2.
-- Fixing one scene afterwards: `cena N disposicao|tipo|aparece|palavras|inicio|dividir|juntar` (`ed ajuda`).
+  lettering scene, MOT-118 `lettering-palavras`, the default). Tarja and decorative highlight belong to phase 2.
+- Fixing one scene afterwards: `cena N disposicao|aparece|palavras|inicio|dividir|juntar` (`ed ajuda`).
 
 ## The disposições
 

@@ -45,7 +45,7 @@ const VINHETAS: [string, string][] = [['nenhuma', 'Nenhuma'], ['leve', 'Leve'], 
 const LIMPEZAS: [string, string][] = [['sem', 'Sem'], ['leve', 'Leve'], ['media', 'Média'], ['forte', 'Forte']]
 const CANAIS: [string, string][] = [['ator', 'Ator'], ['presets', 'Sons'], ['transicoes', 'Transições'], ['fundo', 'Trilha']]
 type Disposicao = { id: string; nome: string; aceita: string[] }
-type Catalogo = { formatos: Record<string, { disposicoes: Disposicao[] }>; tipos_de_insert: { id: string; nome: string }[] }
+type Catalogo = { formatos: Record<string, { disposicoes: Disposicao[] }> }
 type Midia = { codigo: string; nome: string; miniatura?: string }
 type Item = { codigo: string; nome: string }
 type Transicao = Item & { descricao?: string; url?: string; som?: { som: string } | null; efeito?: { tipo: string } }
@@ -267,7 +267,6 @@ export default function Editor({ slug }: { slug?: string | null }) {
 
   const pr = d.projeto
   const disps = Object.fromEntries((catalogo?.formatos[pr.formato ?? '9:16']?.disposicoes ?? []).map((x) => [x.id, x]))
-  const tipos = Object.fromEntries((catalogo?.tipos_de_insert ?? []).map((x) => [x.id, x.nome]))
   const nomePreset = Object.fromEntries((presets ?? []).map((x) => [x.codigo, x.nome]))
   const nomeTra = Object.fromEntries((transicoes ?? []).map((x) => [x.codigo, x.nome]))
   const nomeSom = Object.fromEntries(((sonsBib ?? []) as unknown as Item[]).map((x) => [x.codigo, x.nome]))
@@ -428,7 +427,7 @@ export default function Editor({ slug }: { slug?: string | null }) {
   )
   const fComs: Faixa = ['Comentários', coms.map((c) => <span key={c.id} className={`marco${c.resolvido ? ' feito' : ''}`} style={{ left: pct(c.t) }} title={c.texto}><Icone nome="comentario" /></span>), 'f-coms']
   const fCenas: Faixa = ['Cenas', cenas.map((c) => (
-    <span key={c.n} className={`seg d-${c.efetiva?.disposicao ?? c.disposicao}${c.n === atual?.n ? ' ativo' : ''}${c.tipo ? ' com-insert' : ''}`} style={{ left: pct(c.ini), width: `calc(${pct(c.fim - c.ini)} - 4px)` }}>{c.n}</span>
+    <span key={c.n} className={`seg d-${c.efetiva?.disposicao ?? c.disposicao}${c.n === atual?.n ? ' ativo' : ''}${disps[c.efetiva?.disposicao ?? c.disposicao]?.aceita?.length ? ' com-insert' : ''}`} style={{ left: pct(c.ini), width: `calc(${pct(c.fim - c.ini)} - 4px)` }}>{c.n}</span>
   )), 'f-cenas']
   const fFala = (rotulo = 'Fala'): Faixa => [rotulo, (
     <svg viewBox={`0 0 ${duracao || 1} 20`} preserveAspectRatio="none">
@@ -526,7 +525,7 @@ export default function Editor({ slug }: { slug?: string | null }) {
     <div className="editor e-direcao">
       {topo}
       <LinhaCenas cenas={cenas} palavras={d.palavras} comentarios={coms} duracao={duracao} t={t} tocando={tocando} atual={atual}
-        nomeDisp={nomeDisp} nomeTipo={(id) => (id ? tipos[id] ?? id : '')} travado={travado} onIr={ir}
+        nomeDisp={nomeDisp} travado={travado} onIr={ir}
         onInicio={(n, w) => cmd(['cena', n, 'inicio', w])} />
       <div className="centro">{video}</div>
       <aside className="painel lado" data-surge>
@@ -534,7 +533,6 @@ export default function Editor({ slug }: { slug?: string | null }) {
           {tituloCena()}
           <section>
             {pilulas('Disposição', Object.values(disps).map((x) => [x.id, x.nome]), atual.disposicao, (v) => cmd(['cena', atual.n, 'disposicao', v]))}
-            {pilulas('Insert', [['-', 'Só o ator'], ...Object.entries(tipos)], atual.tipo ?? '-', (v) => cmd(['cena', atual.n, 'tipo', v]))}
             <div className="bloco"><label className="rotulo">O que aparece</label>{editavel(`aparece-${atual.n}`, atual.aparece ?? '', (v) => cmd(['cena', atual.n, 'aparece', v]), true)}</div>
             <div className="botoes">
               <button className="btn-claro" onClick={() => vivo.current.repetir()}><Icone nome="tocar" />Ver a cena</button>
@@ -552,7 +550,7 @@ export default function Editor({ slug }: { slug?: string | null }) {
   if (etapa === 'inserts') {
     const colunas: [string, React.ReactNode][] = (() => {
       if (!atual) return []
-      if (!(atual.efetiva?.tipo ?? atual.tipo)) return [['Opções', <p className="sub">Esta cena é só o ator. Dê um insert a ela na Direção.</p>], ['Encaixe', null]]
+      if (!disps[atual.efetiva?.disposicao ?? atual.disposicao]?.aceita?.length) return [['Opções', <p className="sub">Esta cena é só o ator. Dê a ela uma disposição com insert na Direção.</p>], ['Encaixe', null]]
       const ctl = controlesDoAtor(atual.disposicao)
       const ator = ((atual.encaixe.ajustes ?? {}).ator ?? {}) as Ator
       const permitidos = atual.encaixe_linha?.permitidos ?? []

@@ -33,10 +33,6 @@ def disposicoes(formato: str, cat: dict | None = None) -> dict[str, dict]:
     return {d['id']: d for d in (cat['formatos'].get(formato) or {}).get('disposicoes', [])}
 
 
-def tipos_de_insert(cat: dict | None = None) -> dict[str, dict]:
-    return {t['id']: t for t in (cat or catalogo())['tipos_de_insert']}
-
-
 def _opcoes(validos) -> str:
     return ', '.join(validos) or '(nenhuma definida ainda)'
 
@@ -44,16 +40,16 @@ def _opcoes(validos) -> str:
 # ---------------------------------------------------------------- as cenas
 
 def cena_nova(ini: str, fim: str, disposicao: str = 'full-ator', autor: str = 'claude') -> dict:
-    return {'palavras': [ini, fim], 'disposicao': disposicao, 'tipo': None, 'aparece': '', 'opcoes': [], 'escolhida': 0,
+    return {'palavras': [ini, fim], 'disposicao': disposicao, 'aparece': '', 'opcoes': [], 'escolhida': 0,
             'encaixe': {'preset': None, 'ajustes': {}}, 'enriquecimento': {'entrada': None, 'sons': []}, 'autor': autor}
 
 
 def efetiva(cena: dict) -> dict:
     """A cena como ela vai para a tela: a opção escolhida por cima da direção (uma alternativa pode ser outro conceito,
-    com o seu tipo, o que aparece e até a disposição)."""
+    com o que aparece e até a disposição)."""
     ops = cena.get('opcoes') or []
     o = ops[cena.get('escolhida', 0)] if 0 <= cena.get('escolhida', 0) < len(ops) else {}
-    return {'disposicao': o.get('disposicao', cena['disposicao']), 'tipo': o.get('tipo', cena.get('tipo')),
+    return {'disposicao': o.get('disposicao', cena['disposicao']),
             'aparece': o.get('aparece', cena.get('aparece', '')), 'midias': o.get('midias') or [], 'motion': o.get('motion'),
             'campos': o.get('campos') or {}}
 
@@ -136,31 +132,30 @@ def validar_cortes(c: dict, palavras: dict) -> list[str]:
     return e
 
 
-def _validar_opcao(o, cena: dict, disps: dict, tipos: dict, registro) -> list[str]:
+def _validar_opcao(o, cena: dict, disps: dict, registro) -> list[str]:
+    """Uma opção é mídia do banco (`midias`, BAN-…) ou um motion (`motion` + `campos`); a disposição diz qual cabe.
+    (O antigo `tipo` de insert saiu em 2026-12-18: o que aparece na tela fica na descrição, `aparece`; um `tipo` que
+    ainda venha de um projeto antigo é ignorado.)"""
     if not isinstance(o, dict) or set(o) - CHAVES_DA_OPCAO:
-        return [f'opção com chave desconhecida: vale {_opcoes(sorted(CHAVES_DA_OPCAO))}']
+        return [f'opção com chave desconhecida: vale {_opcoes(sorted(CHAVES_DA_OPCAO - {"tipo"}))}']
     e = []
-    disp, tipo = o.get('disposicao', cena.get('disposicao')), o.get('tipo', cena.get('tipo'))
+    disp = o.get('disposicao', cena.get('disposicao'))
     if disp not in disps:
         return [f'disposição {disp!r} não existe: vale {_opcoes(disps)}']
-    if tipo not in tipos:
-        return [f'tipo de insert {tipo!r} não existe: vale {_opcoes(tipos)}']
-    fonte = tipos[tipo]['fonte']
-    if fonte not in disps[disp]['aceita']:
-        cabem = [t for t, d in tipos.items() if d['fonte'] in disps[disp]['aceita']]
-        e.append(f'a disposição {disp} não aceita o tipo {tipo}: nela vale {_opcoes(cabem)}')
     midias = o.get('midias') or []
+    if midias and o.get('motion'):
+        return ['uma opção leva mídia do banco (BAN-…) ou um motion (MOT-…), não os dois']
+    fonte = 'motion' if o.get('motion') else 'midia'
+    if (midias or o.get('motion')) and fonte not in disps[disp]['aceita']:
+        cabe = ' ou '.join('mídia do banco (BAN-…)' if f == 'midia' else 'um motion (MOT-…)' for f in disps[disp]['aceita'])
+        e.append(f'a disposição {disp} não aceita {"um motion" if fonte == "motion" else "mídia do banco"}: nela vale {cabe or "nenhum insert"}')
     if fonte == 'midia':
-        if o.get('motion'):
-            e.append(f'o tipo {tipo} pede mídia do banco (BAN-…), não um motion: troque o tipo para motion ou lettering')
         if 'midias' in o and not (isinstance(o['midias'], list) and all(isinstance(m, str) for m in o['midias'])):
             e.append('"midias" é uma lista de códigos BAN-…')
         else:
             e += [x for x in (biblioteca.conferir(m, 'midia', registro) for m in midias) if x]
     else:
-        if midias:
-            e.append(f'o tipo {tipo} pede um motion (MOT-…), não mídia do banco: troque o tipo')
-        if o.get('motion') is not None and (x := biblioteca.conferir(o['motion'], 'motion', registro)):
+        if (x := biblioteca.conferir(o['motion'], 'motion', registro)):
             e.append(x)
         if not isinstance(o.get('campos', {}), dict):
             e.append('"campos" é um objeto {campo: valor}')
@@ -171,7 +166,7 @@ def _validar_opcao(o, cena: dict, disps: dict, tipos: dict, registro) -> list[st
 
 def validar_cenas(c: dict, projeto: dict, palavras: dict, cat: dict | None = None, registro: dict | None = None) -> list[str]:
     cat = cat or catalogo()
-    disps, tipos = disposicoes(projeto['formato'], cat), tipos_de_insert(cat)
+    disps = disposicoes(projeto['formato'], cat)
     pos = {w['id']: i for i, w in enumerate(palavras['palavras'])}
     cenas = c.get('cenas')
     if not isinstance(cenas, list):
@@ -179,7 +174,7 @@ def validar_cenas(c: dict, projeto: dict, palavras: dict, cat: dict | None = Non
     e = [f'cenas.json: {x}' for x in _faixas([k.get('palavras') for k in cenas], pos, 'palavras das cenas')]
     for n, k in enumerate(cenas, 1):
         erros = []
-        falta = [x for x in ('palavras', 'disposicao', 'tipo', 'aparece', 'opcoes', 'escolhida', 'encaixe', 'enriquecimento', 'autor') if x not in k]
+        falta = [x for x in ('palavras', 'disposicao', 'aparece', 'opcoes', 'escolhida', 'encaixe', 'enriquecimento', 'autor') if x not in k]
         if falta:
             e.append(f'cena {n}: falta {", ".join(falta)}')
             continue
@@ -190,18 +185,11 @@ def validar_cenas(c: dict, projeto: dict, palavras: dict, cat: dict | None = Non
         if not isinstance(ops, list):
             e.append(f'cena {n}: "opcoes" é uma lista')
             continue
-        if k['tipo'] is not None and k['tipo'] not in tipos:
-            erros.append(f'tipo de insert {k["tipo"]!r} não existe: vale {_opcoes(tipos)}')
-        elif not d['aceita'] and (k['tipo'] is not None or ops):
-            erros.append(f'a disposição {d["id"]} não tem insert: o tipo fica vazio e a cena não tem opções')
-        elif k['tipo'] is not None and tipos[k['tipo']]['fonte'] not in d['aceita'] and not ops:
-            cabem = [t for t, x in tipos.items() if x['fonte'] in d['aceita']]
-            erros.append(f'a disposição {d["id"]} não aceita o tipo {k["tipo"]}: nela vale {_opcoes(cabem)}')
-        elif k['tipo'] is None and ops:
-            erros.append(f'a cena tem opções mas não tem tipo de insert: vale {_opcoes(tipos)}')
+        if not d['aceita'] and ops:
+            erros.append(f'a disposição {d["id"]} não tem insert: a cena não tem opções')
         else:
             for j, o in enumerate(ops, 1):
-                erros += [f'opção {j}: {x}' for x in _validar_opcao(o, k, disps, tipos, registro)]
+                erros += [f'opção {j}: {x}' for x in _validar_opcao(o, k, disps, registro)]
         if not (isinstance(k['escolhida'], int) and 0 <= k['escolhida'] < max(len(ops), 1)):
             erros.append(f'"escolhida" é o número de uma das {len(ops)} opções')
         if k['autor'] not in cat['autores']:
@@ -364,10 +352,8 @@ class Projeto:
                 out.append(f'cena {n}: começa ou acaba numa palavra cortada ({k["palavras"][0]}..{k["palavras"][1]})')
             if disps.get(k['disposicao'], {}).get('aceita'):
                 ef = efetiva(k)
-                if ef['tipo'] is None:
-                    out.append(f'cena {n}: falta o tipo de insert')
-                elif not ef['midias'] and not ef['motion']:
-                    out.append(f'cena {n}: falta a mídia ou o motion ({ef["tipo"]}: {ef["aparece"] or "sem descrição"})')
+                if not ef['midias'] and not ef['motion']:
+                    out.append(f'cena {n}: falta a mídia ou o motion ({ef["aparece"] or "sem descrição"})')
         soltas = [ws[i]['id'] for i in range(len(ws)) if fica[i] and not coberta[i]]
         if soltas:
             out.append(f'{len(soltas)} palavras mantidas sem cena (de {soltas[0]} a {soltas[-1]})')

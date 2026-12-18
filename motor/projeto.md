@@ -1,7 +1,7 @@
 # O projeto em disco
 
 Um projeto por pasta, `projetos/<slug>/`, em arquivos pequenos: o app e o Claude leem só o que precisam. Quem lê,
-valida e grava é `motor/projeto.py`; as listas fechadas (disposições, tipos de insert, estados, autores) moram em
+valida e grava é `motor/projeto.py`; as listas fechadas (disposições, estados, autores) moram em
 `motor/catalogo.json`; os códigos (BAN, MOT, PRE, TRA, SOM, TRI) em `biblioteca/codigos.json`.
 
 **Tudo depois dos cortes é preso a IDs de palavra.** Segundos só existem em `palavras.json` e nos clipes de
@@ -67,12 +67,11 @@ que tocam fora da ordem da fala; o clipe movido ganha `ordem`.
 {"cenas": [
  {"palavras": ["w00054", "w00078"],
   "disposicao": "dividida-70-30",
-  "tipo": "video-oficial",
-  "aparece": "o agente abre o Mail e escreve o e-mail sozinho",
+  "aparece": "o filme oficial: o agente abre o Mail e escreve o e-mail sozinho",
   "opcoes": [
    {"midias": ["BAN-110"]},
    {"midias": ["BAN-220"], "nota": "mais curto"},
-   {"motion": "MOT-03", "campos": {"texto": "abra o Mail"}, "tipo": "motion", "aparece": "o prompt digitado"}],
+   {"motion": "MOT-03", "campos": {"texto": "abra o Mail"}, "aparece": "o prompt digitado"}],
   "escolhida": 0,
   "encaixe": {"preset": null, "ajustes": {}},
   "enriquecimento": {"entrada": null, "sons": [{"som": "SOM-01", "palavra": "w00060"}]},
@@ -82,11 +81,15 @@ que tocam fora da ordem da fala; o clipe movido ganha `ordem`.
 
 - O número da cena é a posição na lista (`ed cena 4`).
 - `palavras`: a primeira e a última. As cenas ficam em ordem, sem sobrepor.
-- `disposicao` e `tipo`: do catálogo. Uma disposição sem insert (`full-ator`) tem `tipo: null` e nenhuma opção.
+- `disposicao`: do catálogo, que diz o que ela aceita (mídia do banco, motion ou nada). Uma disposição sem insert
+  (`full-ator`) não tem `aparece` nem opção.
+- `aparece`: a direção da cena, o que deve aparecer na tela, descrito (a fonte e o momento: o filme oficial, a página,
+  a nossa gravação…). Não há categoria de insert: o antigo `tipo` saiu em 2026-12-18 e, se vier de um projeto antigo,
+  é ignorado.
 - `opcoes`: a primeira é a **recomendada**, as outras são as alternativas; `escolhida` diz qual está aplicada. Cada
-  opção tem a sua mídia (`midias`, um ou mais BAN) **ou** o seu motion (`motion` + `campos`), conforme o tipo. Uma
-  alternativa que é outro conceito traz o seu `tipo`, `aparece` e até `disposicao`, que valem no lugar dos da cena.
-  Uma cena com tipo e sem opções está esperando a mídia (aparece em `ed <slug> validar` como pendência).
+  opção tem a sua mídia (`midias`, um ou mais BAN) **ou** o seu motion (`motion` + `campos`), nunca os dois, conforme o
+  que a disposição aceita. Uma alternativa que é outro conceito traz o seu `aparece` e até `disposicao`, que valem no lugar dos da cena.
+  Uma cena com insert e sem opções está esperando a mídia (aparece em `ed <slug> validar` como pendência).
 - `encaixe.preset`: `null` = o padrão da tabela de encaixe; um PRE escolhido tem de ser um dos permitidos da linha.
   `encaixe.ajustes`: zoom, posição, recorte, tamanho; só o criador grava.
 - `enriquecimento`: `entrada` (TRA; `null` = corte seco) e `sons`, cada um preso a uma palavra da cena.
