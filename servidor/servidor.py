@@ -23,7 +23,7 @@ from datetime import datetime
 from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-from urllib.parse import unquote, urlparse
+from urllib.parse import parse_qs, unquote, urlparse
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from motor import biblioteca, comandos, encaixe  # noqa: E402
@@ -460,10 +460,67 @@ def calibragem() -> list[dict]:
         p = BIBLIOTECA / 'exemplos' / f.stem
         e['miniatura'], e['video'], e['palavras'] = url(p / 'miniatura.jpg'), url(p / 'proxy.mp4'), url(p / 'palavras.json')
         e['roteiro'] = (p / 'roteiro.md').read_text() if (p / 'roteiro.md').exists() else None
+        a = e.get('analise')
+        if a and a.get('estado') in ('na_fila', 'analisando') and not _vivo(a.get('pid')):
+            a.update(estado='erro', erro=a.get('erro') or 'a decupagem parou no meio (o servidor reiniciou?): tente de novo')
         for c in e.get('cenas', []):
             if c.get('quadro'): c['quadro'] = url(p / c['quadro'])
         out.append(e)
     return out
+
+
+# a decupagem de um vídeo novo (ferramentas/calibragem.py decupar, em subprocesso; o andamento fica no JSON do exemplo)
+CALIBRAGEM = RAIZ / 'ferramentas' / 'calibragem.py'
+_decupando: dict[str, subprocess.Popen] = {}
+
+
+def _vivo(pid) -> bool:
+    try:
+        os.kill(int(pid), 0)
+        return True
+    except (TypeError, ValueError, ProcessLookupError, PermissionError):
+        return False
+
+
+def _disparar_decupagem(args: list[str], chave: str) -> None:
+    (BIBLIOTECA / 'exemplos' / '_envios').mkdir(parents=True, exist_ok=True)
+    log = open(BIBLIOTECA / 'exemplos' / '_envios' / f'{chave}.log', 'w')
+    _decupando[chave] = subprocess.Popen(['uv', 'run', str(CALIBRAGEM), 'decupar', *args], cwd=RAIZ, stdout=log, stderr=subprocess.STDOUT)
+
+
+def enviar_para_calibragem(h) -> dict:
+    """O vídeo vem cru no corpo (?nome=…&categoria=…&arquivo=…), é gravado aos pedaços e a decupagem começa."""
+    q = {k: v[0] for k, v in parse_qs(urlparse(h.path).query).items()}
+    nome, categoria, arquivo = (q.get('nome') or '').strip(), q.get('categoria') or 'Reels/Ad', q.get('arquivo') or 'video.mp4'
+    ext = Path(arquivo).suffix.lower()
+    if ext not in ('.mp4', '.mov', '.m4v', '.webm', '.mkv'):
+        raise Recusa('Mande um vídeo (MP4, MOV, WebM).')
+    if categoria not in ('Reels/Ad', 'VSL'):
+        raise Recusa('A categoria é Reels/Ad ou VSL.')
+    n = int(h.headers.get('Content-Length') or 0)
+    if not n:
+        raise Recusa('O vídeo veio vazio.')
+    envios = BIBLIOTECA / 'exemplos' / '_envios'
+    envios.mkdir(parents=True, exist_ok=True)
+    destino = envios / f'{uuid.uuid4().hex[:10]}{ext}'
+    with destino.open('wb') as f:
+        while n > 0:
+            pedaco = h.rfile.read(min(n, 1 << 20))
+            if not pedaco:
+                break
+            f.write(pedaco)
+            n -= len(pedaco)
+    _disparar_decupagem([str(destino), '--nome', nome or Path(arquivo).stem, '--categoria', categoria], destino.stem)
+    return {'ok': True}
+
+
+def tentar_decupar(id: str) -> dict:
+    if not (BIBLIOTECA / 'exemplos' / f'{id}.json').exists():
+        raise Erro('Exemplo não encontrado', 404)
+    if (x := _decupando.get(id)) and x.poll() is None:
+        return {'ok': True}
+    _disparar_decupagem(['--id', id], id)
+    return {'ok': True}
 
 
 def gravar_encaixe(corpo: dict) -> dict:
@@ -633,6 +690,8 @@ rota('GET', '/api/sons')(lambda h: sons())
 rota('GET', '/api/trilhas')(lambda h: trilhas())
 rota('GET', '/api/luts')(lambda h: luts())
 rota('GET', '/api/calibragem')(lambda h: calibragem())
+rota('POST', '/api/calibragem/enviar')(enviar_para_calibragem)
+rota('POST', f'/api/calibragem/{S}/tentar')(lambda h, i: tentar_decupar(i))
 rota('GET', '/api/lixeira')(lambda h: lixeira())
 rota('POST', f'/api/lixeira/{S}/restaurar')(lambda h, i: restaurar(i))
 rota('GET', '/api/contagens')(lambda h: contagens())

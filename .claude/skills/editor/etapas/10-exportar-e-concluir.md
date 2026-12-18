@@ -26,6 +26,13 @@ approved but not yet in the Calibragem. Once an example's JSON exists (from the 
 through `uv run ferramentas/calibragem.py inserir <id>` (the "o que inserir": the kind of insert that fits and why) and
 `uv run ferramentas/calibragem.py roteiro <id>` (the used media's name and code, and the roteiro.md).
 
+A video from outside (someone else's Reel, a reference, a final file) becomes an example by **decupagem**: "Enviar
+vídeo" in the Calibragem of the app, or `uv run ferramentas/calibragem.py decupar <vídeo> --nome "…" --categoria
+Reels/Ad|VSL` (an Instagram link: `yt-dlp` into the scratchpad first). It runs transcription, scene cuts, the model per
+trecho (with the video and audio), the inserts watched whole, the "o que inserir" and the roteiro.md, and creates the REF
+code; ~1.5 min for a 45 s Reel. A failed one shows the error on its card with "Tentar de novo" (`decupar --id <id>`
+reuses what was done).
+
 ## Learnings (in the final message)
 
 The goal is a skill that is **better and shorter** for the next video, not a pile of cases.

@@ -182,3 +182,23 @@ button.item{text-align:left}
 .ex-cena.d-insert-tela-cheia{color:var(--d-cheia-tx)}
 .ex-cena.d-motion-tela-cheia{color:var(--d-motion-tx)}
 .ex-cena.d-comentario{color:var(--d-comentario-tx)}
+
+/* Calibragem: a categoria no acento, o envio de vídeo e o andamento da decupagem */
+.tag.categoria{border-color:transparent;background:var(--acento);color:#fff;font-weight:600}
+.projeto .capa .tag.categoria{position:absolute;top:8px;left:8px}
+.ex-topo .tag.categoria{flex:none}
+.enviar-video{display:inline-flex;align-items:center;gap:6px;cursor:pointer}
+.enviar-video .ic{width:15px;height:15px}
+.item.em-analise{cursor:default}
+.item.em-analise .capa img{filter:saturate(.3) brightness(.7)}
+.decupando{position:absolute;left:8px;right:8px;bottom:8px;display:flex;flex-direction:column;gap:6px;padding:8px 10px;border-radius:12px;background:rgba(20,20,20,.72);backdrop-filter:blur(10px);color:#fff}
+.decupando>i{display:block;height:3px;border-radius:2px;background:var(--acento);transition:width .4s;align-self:flex-start}
+.decupando small{font-size:11.5px;line-height:1.35;color:#fff}
+.decupando.erro{background:rgba(120,20,20,.8)}
+.decupando .btn-claro{align-self:flex-start;height:26px;padding:0 10px;font-size:11.5px}
+.modal-enviar{width:min(420px,92vw);display:flex;flex-direction:column;gap:8px;padding:22px}
+.modal-enviar h2{margin:0;font-size:18px}
+.modal-enviar .sub{margin:0 0 6px;color:var(--cinza);font-size:12px}
+.modal-enviar .pilulas{align-self:flex-start}
+.modal-enviar .erro{margin:4px 0 0;color:#c0392b;font-size:12.5px}
+.modal-enviar .botoes{display:flex;justify-content:flex-end;gap:8px;margin-top:10px}

@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import Icone from '../Icone'
-import { useApi } from '../api'
+import { ler, useApi } from '../api'
 import { tempo } from '../projeto'
 import Biblioteca, { Aviso, Cod, Grupo, casa } from './Biblioteca'
 
@@ -13,13 +13,18 @@ import Biblioteca, { Aviso, Cod, Grupo, casa } from './Biblioteca'
 type CenaEx = {
   n: number; fala?: string; disposicao?: string; tipo?: string | null; aparece?: string; insert?: string; midias?: string[]
   motion?: string; preset?: string | null; ini?: number; fim?: number; duracao?: number; quadro?: string; texto_na_tela?: string[]
-  zoom_ator?: string; camera?: string; usado?: { codigo: string; nome: string }[]; entrada?: string; sons?: string[] | string
+  zoom_ator?: string; camera?: string; usado?: { codigo: string; nome: string }[]; destaque?: string; entrada?: string; sons?: string[] | string
 }
 type Elemento = { ini: number; fim: number; texto: string }
 type Exemplo = {
   id: string; codigo?: string; nome: string; categoria?: string; formato?: string; origem?: string; duracao?: number; miniatura?: string
   video?: string; palavras?: string; roteiro?: string | null; cenas: CenaEx[]; elementos?: Elemento[]
+  analise?: { estado: 'na_fila' | 'analisando' | 'pronto' | 'erro'; passo?: string | null; feitos?: number; total?: number; erro?: string | null }
 }
+const PASSOS: Record<string, string> = { proxy: 'Preparando o vídeo', transcricao: 'Transcrevendo', cortes: 'Achando os cortes',
+  trechos: 'Analisando os trechos', inserts: 'Vendo os inserts', inserir: 'Escrevendo a direção', quadros: 'Quadros e roteiro' }
+const CATEGORIAS = ['Reels/Ad', 'VSL']
+const decupando = (e: Exemplo) => e.analise?.estado === 'na_fila' || e.analise?.estado === 'analisando'
 type Palavra = { id: string; texto: string; inicio: number; fim: number }
 
 const DISP: Record<string, string> = {
@@ -33,9 +38,10 @@ const SEM = 'Sem categoria'
 function extras(c: CenaEx, ref?: string): [string, string][] {
   const out: [string, string][] = []
   if (c.usado?.length) out.push([c.motion && !c.midias?.length ? 'Motion usado' : 'Mídia usada', c.usado.map((x) => (x.nome ? `${x.nome} (${x.codigo})` : x.codigo)).join(', ')])
-  else if (c.insert && c.disposicao !== 'full-ator') out.push(['Mídia usada', c.insert])
+  else if (c.insert && c.disposicao !== 'full-ator') out.push(['O que aparece', c.insert])
   if (c.preset) out.push(['Preset', c.preset])
   if (c.entrada) out.push(['Transição de entrada', c.entrada])
+  if (c.destaque) out.push(['Destaque', c.destaque])
   const sons = Array.isArray(c.sons) ? c.sons.join(', ') : c.sons
   if (sons) out.push(['Som', sons])
   if (c.texto_na_tela?.length) out.push(['Texto na tela', c.texto_na_tela.join(' · ')])
@@ -45,7 +51,16 @@ function extras(c: CenaEx, ref?: string): [string, string][] {
 
 export default function Calibragem() {
   const api = useApi<Exemplo[]>('calibragem')
-  const exemplos = useMemo(() => api.dados ?? [], [api.dados])
+  const [novos, setNovos] = useState<Exemplo[] | null>(null)
+  const exemplos = useMemo(() => novos ?? api.dados ?? [], [novos, api.dados])
+  const recarregar = () => ler<Exemplo[]>('calibragem').then(setNovos).catch(() => {})
+  const [enviar, setEnviar] = useState<File | null>(null)
+  const algumDecupando = exemplos.some(decupando)
+  useEffect(() => {
+    if (!algumDecupando) return
+    const id = setInterval(recarregar, 3000)
+    return () => clearInterval(id)
+  }, [algumDecupando])
   const [cat, setCat] = useState('todas')
   const [busca, setBusca] = useState('')
   const [aberto, setAberto] = useState<string | null>(null)
@@ -60,23 +75,34 @@ export default function Calibragem() {
       opcoes={[['todas', 'Todas', exemplos.length], ...cats.map((c): [string, string, number] => [c, c, exemplos.filter((e) => (e.categoria ?? SEM) === c).length])]} />
   )
   return (
-    <Biblioteca titulo="Calibragem" filtros={filtros} busca={busca} onBusca={setBusca}>
+    <Biblioteca titulo="Calibragem" filtros={filtros} busca={busca} onBusca={setBusca}
+      topo={<label className="btn-claro enviar-video"><Icone nome="mais" />Enviar vídeo
+        <input type="file" accept="video/*" hidden onChange={(e) => { const f = e.target.files?.[0]; if (f) setEnviar(f); e.target.value = '' }} /></label>}>
       <Aviso estado={api} total={itens.length} filtrado={exemplos.length > 0} vazio="Os vídeos aprovados viram exemplos aqui, cena por cena." />
       {itens.length > 0 && (
         <div className="grade retrato" data-surge>
-          {itens.map((e) => (
-            <button key={e.id} className="item projeto" onClick={() => setAberto(e.id)}>
-              <span className="capa">
-                {e.miniatura && <img src={e.miniatura} alt="" loading="lazy" />}
-                <span className="tag estado-pronto">Aprovado</span>
-              </span>
-              <b>{e.nome}</b>
-              <span className="linha-meta"><Cod c={e.codigo} nome={e.nome} /><small>{[e.categoria, e.duracao ? tempo(e.duracao) : null, `${e.cenas.length} cenas`].filter(Boolean).join(' · ')}</small></span>
-            </button>
-          ))}
+          {itens.map((e) => {
+            const a = e.analise
+            const pronto = !a || a.estado === 'pronto'
+            return (
+              <button key={e.id} className={`item projeto${pronto ? '' : ' em-analise'}`} onClick={() => pronto && setAberto(e.id)}>
+                <span className="capa">
+                  {e.miniatura && <img src={e.miniatura} alt="" loading="lazy" />}
+                  {e.categoria && <span className="tag categoria">{e.categoria}</span>}
+                  {decupando(e) && <span className="decupando"><i style={{ width: `${a?.total ? Math.round(((a.feitos ?? 0) / a.total) * 100) : 8}%` }} />
+                    <small>{PASSOS[a?.passo ?? ''] ?? 'Na fila'}{a?.total ? ` ${a.feitos}/${a.total}` : '…'}</small></span>}
+                  {a?.estado === 'erro' && <span className="decupando erro"><small>{a.erro}</small>
+                    <span className="btn-claro" onClick={(ev) => { ev.stopPropagation(); fetch(`/api/calibragem/${e.id}/tentar`, { method: 'POST' }).then(recarregar) }}>Tentar de novo</span></span>}
+                </span>
+                <b>{e.nome}</b>
+                <span className="linha-meta"><Cod c={e.codigo} nome={e.nome} /><small>{[e.duracao ? tempo(e.duracao) : null, pronto ? `${e.cenas.length} cenas` : null].filter(Boolean).join(' · ')}</small></span>
+              </button>
+            )
+          })}
         </div>
       )}
       {sel && <ModalExemplo ex={sel} onFechar={() => setAberto(null)} />}
+      {enviar && <ModalEnviar arquivo={enviar} categoria={cat === 'todas' ? 'Reels/Ad' : cat} onFechar={() => setEnviar(null)} onEnviado={() => { setEnviar(null); [1500, 4000, 8000].forEach((ms) => setTimeout(recarregar, ms)) }} />}
     </Biblioteca>
   )
 }
@@ -130,10 +156,9 @@ function ModalExemplo({ ex, onFechar }: { ex: Exemplo; onFechar: () => void }) {
     <div className="modal-fundo" onClick={onFechar}>
       <div className="painel modal-exemplo" onClick={(e) => e.stopPropagation()}>
         <header className="ex-topo">
+          {ex.categoria && <span className="tag categoria">{ex.categoria}</span>}
           <h2>{ex.nome}</h2>
           <Cod c={ex.codigo} nome={ex.nome} />
-          <span className="tag estado-pronto">Aprovado</span>
-          {ex.categoria && <span className="tag clara">{ex.categoria}</span>}
           <span className="sub">{ex.cenas.length} cenas · {tempo(dur)}</span>
           <button className="icone-btn" title="Fechar (Esc)" onClick={onFechar}><Icone nome="fechar" /></button>
         </header>
@@ -163,14 +188,11 @@ function ModalExemplo({ ex, onFechar }: { ex: Exemplo; onFechar: () => void }) {
                 {atual.motion && <Cod c={atual.motion} />}
                 {atual.preset && <Cod c={atual.preset} />}
               </div>
-              <dl className="ex-campos">
-                <dt>Transcrição</dt><dd className="fala-ex">“{atual.fala}”</dd>
-                {atual.aparece && <><dt>{atual.disposicao === 'full-ator' ? 'O ator' : 'O que inserir'}</dt><dd>{atual.aparece}</dd></>}
-                {atual.insert && <><dt>Insert usado</dt><dd>{atual.insert}</dd></>}
-                {atual.texto_na_tela && <><dt>Texto na tela</dt><dd>{atual.texto_na_tela.join(' · ')}</dd></>}
-                {atual.camera && <><dt>Câmera</dt><dd>{atual.camera}</dd></>}
-              </dl>
               {atual.quadro && atual.disposicao !== 'full-ator' && <img className="ex-quadro" src={atual.quadro} alt="" />}
+              <dl className="ex-campos">
+                {atual.aparece && <><dt>{atual.disposicao === 'full-ator' ? 'Por que o rosto' : 'O que inserir'}</dt><dd>{atual.aparece}</dd></>}
+                {atual.insert && <><dt>O que aparece</dt><dd>{atual.insert}</dd></>}
+              </dl>
             </section>
           )}
           <section className="ex-roteiro">
@@ -213,6 +235,42 @@ function ModalExemplo({ ex, onFechar }: { ex: Exemplo; onFechar: () => void }) {
               <div className="agulha" style={{ left: pct(t) }} />
             </div>
           </div>
+        </div>
+      </div>
+    </div>
+  )
+}
+
+// Mandar um vídeo para a Calibragem: o nome e a categoria; o servidor grava e decupa em segundo plano (o cartão mostra o andamento).
+function ModalEnviar({ arquivo, categoria, onFechar, onEnviado }: { arquivo: File; categoria: string; onFechar: () => void; onEnviado: () => void }) {
+  const [nome, setNome] = useState(arquivo.name.replace(/\.[^.]+$/, ''))
+  const [cat, setCat] = useState(CATEGORIAS.includes(categoria) ? categoria : 'Reels/Ad')
+  const [progresso, setProgresso] = useState<number | null>(null)
+  const [erro, setErro] = useState('')
+  const mandar = () => {
+    const x = new XMLHttpRequest()
+    x.open('POST', `/api/calibragem/enviar?${new URLSearchParams({ nome, categoria: cat, arquivo: arquivo.name })}`)
+    x.setRequestHeader('Content-Type', 'application/octet-stream')
+    x.upload.onprogress = (e) => e.lengthComputable && setProgresso(e.loaded / e.total)
+    x.onload = () => { if (x.status < 300) onEnviado(); else { setProgresso(null); setErro(JSON.parse(x.responseText || '{}').erro ?? `erro ${x.status}`) } }
+    x.onerror = () => { setProgresso(null); setErro('O servidor não respondeu.') }
+    setProgresso(0)
+    x.send(arquivo)
+  }
+  return (
+    <div className="modal-fundo" onClick={progresso === null ? onFechar : undefined}>
+      <div className="painel modal-enviar" onClick={(e) => e.stopPropagation()}>
+        <h2>Decupar um vídeo</h2>
+        <p className="sub">{arquivo.name} · {(arquivo.size / 1e6).toFixed(0)} MB</p>
+        <label className="rotulo">Nome</label>
+        <input className="campo" value={nome} onChange={(e) => setNome(e.target.value)} autoFocus />
+        <label className="rotulo">Categoria</label>
+        <div className="pilulas">{CATEGORIAS.map((c) => <button key={c} className={`pilula${c === cat ? ' ativa' : ''}`} onClick={() => setCat(c)}>{c}</button>)}</div>
+        {erro && <p className="erro">{erro}</p>}
+        <div className="botoes">
+          <button className="btn-claro" disabled={progresso !== null} onClick={onFechar}>Cancelar</button>
+          <button className="btn-preto" disabled={progresso !== null || !nome.trim()} onClick={mandar}>
+            {progresso === null ? 'Decupar' : `Enviando ${Math.round(progresso * 100)}%`}</button>
         </div>
       </div>
     </div>
