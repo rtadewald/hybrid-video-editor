@@ -150,13 +150,19 @@ button.item{text-align:left}
 .ex-campos dd{margin:0}
 .fala-ex{border-left:2px solid var(--acento);padding-left:10px;font-weight:500}
 .ex-quadro{width:100%;max-width:200px;border-radius:12px;align-self:flex-start}
-.ex-roteiro .md{display:flex;flex-direction:column;gap:8px}
-.md-bloco{padding:10px 12px;border-radius:12px;font-size:12.5px;line-height:1.5;cursor:pointer;border-left:2px solid transparent;transition:background .15s}
-.md-bloco:hover{background:rgba(20,20,20,.03)}
+.ex-roteiro .md{display:flex;flex-direction:column;gap:4px;padding:0 12px}
+.md-bloco{margin:0 -12px;padding:10px 12px;border-radius:12px;border:1px solid transparent;font-size:12.5px;line-height:1.5;cursor:pointer;transition:background .2s,border-color .2s,box-shadow .2s}
+.md-bloco .md-dir{color:var(--tx-2,var(--cinza))}
+.md-bloco .md-dir b{font-weight:600;color:var(--tinta)}
+.md-bloco .md-dir code{font:inherit;color:var(--tinta)}
+.md-bloco:hover .md-dir{color:var(--tinta)}
+.md-bloco .md-fala{font-size:14px;color:var(--tinta)}
+.md-bloco .md-tempo{margin-right:2px;font-size:12px;color:var(--tx-2,var(--cinza));font-variant-numeric:tabular-nums}
+.ex-roteiro header .rd-modo{margin-left:auto}
 .md-bloco p{margin:2px 0}
 .md-bloco i{font-style:normal;color:var(--cinza);font-size:11.5px}
 .md-titulo{display:block;margin-bottom:3px}
-.md-bloco.md-agora{background:var(--acento-claro);border-left-color:var(--acento)}
+.md-bloco.md-agora{background:color-mix(in srgb,var(--tinta) 5%,transparent);border-color:color-mix(in srgb,var(--tinta) 10%,transparent);box-shadow:inset 0 1px 0 color-mix(in srgb,var(--tinta) 7%,transparent),0 6px 18px rgba(0,0,0,.16)}
 .ex-linha{display:grid;grid-template-columns:76px minmax(0,1fr);gap:8px}
 .ex-rotulos{display:grid;grid-template-rows:18px 34px 22px 26px;gap:4px;font-size:11px;color:var(--cinza);align-items:center}
 .ex-rolagem{overflow-x:auto;scrollbar-width:thin}

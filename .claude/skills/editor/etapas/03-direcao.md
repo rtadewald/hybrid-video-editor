@@ -13,8 +13,9 @@ uv run ferramentas/cortes.py ver <slug>        # the cut speech
 
 Each example is `biblioteca/exemplos/<id>.json` (also `GET :8724/api/calibragem`), with `categoria` (`VSL` or
 `Reels/Ad`), the code REF-… (in `biblioteca/codigos.json`) and `cenas` [{n, fala, disposicao, aparece (what to
-insert: what appears and the effect), insert (the media actually used), midias, motion, preset, texto_na_tela, zoom_ator,
-camera, duracao, ini, fim}]; beside it, `exemplos/<id>/roteiro.md` (the same direction in running text). Category of the
+insert: the kind of insert that fits and why), usado ([{codigo, nome}] of what actually went in), insert (its description,
+for media from outside the bank), midias, motion, preset, texto_na_tela, zoom_ator, camera, duracao, ini, fim}]; beside
+it, `exemplos/<id>/roteiro.md` (the same direction in the creator's format, the Completo mode of the app). Category of the
 project → examples: `vsl` → `VSL`; facecam, voiceover, nativo, ad, cta → `Reels/Ad`.
 
 In the direction you read **only fala + disposição + aparece/insert** of each scene (the examples still carry an old
@@ -33,8 +34,8 @@ for f in sorted(glob.glob('biblioteca/exemplos/*.json')):
         continue
     print(f"\n## {ref.get(i)} · {e['nome']}")
     for c in e['cenas']:
-        linha = (f"{ref.get(i)}·p{c['n']} [{c.get('disposicao')}: {c.get('aparece') or '—'}"
-                 f" | usado: {c.get('insert') or '—'}] \"{c['fala']}\"")
+        usado = ', '.join(f"{u['nome']} ({u['codigo']})" for u in c.get('usado') or []) or c.get('insert') or '—'
+        linha = f"{ref.get(i)}·p{c['n']} [{c.get('disposicao')}: {c.get('aparece') or '—'} | usado: {usado}] \"{c['fala']}\""
         if not termos or any(t in linha.lower() for t in termos):
             print(linha)
 PY

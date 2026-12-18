@@ -22,7 +22,9 @@ entrances/LUT in the export (the 19's `render.py --final --saidas` and `encaixar
 direction, preset, sounds, entrance and `trocado de X` where he swapped an alternative or a preset by hand.
 ⏳ not in the 24 yet: turning an approved 24 project into a Calibragem example (`biblioteca/exemplos/<id>.json` with its
 REF code, read by `/api/calibragem`; the 19's `calibragem.py de-projeto` is the model). Until then, tell him it is
-approved but not yet in the Calibragem.
+approved but not yet in the Calibragem. Once an example's JSON exists (from the 19 or, later, from here), it goes
+through `uv run ferramentas/calibragem.py inserir <id>` (the "o que inserir": the kind of insert that fits and why) and
+`uv run ferramentas/calibragem.py roteiro <id>` (the used media's name and code, and the roteiro.md).
 
 ## Learnings (in the final message)
 

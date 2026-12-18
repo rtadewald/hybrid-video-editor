@@ -13,7 +13,7 @@ import Biblioteca, { Aviso, Cod, Grupo, casa } from './Biblioteca'
 type CenaEx = {
   n: number; fala?: string; disposicao?: string; tipo?: string | null; aparece?: string; insert?: string; midias?: string[]
   motion?: string; preset?: string | null; ini?: number; fim?: number; duracao?: number; quadro?: string; texto_na_tela?: string[]
-  zoom_ator?: string; camera?: string
+  zoom_ator?: string; camera?: string; usado?: { codigo: string; nome: string }[]; entrada?: string; sons?: string[] | string
 }
 type Elemento = { ini: number; fim: number; texto: string }
 type Exemplo = {
@@ -27,6 +27,21 @@ const DISP: Record<string, string> = {
   'insert-tela-cheia': 'Insert tela cheia', 'motion-tela-cheia': 'Motion tela cheia', comentario: 'Comentário',
 }
 const SEM = 'Sem categoria'
+
+// o modo Completo de uma cena, como na Direção do Editor: o que de fato entrou (o nome e o código), o preset, a entrada,
+// os sons, o texto na tela e a ref para citar
+function extras(c: CenaEx, ref?: string): [string, string][] {
+  const out: [string, string][] = []
+  if (c.usado?.length) out.push([c.motion && !c.midias?.length ? 'Motion usado' : 'Mídia usada', c.usado.map((x) => (x.nome ? `${x.nome} (${x.codigo})` : x.codigo)).join(', ')])
+  else if (c.insert && c.disposicao !== 'full-ator') out.push(['Mídia usada', c.insert])
+  if (c.preset) out.push(['Preset', c.preset])
+  if (c.entrada) out.push(['Transição de entrada', c.entrada])
+  const sons = Array.isArray(c.sons) ? c.sons.join(', ') : c.sons
+  if (sons) out.push(['Som', sons])
+  if (c.texto_na_tela?.length) out.push(['Texto na tela', c.texto_na_tela.join(' · ')])
+  if (ref) out.push(['Ref', ref])
+  return out
+}
 
 export default function Calibragem() {
   const api = useApi<Exemplo[]>('calibragem')
@@ -82,8 +97,8 @@ function ModalExemplo({ ex, onFechar }: { ex: Exemplo; onFechar: () => void }) {
   }, [ex.palavras])
   const atual = ex.cenas.find((c) => t >= (c.ini ?? 0) && t < (c.fim ?? 0)) ?? ex.cenas[0]
   const idx = atual ? ex.cenas.indexOf(atual) : 0
-  // o roteiro em blocos, um por "## Trecho N" (o trecho N é a cena N)
-  const blocos = useMemo(() => (ex.roteiro ?? '').split(/\n(?=## Trecho )/).filter((b) => b.startsWith('## Trecho')), [ex.roteiro])
+  const [modo, setModo] = useState<'direcao' | 'completo'>(() => (localStorage.getItem('calibragem.modo') === 'completo' ? 'completo' : 'direcao'))
+  useEffect(() => { localStorage.setItem('calibragem.modo', modo) }, [modo])
   const ir = (s: number) => { const v = video.current; if (v) v.currentTime = Math.max(0, s) + 0.01; setT(s) }
   const irCena = (i: number) => { const c = ex.cenas[Math.max(0, Math.min(ex.cenas.length - 1, i))]; if (c?.ini != null) ir(c.ini) }
   const alternar = () => { const v = video.current; if (!v) return; if (v.paused) v.play().catch(() => {}); else v.pause() }
@@ -159,21 +174,20 @@ function ModalExemplo({ ex, onFechar }: { ex: Exemplo; onFechar: () => void }) {
             </section>
           )}
           <section className="ex-roteiro">
-            <header><h3>Direção</h3><small>o roteiro aprovado, em texto corrido</small></header>
+            <header><h3>Direção</h3>
+              <span className="rd-modo">
+                <button className={modo === 'direcao' ? 'ativo' : ''} onClick={() => setModo('direcao')}>Direção</button>
+                <button className={modo === 'completo' ? 'ativo' : ''} onClick={() => setModo('completo')}>Completo</button>
+              </span>
+            </header>
             <div className="md" ref={roteiroRef}>
-              {blocos.length === 0 && <p className="tenue">Sem o texto corrido da direção.</p>}
-              {blocos.map((b, i) => {
-                const c = ex.cenas[i]
-                return (
-                  <div key={i} className={`md-bloco${c && c === atual ? ' md-agora' : ''}`} onClick={() => c?.ini != null && ir(c.ini)}>
-                    {b.trim().split('\n').map((l, j) => {
-                      if (j === 0) return <b key={j} className="md-titulo">{l.replace(/^## /, '')}</b>
-                      const m = /^\*\*(.+?):\*\*\s*(.*)$/.exec(l)
-                      return m ? <p key={j}><i>{m[1]}</i> {m[2]}</p> : l.trim() ? <p key={j}>{l}</p> : null
-                    })}
-                  </div>
-                )
-              })}
+              {ex.cenas.map((c) => (
+                <div key={c.n} className={`md-bloco${c === atual ? ' md-agora' : ''}`} onClick={() => c.ini != null && ir(c.ini)}>
+                  <p className="md-dir">[<b>{DISP[c.disposicao ?? ''] ?? c.disposicao}</b>{c.aparece ? `: ${c.aparece}` : ''}
+                    {modo === 'completo' && extras(c, codCena(c)).map(([k, v]) => <span key={k}><br />{k}: <code>{v}</code></span>)}]</p>
+                  <p className="md-fala"><span className="md-tempo">{(c.ini ?? 0).toFixed(1)}s:</span> “{c.fala}”</p>
+                </div>
+              ))}
             </div>
           </section>
         </div>
