@@ -533,7 +533,6 @@ export default function Editor({ slug }: { slug?: string | null }) {
         {atual ? <>
           {tituloCena()}
           <section>
-            <blockquote className="fala">“{atual.fala}”</blockquote>
             {pilulas('Disposição', Object.values(disps).map((x) => [x.id, x.nome]), atual.disposicao, (v) => cmd(['cena', atual.n, 'disposicao', v]))}
             {pilulas('Insert', [['-', 'Só o ator'], ...Object.entries(tipos)], atual.tipo ?? '-', (v) => cmd(['cena', atual.n, 'tipo', v]))}
             <div className="bloco"><label className="rotulo">O que aparece</label>{editavel(`aparece-${atual.n}`, atual.aparece ?? '', (v) => cmd(['cena', atual.n, 'aparece', v]), true)}</div>
