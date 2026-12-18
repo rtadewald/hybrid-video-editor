@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { Fragment, useEffect, useMemo, useRef, useState } from 'react'
 import Icone from '../Icone'
 import { ler, useApi } from '../api'
 import { tempo } from '../projeto'
@@ -128,8 +128,6 @@ function ModalExemplo({ ex, onFechar, pagina }: { ex: Exemplo; onFechar: () => v
   }, [ex.palavras])
   const atual = ex.cenas.find((c) => t >= (c.ini ?? 0) && t < (c.fim ?? 0)) ?? ex.cenas[0]
   const idx = atual ? ex.cenas.indexOf(atual) : 0
-  const [modo, setModo] = useState<'direcao' | 'completo'>(() => (localStorage.getItem('calibragem.modo') === 'completo' ? 'completo' : 'direcao'))
-  useEffect(() => { localStorage.setItem('calibragem.modo', modo) }, [modo])
   const ir = (s: number) => { const v = video.current; if (v) v.currentTime = Math.max(0, s) + 0.01; setT(s) }
   const irCena = (i: number) => { const c = ex.cenas[Math.max(0, Math.min(ex.cenas.length - 1, i))]; if (c?.ini != null) ir(c.ini) }
   const alternar = () => { const v = video.current; if (!v) return; if (v.paused) v.play().catch(() => {}); else v.pause() }
@@ -182,21 +180,27 @@ function ModalExemplo({ ex, onFechar, pagina }: { ex: Exemplo; onFechar: () => v
           </div>
           <section className="ex-roteiro">
             <header><h3>Direção</h3>
-              <span className="rd-modo">
-                <button className={modo === 'direcao' ? 'ativo' : ''} onClick={() => setModo('direcao')}>Direção</button>
-                <button className={modo === 'completo' ? 'ativo' : ''} onClick={() => setModo('completo')}>Completo</button>
-              </span>
             </header>
             <div className="md" ref={roteiroRef}>
               {ex.cenas.map((c) => (
                 <div key={c.n} className={`md-bloco${c === atual ? ' md-agora' : ''}`} onClick={() => c.ini != null && ir(c.ini)}>
-                  <p className="md-dir">[<b>{DISP[c.disposicao ?? ''] ?? c.disposicao}</b>{c.aparece ? `: ${c.aparece}` : ''}
-                    {modo === 'completo' && extras(c, codCena(c)).map(([k, v]) => <span key={k}><br />{k}: <code>{v}</code></span>)}]</p>
+                  <p className="md-dir">[<b>{DISP[c.disposicao ?? ''] ?? c.disposicao}</b>{c.aparece ? `: ${c.aparece}` : ''}]</p>
                   <p className="md-fala"><span className="md-tempo">{(c.ini ?? 0).toFixed(1)}s:</span> “{c.fala}”</p>
                 </div>
               ))}
             </div>
           </section>
+          {atual && (
+            <section className="ex-trecho">
+              <header>
+                <h3>Enriquecimento</h3>
+                <span className="quando">Trecho {atual.n} · {(atual.duracao ?? 0).toFixed(1).replace('.', ',')} s</span>
+              </header>
+              {extras(atual).length
+                ? <dl className="ex-campos">{extras(atual, codCena(atual)).map(([k, v]) => <Fragment key={k}><dt>{k}</dt><dd>{k === 'Ref' ? <Cod c={v} nome={`trecho ${atual.n} de ${ex.nome}`} /> : v}</dd></Fragment>)}</dl>
+                : <p className="ex-vazio">Só ele na câmera: nada entrou na tela.</p>}
+            </section>
+          )}
         </div>
         <div className="ex-linha">
           <div className="ex-rotulos"><span /><span>Cenas</span><span>Elementos</span><span>Fala</span></div>
