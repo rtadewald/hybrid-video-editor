@@ -89,9 +89,22 @@ function aspecto(m: MidiaApi): number {
   return f ? Number(f[1]) / Number(f[2]) : 16 / 9
 }
 
+/** O vídeo da prévia direto do servidor (:8724), por um de vários nomes `*.localhost` (o Chrome os manda todos para
+ *  esta máquina). O Chrome abre só 6 conexões por endereço: com a API, os eventos ao vivo e todos os vídeos no mesmo
+ *  :5240, os vídeos tocando e carregando ocupavam todas, e o insert seguinte (ou um fetch da API) esperava na fila.
+ *  Cada arquivo cai sempre no mesmo nome (o cache do navegador vale), espalhados em `GRUPOS` endereços. */
+const GRUPOS = 6
+export function midiaPorHost(u: string, grupo?: string): string {
+  if (!u.startsWith('/midia/') || typeof location === 'undefined') return u
+  let h = 0
+  for (const ch of u) h = (h * 31 + ch.charCodeAt(0)) | 0
+  return `${location.protocol}//${grupo ?? `m${Math.abs(h) % GRUPOS}`}.localhost:8724${u}`
+}
+
 /** A mídia pronta para tocar. Um trecho vem com a `url` do arquivo do pai e `#t=ini,fim` (servidor/api.md). */
 function midiaPrevia(m: MidiaApi): MidiaPrevia {
-  const [url, frag] = m.url.split('#')
+  const [cru, frag] = m.url.split('#')
+  const url = midiaPorHost(cru)
   const t = frag?.match(/^t=([\d.]+)(?:,([\d.]+))?$/)
   return {
     codigo: m.codigo,

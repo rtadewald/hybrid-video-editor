@@ -8,7 +8,7 @@
  *  perto do fim de um clipe, o salto para o próximo é agendado para o instante exato. */
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { BibliotecaPrevia, ProjetoApi } from './tipos'
-import { adaptar, sonsDoMotion, type CenaMontada, type Montagem, type SomNoTempo } from './adaptar'
+import { adaptar, midiaPorHost, sonsDoMotion, type CenaMontada, type Montagem, type SomNoTempo } from './adaptar'
 import { geometriaDoAtor, rostoDoArquivo, type ArquivoRosto, type Geometria, type Rosto } from './ator'
 import { desenhar, insertNoLugar, MODO, motionNoLugar, videoNoInstante, type V } from './desenho'
 import { lerPreset, marcasDe, paginaDoMotion } from './motions'
@@ -38,6 +38,29 @@ const BASE = { em_pe: [540, 960], deitado: [960, 540] } as const
 /** Quanto antes do fim de um clipe o salto é agendado (s de vídeo), e quanto o tempo pedido pode diferir do avisado
  *  tocando sem ser uma busca do criador. */
 const ANTES = 0.15
+// a reserva começa a tocar (muda e escondida) este tanto antes do corte: no corte ela já está andando, e a troca é só
+// mostrar e ligar o som (um play() leva 100–200 ms para arrancar: era a travadinha de cada corte)
+const PRE_ROLL = 0.4
+
+// O som do ator passa por um ganho do Web Audio (um por vídeo): na troca do corte muda só o ganho. Mexer no volume ou no
+// mudo de um vídeo que toca faz o Chrome reacertar o relógio dele (~85–100 ms parado); o ganho não toca no vídeo.
+let audio: AudioContext | null = null
+const ganhos = new WeakMap<HTMLVideoElement, GainNode>()
+function ganho(v: HTMLVideoElement, x: number) {
+  try {
+    audio ??= new AudioContext()
+    let g = ganhos.get(v)
+    if (!g) {
+      g = audio.createGain()
+      audio.createMediaElementSource(v).connect(g).connect(audio.destination)
+      ganhos.set(v, g)
+    }
+    g.gain.value = x
+  } catch {
+    v.volume = x // sem Web Audio: o volume do próprio vídeo
+  }
+}
+const acordarAudio = () => void audio?.resume().catch(() => {})
 const FOLGA_BUSCA = 0.3
 
 export function Previa({ dados, biblioteca, t: tPedido, tocando, velocidade = 1, onTempo, onFim, modo = 'ao-vivo' }: PreviaProps) {
@@ -100,7 +123,7 @@ export function Previa({ dados, biblioteca, t: tPedido, tocando, velocidade = 1,
   // próximo clipe que salta no bruto, e no corte os dois trocam de lugar: o salto não espera a busca (era o que travava)
   const refA = useRef<HTMLVideoElement>(null)
   const refB = useRef<HTMLVideoElement>(null)
-  const estado = useRef({ k: 0, avisado: -1, timer: 0, a: 0, pronto: -1 })
+  const estado = useRef({ k: 0, avisado: -1, timer: 0, a: 0, pronto: -1, rolando: -1 })
   const videoRef = { get current() { return (estado.current.a ? refB : refA).current } }
   const reservaDe = () => (estado.current.a ? refA : refB).current
   const fonteDo = (k: number) => m.fontes[m.clipes[k]?.fonte ?? '']
@@ -109,7 +132,8 @@ export function Previa({ dados, biblioteca, t: tPedido, tocando, velocidade = 1,
     return f && f[0] && f[1] ? f[0] / f[1] : 30
   })()
   // na exportação, o ator sai do bruto (o proxy de 720p é só para a prévia ao vivo)
-  const arquivoDo = (k: number) => (render ? fonteDo(k)?.original : null) ?? fonteDo(k)?.proxy ?? ''
+  // (o ator num endereço só dele: as duas cópias e a reserva não disputam conexão com os inserts)
+  const arquivoDo = (k: number) => midiaPorHost((render ? fonteDo(k)?.original : null) ?? fonteDo(k)?.proxy ?? '', 'ator')
   /** Leva o vídeo ao ponto do bruto do instante `s` da saída (trocando o arquivo se o clipe é de outra fonte). */
   const buscar = (s: number) => {
     const v = videoRef.current
@@ -117,6 +141,8 @@ export function Previa({ dados, biblioteca, t: tPedido, tocando, velocidade = 1,
     const { k, t: tb } = m.noBruto(s)
     estado.current.k = k
     estado.current.pronto = -1
+    estado.current.rolando = -1
+    reservaDe()?.pause()
     const src = arquivoDo(k)
     if (src && v.getAttribute('src') !== src) {
       v.setAttribute('src', src)
@@ -140,6 +166,7 @@ export function Previa({ dados, biblioteca, t: tPedido, tocando, velocidade = 1,
     if (!tocando) {
       videoRef.current.pause()
       reservaDe()?.pause()
+      estado.current.rolando = -1
       return
     }
     let raf = 0
@@ -150,11 +177,14 @@ export function Previa({ dados, biblioteca, t: tPedido, tocando, velocidade = 1,
       est.pronto = k
       if (!c || !r || (antes && antes.fonte === c.fonte && Math.abs(c.inicio - antes.fim) < 0.0005)) return
       const src = arquivoDo(k)
+      const alvo = Math.max(0, c.inicio - PRE_ROLL)
       r.pause()
+      if (!render) ganho(r, 0)
+      est.rolando = -1
       if (r.getAttribute('src') !== src) {
         r.setAttribute('src', src)
-        r.addEventListener('loadedmetadata', () => { if (est.pronto === k) r.currentTime = c.inicio }, { once: true })
-      } else if (Math.abs(r.currentTime - c.inicio) > 0.01) r.currentTime = c.inicio
+        r.addEventListener('loadedmetadata', () => { if (est.pronto === k) r.currentTime = alvo }, { once: true })
+      } else if (Math.abs(r.currentTime - alvo) > 0.01) r.currentTime = alvo
     }
     const proximo = () => {
       const v = videoRef.current!
@@ -175,12 +205,22 @@ export function Previa({ dados, biblioteca, t: tPedido, tocando, velocidade = 1,
       if (antes && antes.fonte === c.fonte && Math.abs(c.inicio - antes.fim) < 0.0005) return
       // a reserva já está no ponto: troca de lugar e segue tocando dali
       const r = reservaDe()
-      if (est.pronto === k && r && r.getAttribute('src') === arquivoDo(k) && r.readyState >= 2 && !r.seeking && Math.abs(r.currentTime - c.inicio) < 0.05) {
+      // (uma reserva que nunca tocou pode ainda não ter o quadro pronto: toca, e a troca de lugar espera o 1º quadro dela;
+      // até lá fica o último quadro do que saiu, já parado)
+      const rolando = est.rolando === k && r && !r.paused
+      if (est.pronto === k && r && r.getAttribute('src') === arquivoDo(k) && r.readyState >= 1 && !r.seeking && (rolando || Math.abs(r.currentTime - c.inicio) < PRE_ROLL + 0.05)) {
+        if (!rolando) r.currentTime = c.inicio
         r.playbackRate = v.playbackRate
-        void r.play().catch(() => {})
-        r.style.visibility = 'visible'
-        v.style.visibility = 'hidden'
+        if (!render) ganho(r, m.volumeAtor)
         v.pause()
+        if (!render) ganho(v, 0)
+        est.rolando = -1
+        // opacidade, não visibility: o Chrome para de decodificar um vídeo com visibility:hidden e, ao mostrá-lo, ressincroniza (~150 ms parado)
+        const trocar = () => { r.style.opacity = '1'; v.style.opacity = '0' }
+        if (r.readyState >= 2) trocar()
+        else if (r.requestVideoFrameCallback) r.requestVideoFrameCallback(trocar)
+        else r.addEventListener('playing', trocar, { once: true })
+        void r.play().catch(() => {})
         est.a = 1 - est.a
         est.pronto = -1
         return
@@ -200,6 +240,14 @@ export function Previa({ dados, biblioteca, t: tPedido, tocando, velocidade = 1,
       if (!c) return
       if (est.pronto !== est.k + 1) preparar(est.k + 1)
       const ct = v.currentTime
+      const r = reservaDe(), nc = m.clipes[est.k + 1]
+      if (!render && r && nc && est.pronto === est.k + 1 && est.rolando !== est.k + 1 && r.paused && r.readyState >= 1
+        && (c.fim - ct) / Math.max(v.playbackRate, 0.01) <= Math.min(PRE_ROLL, nc.inicio - r.currentTime + 0.02)) {
+        if (!render) ganho(r, 0)
+        r.playbackRate = v.playbackRate
+        void r.play().catch(() => {})
+        est.rolando = est.k + 1
+      }
       if (ct >= c.fim - 0.001) return proximo()
       if (!est.timer && (c.fim - ct) / Math.max(v.playbackRate, 0.01) < ANTES)
         est.timer = window.setTimeout(proximo, Math.max(0, ((c.fim - ct) / v.playbackRate) * 1000))
@@ -210,6 +258,7 @@ export function Previa({ dados, biblioteca, t: tPedido, tocando, velocidade = 1,
       if (agora - avisoPai.current > 80) { avisoPai.current = agora; onTempo?.(s) }
     }
     if (est.avisado >= m.duracao - 0.05) buscar(0)
+    acordarAudio()
     void videoRef.current.play().catch(() => {})
     raf = requestAnimationFrame(passo)
     return () => {
@@ -296,7 +345,7 @@ export function Previa({ dados, biblioteca, t: tPedido, tocando, velocidade = 1,
   return (
     <div ref={caixaRef} className={`previa${render ? ' previa-render' : ''}`}>
       <div className="previa-quadro" style={{ width: lw, height: lh, zoom }}>
-        <div className="previa-ator" style={{ zIndex: ator.por_cima ? 2 : 0, visibility: ator.mostrar ? 'visible' : 'hidden', clipPath: ator.recorte }}>
+        <div className="previa-ator" style={{ zIndex: ator.por_cima ? 2 : 0, opacity: ator.mostrar ? 1 : 0, clipPath: ator.recorte }}>
           <div className="previa-ator-quadro" style={ator.quadro}>
             {[refA, refB].map((r, i) => (
               <video
@@ -304,12 +353,13 @@ export function Previa({ dados, biblioteca, t: tPedido, tocando, velocidade = 1,
                 ref={r}
                 className="previa-ator-video"
                 // a visibilidade inicial (o A à vista); depois quem troca é o laço, direto no elemento
-                style={{ objectPosition: `${m.enquadramentoX * 100}% 50%`, visibility: i ? 'hidden' : 'visible' }}
+                style={{ objectPosition: `${m.enquadramentoX * 100}% 50%`, opacity: i ? 0 : 1 }}
                 muted={render}
                 playsInline
                 preload="auto"
                 data-reserva={i}
-                onLoadedMetadata={(e) => void (e.currentTarget.volume = m.volumeAtor)}
+                crossOrigin="anonymous"
+                onLoadedMetadata={(e) => { if (!render) ganho(e.currentTarget, e.currentTarget.style.opacity === '0' ? 0 : m.volumeAtor) }}
               />
             ))}
             {m.vinheta && m.vinheta !== 'nenhuma' && <div className={`previa-vinheta previa-vinheta-${m.vinheta}`} />}

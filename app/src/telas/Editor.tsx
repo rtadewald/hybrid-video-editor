@@ -84,6 +84,9 @@ export default function Editor({ slug }: { slug?: string | null }) {
   const transicoes = useApi<Transicao[]>('transicoes').dados
   const motions = useApi<BibliotecaPrevia['motions']>('motions').dados
   const sonsBib = useApi<BibliotecaPrevia['sons']>('sons').dados
+  // a biblioteca da prévia num objeto estável: um objeto novo a cada render (12x/s tocando) fazia a prévia remontar o
+  // projeto e reiniciar o laço de reprodução (pausa e play no ator) a cada aviso de tempo: as travadinhas
+  const bibPrevia = useMemo(() => (presets && motions && sonsBib ? { presets, motions, sons: sonsBib } as unknown as BibliotecaPrevia : null), [presets, motions, sonsBib])
   const trilhas = useApi<Trilha[]>('trilhas').dados
   const luts = useApi<Lut[]>('luts').dados
   const picos = useApi<{ por_segundo: number; picos: number[] }>(slug ? `projetos/${encodeURIComponent(slug)}/picos` : 'nada').dados
@@ -357,8 +360,8 @@ export default function Editor({ slug }: { slug?: string | null }) {
   const video = (
     <section className="p-video" data-surge>
       <div className="quadro" ref={quadro}>
-        {presets && motions && sonsBib
-          ? <Previa dados={d as unknown as ProjetoApi} biblioteca={{ presets, motions, sons: sonsBib } as unknown as BibliotecaPrevia}
+        {bibPrevia
+          ? <Previa dados={d as unknown as ProjetoApi} biblioteca={bibPrevia}
               t={t} tocando={tocando} velocidade={vel} onTempo={aoTempo} onFim={() => setTocando(false)} />
           : <div className="quadro-vazio">Carregando a prévia…</div>}
       </div>

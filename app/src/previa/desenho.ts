@@ -126,7 +126,12 @@ export function videoNoInstante(v: HTMLVideoElement, alvo: number, fim: number |
   // uma mídia mais curta que o insert para no último quadro
   const tocar = MODO.tocando && alvo < limite - 0.02
   if (v.playbackRate !== MODO.velocidade) v.playbackRate = MODO.velocidade
-  if (Math.abs(v.currentTime - destino) > (tocar ? folga : 0.04)) v.currentTime = destino
+  // tocando, um vídeo que ainda carrega (buscando ou sem dados à frente) não é buscado de novo: cada busca recomeça o
+  // carregamento e ele ficava preso, a cada folga, sem nunca andar
+  // (um salto grande, como o começo de um trecho, ainda é buscado)
+  const dif = Math.abs(v.currentTime - destino)
+  const carregando = tocar && (v.seeking || v.readyState < 3) && dif < 1.5
+  if (!carregando && dif > (tocar ? folga : 0.04)) v.currentTime = destino
   if (tocar && v.paused) void v.play().catch(() => {})
   if (!tocar && !v.paused) v.pause()
 }
