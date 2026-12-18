@@ -231,3 +231,23 @@ blockquote.fala{font-size:13px;line-height:1.55;color:#3b3b3e;padding-left:12px;
 .f-legenda .bloco-leg.mudado{color:var(--verde);font-weight:600;box-shadow:inset 0 0 0 1px var(--verde)}
 .f-legenda .bloco-leg.ativo{background:var(--acento);color:#fff;box-shadow:none}
 .trilha-faixa.muda{text-decoration:line-through}
+/* a Direção como roteiro (.md da Calibragem): blocos por cena, a palavra dita marcada uma a uma */
+.rd-modo{display:flex;gap:2px;padding:2px;border-radius:15px;background:var(--tenue,rgba(0,0,0,.05))}
+.rd-modo button{height:26px;padding:0 11px;border-radius:13px;font-size:12px;color:var(--tx-2,var(--cinza));background:none}
+.rd-modo button.ativo{background:var(--sup-2,#fff);color:var(--tinta)}
+.rd-lista{flex:1;min-height:0;overflow:auto;scrollbar-width:thin;padding:10px 12px 40vh;display:flex;flex-direction:column;gap:4px}
+.rd-bloco{padding:10px 12px;border-radius:12px;border-left:2px solid transparent;cursor:pointer;transition:background .15s,border-color .15s}
+.rd-bloco:hover{background:var(--tenue,rgba(0,0,0,.03))}
+.rd-bloco.ativa{background:var(--sup,rgba(0,0,0,.04));border-left-color:var(--acento)}
+.rd-cab{display:flex;align-items:center;gap:6px;font-size:11.5px;color:var(--tx-2,var(--cinza))}
+.rd-cab b{font-weight:600;color:var(--tinta)}
+.rd-tempo{font-variant-numeric:tabular-nums}
+.rd-bloco.ativa .ld-num{background:var(--acento);color:#fff}
+.rd-cab .sua{width:7px;height:7px;border-radius:50%;background:var(--verde)}
+.rd-aparece{margin:4px 0 0;font-size:12px;line-height:1.45;color:var(--tx-2,var(--cinza))}
+.rd-fala{margin:6px 0 0;font-size:14.5px;line-height:1.55;color:var(--tinta)}
+.rd-fala span{border-radius:4px;transition:color .12s,background .12s}
+.rd-fala span:hover{background:var(--tenue-2,rgba(0,0,0,.06))}
+.rd-bloco.ativa .rd-fala span{color:var(--tx-2,var(--cinza))}
+.rd-bloco.ativa .rd-fala span.dita{color:var(--tinta)}
+.rd-fala span.agora{color:var(--tinta)!important;background:var(--acento-claro,rgba(240,83,28,.15));box-shadow:0 0 0 2px var(--acento-claro,rgba(240,83,28,.15))}

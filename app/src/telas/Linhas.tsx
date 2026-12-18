@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import Icone from '../Icone'
 import { tempo, type Cena, type Comentario, type Dados, type Palavra, type PalavraBruta } from '../projeto'
 
@@ -359,7 +359,56 @@ type PropsCenas = {
   onIr: (t: number) => void; onInicio: (n: number, palavra: string) => void
 }
 
+// O roteiro da direção, como o .md da Calibragem: cada cena é um bloco "#n · tempo · Disposição · tipo" com o que
+// aparece e a fala embaixo; enquanto toca, a palavra que o ator diz marca-se uma a uma. Só o bloco da cena atual recebe
+// o tempo (os outros ficam parados: nada de redesenhar a fala inteira a cada aviso da prévia).
+const BlocoRoteiro = memo(function BlocoRoteiro({ c, ws, t, ativa, nomeDisp, nomeTipo, onIr, refAtiva }: {
+  c: Cena; ws: Palavra[]; t: number; ativa: boolean; nomeDisp: (id: string) => string; nomeTipo: (id: string | null) => string
+  onIr: (t: number) => void; refAtiva?: React.Ref<HTMLDivElement>
+}) {
+  const ef = c.efetiva ?? c
+  return (
+    <div ref={refAtiva} className={`rd-bloco d-${ef.disposicao}${ativa ? ' ativa' : ''}${t >= c.fim ? ' passou' : ''}`} onClick={() => onIr(c.ini + 0.001)}>
+      <div className="rd-cab">
+        <span className="ld-num">{c.n}</span><span className="rd-tempo">{tempo(c.ini)}</span>
+        <b>{nomeDisp(ef.disposicao)}</b>{ef.tipo && <span className="rd-tipo">· {nomeTipo(ef.tipo)}</span>}
+        {c.autor === 'criador' && <i className="sua" title="Mudada por você" />}
+      </div>
+      {ef.aparece && <p className="rd-aparece">{ef.aparece}</p>}
+      <p className="rd-fala">“{ws.map((w) => (
+        <span key={w.id} className={t >= w.ini && t < w.fim ? 'agora' : t >= w.fim ? 'dita' : ''}
+          onClick={(e) => { e.stopPropagation(); onIr(w.ini + 0.001) }}>{w.texto} </span>
+      ))}”</p>
+    </div>
+  )
+})
+
+function RoteiroCenas(p: PropsCenas) {
+  const lista = useRef<HTMLDivElement>(null)
+  const ativa = useRef<HTMLDivElement>(null)
+  const porCena = useMemo(() => p.cenas.map((c) => p.palavras.filter((w) => w.ini >= c.ini - 1e-4 && w.ini < c.fim - 1e-4)), [p.cenas, p.palavras])
+  const n = p.atual?.n
+  // a cena atual fica à vista (um quarto abaixo do topo), rolando suave quando a cena troca
+  useEffect(() => {
+    const el = ativa.current, box = lista.current
+    if (!el || !box) return
+    const r = el.getBoundingClientRect(), b = box.getBoundingClientRect()
+    if (r.top < b.top + 8 || r.bottom > b.bottom - 8 || p.tocando) box.scrollTo({ top: box.scrollTop + r.top - b.top - b.height * 0.25, behavior: 'smooth' })
+  }, [n, p.tocando])
+  return (
+    <div className="rd-lista" ref={lista}>
+      {p.cenas.map((c, i) => {
+        const at = c.n === n
+        const tc = at ? p.t : p.t >= c.fim ? Infinity : -1
+        return <BlocoRoteiro key={c.n} c={c} ws={porCena[i]} t={tc} ativa={at} nomeDisp={p.nomeDisp} nomeTipo={p.nomeTipo} onIr={p.onIr} refAtiva={at ? ativa : undefined} />
+      })}
+    </div>
+  )
+}
+
 export function LinhaCenas(p: PropsCenas) {
+  const [modo, setModo] = useState<'roteiro' | 'linha'>(() => (localStorage.getItem('direcao.modo') === 'linha' ? 'linha' : 'roteiro'))
+  useEffect(() => { localStorage.setItem('direcao.modo', modo) }, [modo])
   const [px, setPx] = useState(60)
   const rolagem = useRef<HTMLDivElement>(null)
   const [arrasto, setArrasto] = useState<{ n: number; t: number } | null>(null)
@@ -430,15 +479,19 @@ export function LinhaCenas(p: PropsCenas) {
       <header className="lv-topo">
         <div className="lv-linha">
           <span className="lv-resumo">{p.cenas.length} cenas · <b>{tempo(p.duracao)}</b></span>
-          <span className="lv-zoom">
+          <span className="rd-modo">
+            <button className={modo === 'roteiro' ? 'ativo' : ''} onClick={() => setModo('roteiro')}>Roteiro</button>
+            <button className={modo === 'linha' ? 'ativo' : ''} onClick={() => setModo('linha')}>Linha</button>
+          </span>
+          {modo === 'linha' && <span className="lv-zoom">
             <button title="Afastar" onClick={() => setPx((x) => Math.max(8, x / 1.4))}>−</button>
             <button title="Aproximar" onClick={() => setPx((x) => Math.min(600, x * 1.4))}>+</button>
             <button title="Caber o vídeo todo" onClick={() => setPx(Math.max(8, ((rolagem.current?.clientHeight ?? 600) - 30) / Math.max(p.duracao, 1)))}><Icone nome="cheia" /></button>
-          </span>
+          </span>}
         </div>
-        <div className="lv-colunas"><span style={{ left: X_FALA }}>Fala</span><span style={{ left: X_CENAS }}>Cenas</span><span style={{ right: 8 }}><Icone nome="comentario" /></span></div>
+        {modo === 'linha' && <div className="lv-colunas"><span style={{ left: X_FALA }}>Fala</span><span style={{ left: X_CENAS }}>Cenas</span><span style={{ right: 8 }}><Icone nome="comentario" /></span></div>}
       </header>
-      <div className="lv-corpo">
+      {modo === 'roteiro' ? <RoteiroCenas {...p} /> : <div className="lv-corpo">
         <div className="lv-rolagem" ref={rolagem}>
           <div className="lv-conteudo" style={{ height: total + 40 }} onPointerDown={(e) => { p.onIr(tDe(e)) }}>
             {marcas.map((s) => <span key={s} className="lv-marca" style={{ top: y(s) }}>{tempo(s)}</span>)}
@@ -471,7 +524,7 @@ export function LinhaCenas(p: PropsCenas) {
             <div className="lv-agulha" style={{ top: y(p.t) }}><span>{fmt(p.t, 2)}</span></div>
           </div>
         </div>
-      </div>
+      </div>}
     </section>
   )
 }
