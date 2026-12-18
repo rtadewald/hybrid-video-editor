@@ -26,7 +26,7 @@ export default function Motions() {
     <Biblioteca titulo="Motions" sub={api.dados ? `${itens.length} prontos` : 'prontos'} filtros={filtros} busca={busca} onBusca={setBusca}>
       <Aviso estado={api} total={itens.length} filtrado={todos.length > 0} vazio="As animações em HTML e GSAP aparecem aqui." />
       {itens.length > 0 && (
-        <div className="grade retrato" data-surge>
+        <div className="grade retrato oito" data-surge>
           {visiveis.map((m) => {
             const campos = nomesCampos(m.campos)
             return (

@@ -70,10 +70,13 @@ export function Previa({ imagem, video, className = 'capa' }: { imagem?: string 
   const v = ehVideo(video) ? video! : null
   const img = imagem ?? (!v ? video : null)
   useEffect(() => { const el = ref.current; if (!el) return; if (sobre) el.play().catch(() => {}); else el.pause() }, [sobre])
+  // sem imagem, a capa é um quadro do próprio vídeo: o do meio, não o primeiro (a animação de um motion começa vazia)
+  const meio = (e: React.SyntheticEvent<HTMLVideoElement>) => { const el = e.currentTarget; if (!sobre && el.duration > 0) el.currentTime = el.duration * 0.5 }
+  if (!img && !v) return <span className={`${className} sem-previa`}>sem prévia</span>
   return (
     <span className={`${className} previa-hover`} onMouseEnter={() => setSobre(true)} onMouseLeave={() => setSobre(false)}>
       {img && <img src={img} alt="" loading="lazy" />}
-      {v && (sobre || !img) && <video ref={ref} src={v} muted loop playsInline preload={img ? 'auto' : 'metadata'} className={img ? 'por-cima' : ''} />}
+      {v && (sobre || !img) && <video ref={ref} src={v} muted loop playsInline preload={img ? 'auto' : 'metadata'} className={img ? 'por-cima' : ''} onLoadedMetadata={img ? undefined : meio} />}
     </span>
   )
 }

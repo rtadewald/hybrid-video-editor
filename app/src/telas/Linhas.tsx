@@ -1,6 +1,7 @@
 import { Fragment, memo, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import Icone from '../Icone'
 import { tempo, type Cena, type Comentario, type Dados, type Palavra, type PalavraBruta } from '../projeto'
+import { escala } from '../tema'
 
 // As duas linhas do tempo verticais do Editor, as do 18 (o tempo corre de cima para baixo):
 // · LinhaBruto (Pré-processamento): o bruto inteiro, com a régua, a onda, a barra de cada palavra, as palavras e os
@@ -149,7 +150,7 @@ export function LinhaBruto(p: PropsBruto) {
       if (!(e.metaKey || e.ctrlKey)) return
       e.preventDefault()
       const r = el.getBoundingClientRect()
-      const yCursor = e.clientY - r.top
+      const yCursor = (e.clientY - r.top) / escala()
       const tCursor = m.t(el.scrollTop + yCursor)
       const novo = Math.max(pxCaber(), Math.min(2000, px * Math.exp(-e.deltaY * 0.004)))
       setPx(novo)
@@ -196,7 +197,7 @@ export function LinhaBruto(p: PropsBruto) {
   const arrastar = (e: React.PointerEvent<HTMLDivElement>) => {
     const el = rolagem.current!
     const r = el.getBoundingClientRect()
-    const tDe = (ev: { clientY: number }) => m.t(ev.clientY - r.top + el.scrollTop)
+    const tDe = (ev: { clientY: number }) => m.t((ev.clientY - r.top) / escala() + el.scrollTop)
     const a = tDe(e)
     if (p.cortando) {
       setFaixa([a, a])
@@ -403,7 +404,7 @@ function RoteiroCenas(p: PropsCenas & { completo: boolean }) {
     const el = ativa.current, box = lista.current
     if (!el || !box) return
     const r = el.getBoundingClientRect(), b = box.getBoundingClientRect()
-    if (r.top < b.top + 8 || r.bottom > b.bottom - 8 || p.tocando) box.scrollTo({ top: box.scrollTop + r.top - b.top - b.height * 0.25, behavior: 'smooth' })
+    if (r.top < b.top + 8 || r.bottom > b.bottom - 8 || p.tocando) box.scrollTo({ top: box.scrollTop + (r.top - b.top - b.height * 0.25) / escala(), behavior: 'smooth' })
   }, [n, p.tocando])
   return (
     <div className="rd-lista" ref={lista}>
@@ -438,7 +439,7 @@ export function LinhaCenas(p: PropsCenas) {
       if (!(e.metaKey || e.ctrlKey)) return
       e.preventDefault()
       const r = el.getBoundingClientRect()
-      const yc = e.clientY - r.top, tc = (el.scrollTop + yc) / px
+      const yc = (e.clientY - r.top) / escala(), tc = (el.scrollTop + yc) / px
       const novo = Math.max(8, Math.min(600, px * Math.exp(-e.deltaY * 0.004)))
       setPx(novo)
       requestAnimationFrame(() => { el.scrollTop = tc * novo - yc })
@@ -449,7 +450,7 @@ export function LinhaCenas(p: PropsCenas) {
 
   const tDe = (ev: { clientY: number }) => {
     const el = rolagem.current!
-    return Math.max(0, Math.min(p.duracao, (ev.clientY - el.getBoundingClientRect().top + el.scrollTop) / px))
+    return Math.max(0, Math.min(p.duracao, ((ev.clientY - el.getBoundingClientRect().top) / escala() + el.scrollTop) / px))
   }
   // a troca entre duas cenas: arrasta e gruda no começo da palavra mais perto (entre o começo da anterior e o fim desta)
   const pegarBorda = (e: React.PointerEvent, c: Cena) => {

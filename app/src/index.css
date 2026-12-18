@@ -27,6 +27,9 @@
 }
 *{box-sizing:border-box;margin:0;padding:0}
 html,body,#root{height:100%}
+:root{--z:1}
+#root{zoom:var(--z)}
+#root *{--vh:calc(1vh / var(--z));--vw:calc(1vw / var(--z))}
 body{font-family:var(--fonte);color:var(--tinta);font-size:13px;-webkit-font-smoothing:antialiased;overflow:hidden;background:var(--fundo-2)}
 button,input{font:inherit;color:inherit}
 button{border:0;background:none;cursor:pointer}
@@ -104,12 +107,12 @@ h2{font-size:17px;font-weight:500;letter-spacing:-.2px}
 .abas button.ativa{background:var(--acento);color:#fff;box-shadow:0 4px 14px rgba(240,83,28,.28)}
 
 /* EDITOR: as etapas em cima; o vídeo e o painel da cena; embaixo, a linha do tempo */
-.editor{--alto-tempo:206px;--w-video:max(250px,calc((100vh - 400px) * .5625 + 10px));display:grid;grid-template-columns:var(--w-video) minmax(0,1fr);grid-template-rows:44px minmax(0,1fr) var(--alto-tempo);gap:16px;min-height:0}
+.editor{--alto-tempo:206px;--w-video:max(250px,calc((calc(100 * var(--vh)) - 400px) * .5625 + 10px));display:grid;grid-template-columns:var(--w-video) minmax(0,1fr);grid-template-rows:44px minmax(0,1fr) var(--alto-tempo);gap:16px;min-height:0}
 /* cada etapa com a sua disposição (a do 18): com a linha do tempo embaixo, ou com a linha vertical à esquerda */
-.editor.e-lado{grid-template-columns:minmax(340px,1fr) var(--w-video) clamp(280px,22vw,360px)}
+.editor.e-lado{grid-template-columns:minmax(340px,1fr) var(--w-video) clamp(280px,calc(22 * var(--vw)),360px)}
 .editor.e-pre,.editor.e-direcao{grid-template-rows:44px minmax(0,1fr)}
-.editor.e-pre{--w-video:max(220px,calc((100vh - 390px) * .5625 + 10px));grid-template-columns:minmax(300px,min(32vw,520px)) minmax(0,1fr) clamp(280px,22vw,360px)}
-.editor.e-direcao{--w-video:max(250px,calc((100vh - 190px) * .5625 + 10px));grid-template-columns:minmax(300px,min(34vw,500px)) minmax(0,1fr) clamp(300px,24vw,400px)}
+.editor.e-pre{--w-video:max(220px,calc((calc(100 * var(--vh)) - 390px) * .5625 + 10px));grid-template-columns:minmax(300px,min(calc(32 * var(--vw)),520px)) minmax(0,1fr) clamp(280px,calc(22 * var(--vw)),360px)}
+.editor.e-direcao{--w-video:max(250px,calc((calc(100 * var(--vh)) - 190px) * .5625 + 10px));grid-template-columns:minmax(300px,min(calc(34 * var(--vw)),500px)) minmax(0,1fr) clamp(300px,calc(24 * var(--vw)),400px)}
 .centro{display:flex;flex-direction:column;align-items:center;gap:16px;min-height:0;min-width:0}
 .centro > .p-video{width:var(--w-video);max-width:100%;flex:1}
 .e-topo{grid-column:1/-1;display:flex;align-items:center;justify-content:space-between;gap:16px;min-width:0}
@@ -259,14 +262,19 @@ h2{font-size:17px;font-weight:500;letter-spacing:-.2px}
 .filtro > small{display:none}
 .p-conteudo{grid-row:2;display:flex;flex-direction:column;gap:20px;overflow:auto;min-height:0;padding:2px 2px 24px;scrollbar-width:none}
 .grade{display:grid;gap:16px;align-content:start}
-.grade.retrato{grid-template-columns:repeat(auto-fill,minmax(170px,1fr))}
-.grade.paisagem{grid-template-columns:repeat(auto-fill,minmax(250px,1fr))}
-.item{display:flex;flex-direction:column;gap:9px;padding:8px 8px 12px;border-radius:20px;background:var(--painel);backdrop-filter:blur(14px);cursor:pointer;min-width:0;transition:background .2s}
+/* no máximo 6 por linha: a coluna nunca fica menor que 1/6 da largura */
+.grade.retrato{grid-template-columns:repeat(auto-fill,minmax(max(170px,calc((100% - 80px) / 6)),1fr))}
+.grade.paisagem{grid-template-columns:repeat(auto-fill,minmax(max(250px,calc((100% - 80px) / 6)),1fr))}
+.grade.retrato.oito{grid-template-columns:repeat(auto-fill,minmax(max(150px,calc((100% - 112px) / 8)),1fr))}
+.item{display:flex;flex-direction:column;gap:9px;padding:0 0 12px;overflow:hidden;border-radius:20px;background:var(--painel);backdrop-filter:blur(14px);cursor:pointer;min-width:0;transition:background .2s}
 .item:hover{background:#fff}
 .capa{width:100%;border-radius:14px;background:var(--linha);object-fit:cover;object-position:top;display:block}
 .retrato .capa{aspect-ratio:9/16}.paisagem .capa{aspect-ratio:16/10}
-.item b{font-weight:500;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding:0 6px}
-.item small{color:var(--cinza);font-size:11px;font-variant-numeric:tabular-nums;padding:0 6px}
+.item b{font-weight:500;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding:0 14px}
+.item small{color:var(--cinza);font-size:11px;font-variant-numeric:tabular-nums;padding:0 14px}
+/* a capa colada nas bordas do cartão (o cartão arredonda e recorta) */
+.grade .item .capa{border-radius:0}
+.grade .item > .capa + *{margin-top:3px}
 .lista{padding:12px;display:flex;flex-direction:column;gap:5px}
 .lista .item{flex-direction:row;align-items:center;gap:14px;min-height:52px;padding:0 14px 0 10px;border-radius:14px;background:var(--linha)}
 .lista b{flex:1}
