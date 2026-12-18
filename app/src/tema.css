@@ -44,7 +44,7 @@
   --seta:rgba(0,0,0,.2); --tocar:#0e0e0e; --tocar-hover:#1c1c1c; --tocar-borda:rgba(255,255,255,.14);
   --quadro-sombra:0 20px 40px rgba(0,0,0,.4); --trilho:rgba(255,255,255,.12); --thumb:#efe9e4;
   --onda:#6a6764; --onda-fraca:#45423f; --agulha:#f2efec; --agulha-luz:rgba(255,255,255,.35);
-  --ex-el:rgba(110,130,230,.18); --ex-el-tx:#b9c3f5; --insert:rgba(90,170,120,.14); --insert-tx:#9fd3b2;
+  --modal-painel:rgba(26,25,25,.98); --ex-el:rgba(110,130,230,.18); --ex-el-tx:#b9c3f5; --insert:rgba(90,170,120,.14); --insert-tx:#9fd3b2;
   /* as disposições (a mesma cor na linha das cenas e na linha do tempo) */
   --d-full:rgba(255,255,255,.06);
   --d-dividida:rgba(110,140,200,.16); --d-dividida-tx:#a9bfe6;
@@ -85,7 +85,7 @@
   --seta:rgba(255,255,255,.75); --tocar:#1d1a18; --tocar-hover:#38322e; --tocar-borda:transparent;
   --quadro-sombra:0 20px 40px rgba(80,50,30,.16); --trilho:rgba(60,40,30,.12); --thumb:#fff;
   --onda:#aaa39d; --onda-fraca:#d8d3ce; --agulha:#1d1a18; --agulha-luz:rgba(0,0,0,.15);
-  --ex-el:rgba(90,110,220,.12); --ex-el-tx:#3f4fa8; --insert:rgba(60,140,90,.12); --insert-tx:#2f6b47;
+  --modal-painel:rgba(251,250,248,.98); --ex-el:rgba(90,110,220,.12); --ex-el-tx:#3f4fa8; --insert:rgba(60,140,90,.12); --insert-tx:#2f6b47;
   --d-full:rgba(60,40,30,.05);
   --d-dividida:#dfe8f7; --d-dividida-tx:#3a5a8c; --d-canto:#e9e2f7; --d-canto-tx:#5e4a8a;
   --d-cheia:#dcefe3; --d-cheia-tx:#2f6b47; --d-motion:#f6ecd2; --d-motion-tx:#7a5a12; --d-comentario:#f6e2da; --d-comentario-tx:#8a4330;
@@ -185,6 +185,16 @@
 .neo .seg.com-insert:not(.ativo){background:var(--insert);color:var(--insert-tx)}
 .neo .dcheia{background:repeating-linear-gradient(135deg,transparent 0 4px,var(--borda-forte) 4px 5px)}
 .neo .modal-fundo{background:var(--modal)}
+/* os modais (o item do Banco e dos Motions, o exemplo da Calibragem, a busca do @) e o que mora neles */
+.neo .modal,.neo .modal-item,.neo .modal-exemplo{background:var(--modal-painel)}
+.neo .ex-controle>button:not(.tocar),.neo .lista-campos li,.neo .md-bloco:hover{background:var(--tenue)}
+.neo .ex-cena,.neo .chip-disp{border-color:var(--linha-borda)}
+/* as cenas na linha vertical da Direção: a cor da disposição vale sobre o fundo da cena */
+.neo .d-dividida-50-50,.neo .d-dividida-70-30{background:var(--d-dividida)}
+.neo .d-caixa,.neo .d-canto{background:var(--d-canto)}
+.neo .d-insert-tela-cheia{background:var(--d-cheia)}
+.neo .d-motion-tela-cheia{background:var(--d-motion)}
+.neo .d-comentario{background:var(--d-comentario)}
 
 /* o vídeo: tocar escuro, a barra em laranja, a bolinha clara */
 .neo .quadro{background:#000;box-shadow:var(--quadro-sombra)}
