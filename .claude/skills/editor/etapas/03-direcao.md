@@ -17,8 +17,9 @@ insert: the kind of insert that fits and why), usado ([{codigo, nome}] of what a
 for media from outside the bank: what appears), destaque, midias, motion, preset, texto_na_tela, zoom_ator, camera, duracao, ini, fim}]; beside
 it, `exemplos/<id>/roteiro.md` (the same direction in the creator's format, the Completo mode of the app). Category of the
 project → examples: `vsl` → `VSL`; facecam, voiceover, nativo, ad, cta → `Reels/Ad`. Examples with `analise.estado` other
-than `pronto` are still being decomposed (or failed): skip them. Those with `origem: "decupado · …"` came from a video
-uploaded in the app (someone else's Reel, a reference): no bank codes, the `insert` says what appeared.
+than `pronto` are still being decomposed (or failed): skip them. Only these approved examples train the direction;
+the Referências (`biblioteca/referencias/`, code VID-…) are videos from outside that he cites in a comment or briefing
+("como no VID-03·p4"): resolve them with `ed codigo` and follow that scene, but don't read them as the creator's style.
 
 In the direction you read **only fala + disposição + aparece/insert** of each scene (the examples still carry an old
 `tipo` label: ignore it). Preset, sounds, entrance,

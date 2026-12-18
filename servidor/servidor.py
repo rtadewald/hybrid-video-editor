@@ -450,14 +450,21 @@ def luts() -> list[dict]:
             for f in sorted((BIBLIOTECA / 'luts').glob('*.cube'))]
 
 
-def calibragem() -> list[dict]:
+COLECOES = {'exemplos': 'exemplo', 'referencias': 'referencia'}  # a Calibragem (aprovados do app, REF) e as Referências (VID)
+
+
+def _arq_exemplo(id: str) -> Path | None:
+    return next((BIBLIOTECA / c / f'{id}.json' for c in COLECOES if (BIBLIOTECA / c / f'{id}.json').exists()), None)
+
+
+def calibragem(colecao: str = 'exemplos') -> list[dict]:
     """Os exemplos da heurística, cada um com a sua pasta de mídia ao lado (`exemplos/<id>/`: miniatura.jpg, proxy.mp4,
     quadros/ de cada cena, palavras.json, roteiro.md = a direção em texto corrido)."""
     out = []
-    for f in sorted((BIBLIOTECA / 'exemplos').glob('*.json')):
+    for f in sorted((BIBLIOTECA / colecao).glob('*.json')):
         e = {'id': f.stem, **(ler_json(f) or {})}
-        e['codigo'] = _codigos_por_id({'exemplo'}).get(f.stem)
-        p = BIBLIOTECA / 'exemplos' / f.stem
+        e['codigo'] = _codigos_por_id({COLECOES[colecao]}).get(f.stem)
+        p = BIBLIOTECA / colecao / f.stem
         e['miniatura'], e['video'], e['palavras'] = url(p / 'miniatura.jpg'), url(p / 'proxy.mp4'), url(p / 'palavras.json')
         e['roteiro'] = (p / 'roteiro.md').read_text() if (p / 'roteiro.md').exists() else None
         a = e.get('analise')
@@ -483,12 +490,12 @@ def _vivo(pid) -> bool:
 
 
 def _disparar_decupagem(args: list[str], chave: str) -> None:
-    (BIBLIOTECA / 'exemplos' / '_envios').mkdir(parents=True, exist_ok=True)
-    log = open(BIBLIOTECA / 'exemplos' / '_envios' / f'{chave}.log', 'w')
+    (BIBLIOTECA / '_envios').mkdir(parents=True, exist_ok=True)
+    log = open(BIBLIOTECA / '_envios' / f'{chave}.log', 'w')
     _decupando[chave] = subprocess.Popen(['uv', 'run', str(CALIBRAGEM), 'decupar', *args], cwd=RAIZ, stdout=log, stderr=subprocess.STDOUT)
 
 
-def enviar_para_calibragem(h) -> dict:
+def enviar_para_calibragem(h, colecao: str = 'exemplos') -> dict:
     """O vídeo vem cru no corpo (?nome=…&categoria=…&arquivo=…), é gravado aos pedaços e a decupagem começa."""
     q = {k: v[0] for k, v in parse_qs(urlparse(h.path).query).items()}
     nome, categoria, arquivo = (q.get('nome') or '').strip(), q.get('categoria') or 'Reels/Ad', q.get('arquivo') or 'video.mp4'
@@ -500,7 +507,7 @@ def enviar_para_calibragem(h) -> dict:
     n = int(h.headers.get('Content-Length') or 0)
     if not n:
         raise Recusa('O vídeo veio vazio.')
-    envios = BIBLIOTECA / 'exemplos' / '_envios'
+    envios = BIBLIOTECA / '_envios'
     envios.mkdir(parents=True, exist_ok=True)
     destino = envios / f'{uuid.uuid4().hex[:10]}{ext}'
     with destino.open('wb') as f:
@@ -510,7 +517,8 @@ def enviar_para_calibragem(h) -> dict:
                 break
             f.write(pedaco)
             n -= len(pedaco)
-    _disparar_decupagem([str(destino), '--nome', nome or Path(arquivo).stem, '--categoria', categoria], destino.stem)
+    _disparar_decupagem([str(destino), '--nome', nome or Path(arquivo).stem, '--categoria', categoria,
+                         *(['--referencia'] if colecao == 'referencias' else [])], destino.stem)
     return {'ok': True}
 
 
@@ -521,8 +529,8 @@ _CAMPOS_CENA = {'disposicao': str, 'aparece': str, 'insert': str, 'midias': list
 def editar_cena_exemplo(id: str, n: str, corpo: dict) -> dict:
     """O criador corrige uma cena de um exemplo na Calibragem: grava, marca `editado` (a reescrita automática do "o que
     inserir" não passa por cima) e refaz o `usado` e o roteiro.md."""
-    arq = BIBLIOTECA / 'exemplos' / f'{id}.json'
-    e = ler_json(arq)
+    arq = _arq_exemplo(id)
+    e = ler_json(arq) if arq else None
     if not e:
         raise Erro('Exemplo não encontrado', 404)
     cena = next((c for c in e.get('cenas', []) if str(c.get('n')) == n), None)
@@ -551,7 +559,7 @@ def editar_cena_exemplo(id: str, n: str, corpo: dict) -> dict:
 
 
 def tentar_decupar(id: str) -> dict:
-    if not (BIBLIOTECA / 'exemplos' / f'{id}.json').exists():
+    if not _arq_exemplo(id):
         raise Erro('Exemplo não encontrado', 404)
     if (x := _decupando.get(id)) and x.poll() is None:
         return {'ok': True}
@@ -626,6 +634,7 @@ def contagens() -> dict:
     return {'projetos': len(lista_projetos()), 'banco': sum(1 for d in (BIBLIOTECA / 'banco').iterdir() if (d / 'item.json').is_file()),
             'presets': len(presets()), 'motions': len(list((BIBLIOTECA / 'motions' / 'presets').glob('*.html'))),
             'transicoes': len(transicoes()), 'sons': len(sons()), 'calibragem': len(list((BIBLIOTECA / 'exemplos').glob('*.json'))),
+            'referencias': len(list((BIBLIOTECA / 'referencias').glob('*.json'))),
             'lixeira': len(list(LIXEIRA.glob('*.json')))}
 
 
@@ -726,6 +735,8 @@ rota('GET', '/api/sons')(lambda h: sons())
 rota('GET', '/api/trilhas')(lambda h: trilhas())
 rota('GET', '/api/luts')(lambda h: luts())
 rota('GET', '/api/calibragem')(lambda h: calibragem())
+rota('GET', '/api/referencias')(lambda h: calibragem('referencias'))
+rota('POST', '/api/referencias/enviar')(lambda h: enviar_para_calibragem(h, 'referencias'))
 rota('POST', '/api/calibragem/enviar')(enviar_para_calibragem)
 rota('POST', f'/api/calibragem/{S}/tentar')(lambda h, i: tentar_decupar(i))
 rota('PATCH', f'/api/calibragem/{S}/cenas/{S}')(lambda h, i, n: editar_cena_exemplo(i, n, h.corpo()))

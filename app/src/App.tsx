@@ -7,7 +7,7 @@ import Presets from './telas/Presets'
 import Motions from './telas/Motions'
 import Transicoes from './telas/Transicoes'
 import Sons from './telas/Sons'
-import Calibragem, { exemploDaRota } from './telas/Calibragem'
+import Calibragem, { Referencias, exemploDaRota } from './telas/Calibragem'
 import Lixeira from './telas/Lixeira'
 import { aquecer, useApi } from './api'
 import { entrada } from './entrada'
@@ -22,7 +22,7 @@ const NAV = [
   ['projetos', 'Projetos', 'projetos'], ['|'],
   ['banco', 'Banco', 'banco'], ['motions', 'Motions', 'onda'], ['presets', 'Presets', 'ajuste'],
   ['transicoes', 'Transições', 'transicoes'], ['sons', 'Áudios', 'musica'], ['|'],
-  ['calibragem', 'Calibragem', 'barras'], ['lixeira', 'Lixeira', 'lixeira'],
+  ['calibragem', 'Calibragem', 'barras'], ['referencias', 'Referências', 'filme'], ['lixeira', 'Lixeira', 'lixeira'],
 ] as const
 const ITENS = NAV.filter((x): x is Extract<(typeof NAV)[number], readonly [string, string, string]> => x.length === 3)
 const TELAS: string[] = [...ITENS.map(([id]) => id), 'editor']
@@ -33,7 +33,7 @@ type Resumo = { slug: string; nome: string }
 // os projetos abertos ficam no navegador (localStorage), como no 18
 const lerAbertos = (chave = 'abertos'): string[] => { try { return [...new Set<string>(JSON.parse(localStorage.getItem(chave) ?? '[]'))] } catch { return [] } }
 
-const BIBLIOTECAS: Record<string, () => React.JSX.Element> = { projetos: Projetos, banco: Banco, presets: Presets, motions: Motions, transicoes: Transicoes, sons: Sons, calibragem: Calibragem, lixeira: Lixeira }
+const BIBLIOTECAS: Record<string, () => React.JSX.Element> = { projetos: Projetos, banco: Banco, presets: Presets, motions: Motions, transicoes: Transicoes, sons: Sons, calibragem: Calibragem, referencias: Referencias, lixeira: Lixeira }
 
 // A rota: #<tela>, ou #editor/<slug> para abrir um projeto.
 const rota = () => { const r = location.hash.slice(1).split('/')[0]; return TELAS.includes(r) ? r : 'projetos' }
@@ -45,15 +45,11 @@ export default function App() {
   const [tela, setTela] = useState(rota)
   const [slug, setSlug] = useState(() => slugDaRota() ?? lerAbertos()[0])
   const [abertos, setAbertos] = useState(() => lerAbertos())
-  // os exemplos da Calibragem abertos (#calibragem/<id>) ficam embaixo de Calibragem, como os projetos
-  const [exAbertos, setExAbertos] = useState(() => lerAbertos('exemplos.abertos'))
-  const [exAtual, setExAtual] = useState(exemploDaRota)
-  const exemplos = useApi<{ id: string; nome: string }[]>('calibragem').dados
-  useEffect(() => { const ouvir = () => setExAtual(exemploDaRota()); addEventListener('hashchange', ouvir); return () => removeEventListener('hashchange', ouvir) }, [])
-  useEffect(() => { if (exAtual) setExAbertos((a) => (a.includes(exAtual) ? a : [...a, exAtual])) }, [exAtual])
-  useEffect(() => { localStorage.setItem('exemplos.abertos', JSON.stringify(exAbertos)) }, [exAbertos])
-  const nomeEx = (id: string) => exemplos?.find((e) => e.id === id)?.nome ?? id
-  const fecharEx = (id: string) => { setExAbertos((a) => a.filter((x) => x !== id)); if (id === exAtual) location.hash = 'calibragem' }
+  // os vídeos abertos da Calibragem (#calibragem/<id>) e das Referências (#referencias/<id>) ficam embaixo do item
+  // de cada uma, como os projetos
+  const cal = useAbertos('calibragem', 'exemplos.abertos')
+  const ref = useAbertos('referencias', 'referencias.abertos')
+  const colecoes = { calibragem: cal, referencias: ref } as const
   const [recolhida, setRecolhida] = useState(() => localStorage.getItem('nav.recolhida') === '1')
   // o tema: os que já fizemos, num seletor na lateral (guardado no navegador); o escuro é o padrão
   const [tema, setTema] = useState<Tema>(lerTema)
@@ -131,19 +127,19 @@ export default function App() {
           const [id, rotulo, ic] = x
           return (
           <div key={id} className="nav-grupo">
-            <a href={`#${id}`} className={`nav-item${tela === id && !(id === 'calibragem' && exAtual) ? ' ativo' : ''}`} title={recolhida ? rotulo : undefined}>
+            <a href={`#${id}`} className={`nav-item${tela === id && !(id in colecoes && colecoes[id as keyof typeof colecoes].atual) ? ' ativo' : ''}`} title={recolhida ? rotulo : undefined}>
               <Icone nome={ic} /><span>{rotulo}</span>
             </a>
-            {id === 'calibragem' && !recolhida && exAbertos.length > 0 && (
+            {id in colecoes && !recolhida && colecoes[id as keyof typeof colecoes].abertos.length > 0 && (() => { const k = colecoes[id as keyof typeof colecoes]; return (
               <div className="nav-abertos">
-                {exAbertos.map((x) => (
-                  <a key={x} href={`#calibragem/${encodeURIComponent(x)}`} className={`nav-projeto${tela === 'calibragem' && x === exAtual ? ' ativo' : ''}`}>
-                    <span>{nomeEx(x)}</span>
-                    <button aria-label="Fechar exemplo" onClick={(e) => { e.preventDefault(); fecharEx(x) }}><Icone nome="fechar" /></button>
+                {k.abertos.map((x) => (
+                  <a key={x} href={`#${id}/${encodeURIComponent(x)}`} className={`nav-projeto${tela === id && x === k.atual ? ' ativo' : ''}`}>
+                    <span>{k.nome(x)}</span>
+                    <button aria-label="Fechar" onClick={(e) => { e.preventDefault(); k.fechar(x) }}><Icone nome="fechar" /></button>
                   </a>
                 ))}
               </div>
-            )}
+            ) })()}
             {id === 'projetos' && !recolhida && abertos.length > 0 && (
               <div className="nav-abertos">
                 {abertos.map((s) => (
@@ -166,4 +162,20 @@ export default function App() {
       </div>
     </div>
   )
+}
+
+// os vídeos abertos de uma coleção (Calibragem ou Referências), guardados no navegador
+function useAbertos(colecao: 'calibragem' | 'referencias', chave: string) {
+  const [abertos, setAbertos] = useState(() => lerAbertos(chave))
+  const [atual, setAtual] = useState(() => exemploDaRota(colecao))
+  const lista = useApi<{ id: string; nome: string }[]>(colecao).dados
+  useEffect(() => { const ouvir = () => setAtual(exemploDaRota(colecao)); addEventListener('hashchange', ouvir); return () => removeEventListener('hashchange', ouvir) }, [colecao])
+  useEffect(() => { if (atual) setAbertos((a) => (a.includes(atual) ? a : [...a, atual])) }, [atual])
+  useEffect(() => { if (lista) setAbertos((a) => a.filter((x) => lista.some((e) => e.id === x))) }, [lista])
+  useEffect(() => { localStorage.setItem(chave, JSON.stringify(abertos)) }, [abertos, chave])
+  return {
+    abertos, atual,
+    nome: (id: string) => lista?.find((e) => e.id === id)?.nome ?? id,
+    fechar: (id: string) => { setAbertos((a) => a.filter((x) => x !== id)); if (id === atual) location.hash = colecao },
+  }
 }

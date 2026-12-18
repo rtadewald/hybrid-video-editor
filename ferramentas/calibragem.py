@@ -9,7 +9,7 @@
     Preset: PRE-11]
     0.0s: "Isso aí está horrível."
 
-    uv run ferramentas/calibragem.py decupar <vídeo> [--nome N] [--categoria Reels/Ad|VSL]   um vídeo vira exemplo
+    uv run ferramentas/calibragem.py decupar <vídeo> [--nome N] [--categoria Reels/Ad|VSL] [--referencia]   um vídeo vira exemplo (ou referência)
     uv run ferramentas/calibragem.py decupar --id <id>             retoma (o app dispara assim; o feito é reaproveitado)
     uv run ferramentas/calibragem.py inserir <id>|todos [--forcar]   reescreve o "o que inserir" de cada cena (o modelo do .env)
     uv run ferramentas/calibragem.py roteiro <id>|todos              grava o `usado` (nome + código) e o roteiro.md
@@ -45,6 +45,14 @@ from motor.projeto import catalogo  # noqa: E402
 from motor.transcricao import extrair_audio, transcrever  # noqa: E402
 
 EXEMPLOS = BIBLIOTECA / 'exemplos'
+# duas coleções no mesmo formato: os exemplos (os vídeos editados no app e aprovados: treinam a direção, código REF) e
+# as referências (vídeos de fora, para marcar e usar de base nos comentários, código VID; não treinam)
+COLECOES = {'exemplos': ('REF', 'exemplo'), 'referencias': ('VID', 'referencia')}
+
+
+def colecao_de(id: str) -> Path:
+    """A pasta da coleção onde mora o id (o JSON `<id>.json` e a pasta `<id>/`)."""
+    return next((BIBLIOTECA / c for c in COLECOES if (BIBLIOTECA / c / f'{id}.json').exists()), EXEMPLOS)
 URL = 'https://openrouter.ai/api/v1/chat/completions'
 LOTE = 40  # trechos por chamada: um vídeo longo (VSL) estoura a resposta de uma vez só
 
@@ -122,7 +130,7 @@ def perguntar(sistema: str, conteudo, esquema: dict, max_tokens: int = 12000, ti
 
 
 def inserir(id: str, forcar: bool = False) -> int:
-    arq = EXEMPLOS / f'{id}.json'
+    arq = colecao_de(id) / f'{id}.json'
     e = ler_json(arq)
     cenas = e['cenas']
     if not forcar and all('aparece_antigo' in c for c in cenas):
@@ -171,16 +179,16 @@ def bloco(c: dict, ref: str | None, nomes: dict[str, str]) -> str:
 
 
 def roteiro(id: str) -> None:
-    arq = EXEMPLOS / f'{id}.json'
+    arq = colecao_de(id) / f'{id}.json'
     e = ler_json(arq)
-    ref = next((k for k, v in codigos().items() if v.get('tipo') == 'exemplo' and v.get('id') == id), None)
+    ref = next((k for k, v in codigos().items() if v.get('tipo') in ('exemplo', 'referencia') and v.get('id') == id), None)
     nomes = disposicoes()
     for c in e['cenas']:
         c['usado'] = usado(c)
     gravar_json(arq, e)
     texto = f"# {e['nome']}\n\n" + '\n\n'.join(bloco(c, ref and f"{ref}·p{c['n']}", nomes) for c in e['cenas']) + '\n'
-    (EXEMPLOS / id).mkdir(exist_ok=True)
-    (EXEMPLOS / id / 'roteiro.md').write_text(texto, encoding='utf-8')
+    (colecao_de(id) / id).mkdir(exist_ok=True)
+    (colecao_de(id) / id / 'roteiro.md').write_text(texto, encoding='utf-8')
 
 
 # ---------------------------------------------------------------- decupar um vídeo (do 19: calibragem.py analisar)
@@ -255,13 +263,14 @@ def _slug(nome: str) -> str:
     return re.sub(r'[^a-z0-9]+', '-', s).strip('-')[:60] or 'video'
 
 
-def novo_exemplo(video: Path, nome: str, categoria: str) -> str:
-    """Cria o exemplo (o JSON com `analise`, a pasta com o original e o código REF) e devolve o id."""
+def novo_exemplo(video: Path, nome: str, categoria: str, colecao: str = 'exemplos') -> str:
+    """Cria o exemplo ou a referência (o JSON com `analise`, a pasta com o original e o código) e devolve o id."""
+    base, (prefixo, tipo) = BIBLIOTECA / colecao, COLECOES[colecao]
     base_id = _slug(nome)
     id, k = base_id, 2
-    while (EXEMPLOS / f'{id}.json').exists() or (EXEMPLOS / id).exists():
+    while any((BIBLIOTECA / c / f'{id}.json').exists() or (BIBLIOTECA / c / id).exists() for c in COLECOES):
         id, k = f'{base_id}-{k}', k + 1
-    pasta = EXEMPLOS / id
+    pasta = base / id
     pasta.mkdir(parents=True)
     destino = pasta / f'original{video.suffix.lower()}'
     if video.parent.name == '_envios':  # o que o app mandou: muda de lugar, sem cópia
@@ -271,20 +280,20 @@ def novo_exemplo(video: Path, nome: str, categoria: str) -> str:
         if not destino.exists():
             destino.write_bytes(video.read_bytes())
     info = inspecionar(destino)
-    gravar_json(EXEMPLOS / f'{id}.json', {
+    gravar_json(base / f'{id}.json', {
         'nome': nome, 'categoria': categoria, 'formato': '9:16' if info['altura'] >= info['largura'] else '16:9',
         'origem': f'decupado · {video.name}', 'aprovado': None, 'duracao': round(info['duracao'], 3),
         'analise': {'estado': 'na_fila', 'passo': None, 'feitos': 0, 'total': 0, 'erro': None, 'pid': os.getpid()}, 'elementos': [], 'cenas': []})
     cods = ler_json(BIBLIOTECA / 'codigos.json', {}) or {}
-    n = max([int(c[4:]) for c in cods if re.fullmatch(r'REF-\d+', c)] or [0]) + 1
-    cods[f'REF-{n:02d}'] = {'tipo': 'exemplo', 'id': id}
+    n = max([int(c.split('-')[1]) for c in cods if re.fullmatch(prefixo + r'-\d+', c)] or [0]) + 1
+    cods[f'{prefixo}-{n:02d}'] = {'tipo': tipo, 'id': id}
     gravar_json(BIBLIOTECA / 'codigos.json', cods)
     codigos.cache_clear()
     return id
 
 
 def _estado(id: str, **campos) -> None:
-    arq = EXEMPLOS / f'{id}.json'
+    arq = colecao_de(id) / f'{id}.json'
     e = ler_json(arq)
     e.setdefault('analise', {}).update(campos)
     gravar_json(arq, e)
@@ -397,8 +406,8 @@ def _cenas(trechos: list[tuple[float, float]], resultados: list[list[dict]], pal
 
 
 def decupar(id: str) -> None:
-    arq = EXEMPLOS / f'{id}.json'
-    pasta = EXEMPLOS / id
+    arq = colecao_de(id) / f'{id}.json'
+    pasta = colecao_de(id) / id
     e = ler_json(arq)
     original = next(pasta.glob('original.*'))
     dur = e['duracao']
@@ -506,11 +515,13 @@ def main_decupar(args: list[str]) -> None:
     id = opcao('--id')
     nome = opcao('--nome')
     categoria = opcao('--categoria', 'Reels/Ad')
+    colecao = 'referencias' if '--referencia' in args else 'exemplos'
+    args = [a for a in args if a != '--referencia']
     if not id:
         if len(args) != 1 or not Path(args[0]).is_file():
-            raise SystemExit('Uso: calibragem.py decupar <vídeo> [--nome N] [--categoria Reels/Ad|VSL]')
+            raise SystemExit('Uso: calibragem.py decupar <vídeo> [--nome N] [--categoria Reels/Ad|VSL] [--referencia]')
         video = Path(args[0])
-        id = novo_exemplo(video, nome or video.stem, categoria)
+        id = novo_exemplo(video, nome or video.stem, categoria, colecao)
         print(f'{id}: criado', flush=True)
     decupar(id)
     print(f'{id}: pronto', flush=True)
@@ -524,10 +535,10 @@ def main() -> None:
     args = [a for a in args if a != '--forcar']
     if len(args) != 2 or args[0] not in ('inserir', 'roteiro'):
         raise SystemExit(__doc__)
-    ids = sorted(f.stem for f in EXEMPLOS.glob('*.json')) if args[1] == 'todos' else [args[1]]
+    ids = sorted(f.stem for c in COLECOES for f in (BIBLIOTECA / c).glob('*.json')) if args[1] == 'todos' else [args[1]]
     for i in ids:
-        if not (EXEMPLOS / f'{i}.json').exists():
-            raise SystemExit(f'O exemplo {i} não existe em biblioteca/exemplos/.')
+        if not (colecao_de(i) / f'{i}.json').exists():
+            raise SystemExit(f'{i} não existe em biblioteca/exemplos/ nem em biblioteca/referencias/.')
         if args[0] == 'inserir':
             print(f'{i}: {inserir(i, forcar)} cena(s) reescrita(s)')
         else:

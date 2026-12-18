@@ -26,12 +26,14 @@ approved but not yet in the Calibragem. Once an example's JSON exists (from the 
 through `uv run ferramentas/calibragem.py inserir <id>` (the "o que inserir": the kind of insert that fits and why) and
 `uv run ferramentas/calibragem.py roteiro <id>` (the used media's name and code, and the roteiro.md).
 
-A video from outside (someone else's Reel, a reference, a final file) becomes an example by **decupagem**: "Enviar
-vídeo" in the Calibragem of the app, or `uv run ferramentas/calibragem.py decupar <vídeo> --nome "…" --categoria
-Reels/Ad|VSL` (an Instagram link: `yt-dlp` into the scratchpad first). It runs transcription, scene cuts, the model per
-trecho (with the video and audio), the inserts watched whole, the "o que inserir" and the roteiro.md, and creates the REF
-code; ~1.5 min for a 45 s Reel. A failed one shows the error on its card with "Tentar de novo" (`decupar --id <id>`
-reuses what was done).
+The Calibragem holds **only videos edited in the app and approved** (they are what trains the direction). A video from
+outside (someone else's Reel, an older video of his, a final file) goes to **Referências** instead: "Enviar vídeo" there,
+or `uv run ferramentas/calibragem.py decupar <vídeo> --nome "…" --categoria Reels/Ad|VSL --referencia` (an Instagram
+link: `yt-dlp` into the scratchpad first). It runs transcription, scene cuts, the model per trecho (with the video and
+audio), the inserts watched whole, the "o que inserir" and the roteiro.md, and creates a **VID** code
+(`biblioteca/referencias/<id>.json`); ~1.5 min for a 45 s Reel. A failed one shows the error on its card with "Tentar de
+novo" (`decupar --id <id>` reuses what was done). References don't train you: they are what he cites in comments
+("faz como no VID-03·p4").
 
 ## Learnings (in the final message)
 

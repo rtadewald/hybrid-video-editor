@@ -48,12 +48,12 @@ says so; then the learnings and the video becomes an example.
 ## Library
 
 `biblioteca/`: `banco/` (BAN), `motions/presets/` (MOT), `presets/` (PRE), `transicoes/` (TRA), `sons/` (SOM),
-`trilhas/` (TRI), `luts/`, `exemplos/` (REF, the Calibragem), `encaixe.json`, `codigos.json` (code → `{tipo, id}`).
+`trilhas/` (TRI), `luts/`, `exemplos/` (REF, the Calibragem: the approved videos), `referencias/` (VID, videos from outside he cites), `encaixe.json`, `codigos.json` (code → `{tipo, id}`).
 The app's screens show each one; every code is copyable there. Nothing is approved until the creator says so.
 
 ## Always
 
-- **A cited code** (BAN-3265.4, MOT-118, PRE-11, TRA-02, SOM-10, TRI-04, REF-47, REF-47·p3): resolve it first,
+- **A cited code** (BAN-3265.4, MOT-118, PRE-11, TRA-02, SOM-10, TRI-04, REF-47, REF-47·p3, VID-03·p4): resolve it first,
   `uv run ferramentas/ed.py codigo <COD> [<COD> …]`, then act. **To find codes yourself**: `GET :8724/api/banco`
   (`codigo, nome, descricao, tags, usado_em, estado`) filtered by name/description/tags, and `/api/motions`,
   `/api/presets`, `/api/transicoes`, `/api/sons`, `/api/trilhas`, `/api/calibragem` (how: `etapas/04-inserts.md`).

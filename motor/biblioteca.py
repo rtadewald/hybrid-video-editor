@@ -75,8 +75,9 @@ def resolver(codigo: str) -> str:
     elif t in ('som', 'trilha'):
         p = _catalogo('sons' if t == 'som' else 'trilhas', i)
         linhas += [p.get('nome') or '', p.get('descricao') or '']
-    elif t == 'exemplo':
-        e = ler_json(BIBLIOTECA / 'exemplos' / f'{i}.json', {}) or {}
+    elif t in ('exemplo', 'referencia'):
+        pasta = 'exemplos' if t == 'exemplo' else 'referencias'
+        e = ler_json(BIBLIOTECA / pasta / f'{i}.json', {}) or {}
         cenas = e.get('cenas') or []
         if cena:
             c = next((x for x in cenas if str(x.get('n')) == cena), None)
@@ -84,5 +85,5 @@ def resolver(codigo: str) -> str:
                 return f'{codigo}: o exemplo {base} tem {len(cenas)} cenas.'
             linhas = [f'{base}·p{cena} · cena {cena} de {e.get("nome")}'] + [f'{k}: {v}' for k, v in c.items() if k not in ('n', 'quadro')]
         else:
-            linhas += [f'{e.get("nome")} · {e.get("categoria")} · {len(cenas)} cenas', f'biblioteca/exemplos/{i}.json (roteiro: biblioteca/exemplos/{i}/roteiro.md)']
+            linhas += [f'{e.get("nome")} · {e.get("categoria")} · {len(cenas)} cenas', f'biblioteca/{pasta}/{i}.json (roteiro: biblioteca/{pasta}/{i}/roteiro.md)']
     return '\n'.join(x for x in linhas if x)

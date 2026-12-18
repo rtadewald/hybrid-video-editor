@@ -55,8 +55,10 @@ enquanto o vídeo toca.
 
 ![Calibragem: os vídeos de referência por categoria](docs/calibragem.jpg)
 
-A Calibragem guarda os vídeos de referência, já decompostos cena a cena. Pode ser um vídeo seu já aprovado, o Reel de
-outro criador ou um anúncio que funcionou. **Enviar vídeo** decupa sozinho, em cerca de 1,5 min para um Reel de 45 s:
+A Calibragem guarda **só os vídeos editados no app e aprovados**, decompostos cena a cena: é com eles que o Claude
+aprende a direção. Os vídeos de fora (o Reel de outro criador, um anúncio que funcionou, um vídeo antigo) vão para
+**Referências**, com um código `VID-…` próprio para citar nos comentários ("faz como no VID-03·p4"). Lá, **Enviar vídeo**
+decupa sozinho, em cerca de 1,5 min para um Reel de 45 s:
 
 1. transcrição (ElevenLabs);
 2. cortes de cena (PySceneDetect);
@@ -64,7 +66,7 @@ outro criador ou um anúncio que funcionou. **Enviar vídeo** decupa sozinho, em
    e o texto na tela;
 4. as cenas são montadas, e os inserts, revistos inteiros;
 5. o "o que inserir" de cada cena: o tipo de insert que cabe ali e por quê;
-6. o código `REF-…` do exemplo, para citar no chat (`REF-47·p3` é a cena 3).
+6. o código do vídeo, para citar no chat (`VID-03·p4` é a cena 4; na Calibragem, `REF-47·p3`).
 
 ![Um exemplo aberto: o vídeo, a direção e o enriquecimento do trecho atual](docs/exemplo.jpg)
 
@@ -81,7 +83,8 @@ que entrou, o preset (com a prévia), o texto na tela e a referência.
 | **Motions** | as animações em código (HTML + GSAP), com a prévia |
 | **Presets** | as receitas de encaixe por disposição, cada uma com a referência e o mock animado |
 | **Transições** e **Áudios** | os cortes entre cenas, as trilhas e os sons |
-| **Calibragem** | os vídeos de referência decompostos, por categoria (Reels/Ad, VSL) |
+| **Calibragem** | os vídeos editados no app e aprovados, decompostos, por categoria (📱 Reels, 📺 VSL): o que treina a direção |
+| **Referências** | os vídeos de fora, enviados e decupados, com código `VID-…` para citar nos comentários |
 | **Lixeira** | o que se apaga no app, para restaurar ou apagar de vez |
 
 | | |
@@ -125,7 +128,7 @@ Comandos do dia a dia:
 uv run ferramentas/ed.py ajuda                                              # todos os comandos do editor
 uv run ferramentas/ed.py <slug> validar                                     # o que falta no projeto
 uv run servidor/exportar.py <slug>                                          # o final em 4K
-uv run ferramentas/calibragem.py decupar <vídeo> --nome "…" --categoria VSL # um vídeo vira exemplo da Calibragem
+uv run ferramentas/calibragem.py decupar <vídeo> --nome "…" --referencia     # um vídeo de fora vira referência (VID)
 uv run --with pytest pytest -q motor/testes                                 # os testes do motor
 ```
 
