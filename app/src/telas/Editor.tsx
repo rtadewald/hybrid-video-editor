@@ -30,7 +30,7 @@ const QUADRO = 1 / 30
 const VELOCIDADES = [0.5, 1, 1.5, 2]
 const BASE = [['Espaço', 'tocar'], ['C', 'comentar'], ['F', 'tela cheia'], ['⌘Z', 'desfazer']]
 const ATALHOS: Record<Etapa, string[][]> = {
-  pre: [['Espaço', 'tocar'], ['← →', '0,5 s'], ['⇧ ← →', '5 s'], ['E', 'ouvir a emenda'], ['Esc', 'sair do corte'], ['⌘ roda', 'zoom']],
+  pre: [['Espaço', 'tocar'], ['↑ ↓', 'palavra'], ['⇧ ↑ ↓', 'frase'], ['← →', '0,5 s'], ['⇧ ← →', '5 s'], ['E', 'ouvir a emenda'], ['Esc', 'sair do corte'], ['⌘ roda', 'zoom']],
   direcao: [...BASE, ['← →', 'quadro'], ['⇧ ← →', 'cena'], ['S', 'dividir'], ['⌫', 'juntar'], ['R', 'repetir a cena']],
   inserts: [...BASE, ['← →', 'quadro'], ['⇧ ← →', 'cena'], ['R', 'repetir a cena']],
   transicoes: [...BASE, ['← →', 'quadro'], ['⇧ ← →', 'cena'], ['R', 'ver o corte']],
@@ -160,6 +160,8 @@ export default function Editor({ slug }: { slug?: string | null }) {
 
   // os atalhos leem sempre o estado desta renderização
   const vivo = useRef<Record<string, (lado?: number, extra?: boolean) => void>>({})
+  const etapaViva = useRef(etapa)
+  etapaViva.current = etapa
   vivo.current = {
     alternar: () => { if (t >= duracao) setT(0); ateFim.current = null; setAmostra(null); setTocando((v) => !v) },
     passo: (lado = 1, cena = false) => {
@@ -170,6 +172,14 @@ export default function Editor({ slug }: { slug?: string | null }) {
         const alvo = lado > 0 ? inis.find((x) => x > t + 0.05) : [...inis].reverse().find((x) => x < t - 0.05)
         setT(alvo != null ? alvo + 0.001 : lado < 0 ? 0 : t)
       } else setT(Math.max(0, Math.min(duracao, (Math.round(t / QUADRO) + lado) * QUADRO + 0.001)))
+    },
+    // ↑ ↓ no Pré-processamento: a agulha anda de palavra em palavra (as que ficam), ou de frase em frase com ⇧
+    palavra: (lado = 1, frase = false) => {
+      if (etapa !== 'pre') return
+      setTocando(false)
+      const ws = trans.filter((w, i) => w.t != null && (!frase || i === 0 || /[.?!…]$/.test(trans[i - 1].texto)))
+      const alvo = lado > 0 ? ws.find((w) => w.t! > t + 0.02) : [...ws].reverse().find((w) => w.t! < t - 0.02)
+      ir(alvo ? alvo.t! : lado < 0 ? 0 : t)
     },
     repetir: () => {
       if (!atual) return
@@ -202,6 +212,8 @@ export default function Editor({ slug }: { slug?: string | null }) {
         ' ': () => vivo.current.alternar(),
         ArrowLeft: () => vivo.current.passo(-1, e.shiftKey),
         ArrowRight: () => vivo.current.passo(1, e.shiftKey),
+        ArrowDown: () => vivo.current.palavra(1, e.shiftKey),
+        ArrowUp: () => vivo.current.palavra(-1, e.shiftKey),
         r: () => vivo.current.repetir(),
         e: () => vivo.current.emenda(),
         s: () => vivo.current.dividir(),
@@ -210,7 +222,8 @@ export default function Editor({ slug }: { slug?: string | null }) {
         c: () => { if (campo.current) { setTocando(false); campo.current.focus() } },
         f: () => vivo.current.telaCheia(),
       } as Record<string, () => void>)[k]
-      if (!f) return
+      // ↑ ↓ só no Pré-processamento; nas outras etapas as setas verticais continuam rolando as listas
+      if (!f || ((k === 'ArrowDown' || k === 'ArrowUp') && etapaViva.current !== 'pre')) return
       e.preventDefault()
       if (e.target instanceof HTMLElement && e.target !== document.body) e.target.blur() // o botão focado não age junto
       f()
