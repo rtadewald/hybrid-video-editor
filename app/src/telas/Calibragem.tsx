@@ -86,7 +86,7 @@ function Colecao({ colecao }: { colecao: Colecao }) {
     <Grupo titulo="Categoria" valor={cat} onValor={setCat}
       opcoes={CATEGORIAS.map((c): [string, string, number] => [c, rotulo(c), exemplos.filter((e) => (e.categoria ?? 'Reels') === c).length])} />
   )
-  if (sel) return <ModalExemplo ex={sel} pagina onFechar={() => abrir(null)} onMudou={recarregar} />
+  if (sel) return <ModalExemplo key={`${colecao}/${sel.id}`} ex={sel} pagina onFechar={() => abrir(null)} onMudou={recarregar} />
   return (
     <Biblioteca titulo={colecao === 'calibragem' ? 'Calibragem' : 'Referências'} filtros={filtros} busca={busca} onBusca={setBusca}
       topo={colecao === 'referencias' && <label className="btn-claro enviar-video"><Icone nome="mais" />Enviar vídeo
@@ -138,11 +138,11 @@ function ModalExemplo({ ex, onFechar, pagina, onMudou }: { ex: Exemplo; onFechar
   const [tocando, setTocando] = useState(false)
   const [palavras, setPalavras] = useState<Palavra[]>([])
   const [deitado, setDeitado] = useState(false)  // vídeo 16:9: o quadro deita e a coluna dele cresce
-  const banco = useApi<{ codigo: string; nome: string; miniatura?: string; url?: string }[]>('banco').dados
+  const banco = useApi<{ codigo: string; nome: string; miniatura?: string; url?: string; largura?: number; altura?: number }[]>('banco').dados
   const motions = useApi<{ codigo: string; nome: string; previa?: string }[]>('motions').dados
   const presets = useApi<Preset[]>('presets').dados
-  const midia = useMemo(() => new Map<string, { nome: string; imagem?: string; video?: string }>([
-    ...(banco ?? []).map((b) => [b.codigo, { nome: b.nome, imagem: b.miniatura, video: b.url }] as const),
+  const midia = useMemo(() => new Map<string, { nome: string; imagem?: string; video?: string; proporcao?: number }>([
+    ...(banco ?? []).map((b) => [b.codigo, { nome: b.nome, imagem: b.miniatura, video: b.url, proporcao: b.largura && b.altura ? b.largura / b.altura : undefined }] as const),
     ...(motions ?? []).map((m) => [m.codigo, { nome: m.nome, video: m.previa }] as const)]), [banco, motions])
   const dur = ex.duracao || ex.cenas[ex.cenas.length - 1]?.fim || 1
   // a linha do tempo abre mostrando ~40 s por tela (os rótulos das cenas legíveis); ⌘+roda aproxima ou afasta
@@ -232,7 +232,7 @@ function ModalExemplo({ ex, onFechar, pagina, onMudou }: { ex: Exemplo; onFechar
                 <EditarEnriquecimento c={atual} erro={erroEd} onSalvar={(campos) => salvar(atual.n, campos)} onCancelar={() => { setEditando(null); setErroEd('') }} />
               ) : <>
               {!!atual.usado?.length && <div className="ex-usados">{atual.usado.map((u) => { const m = midia.get(u.codigo); return (
-                <figure key={u.codigo}><Previa className="ex-midia" imagem={m?.imagem} video={m?.video} />
+                <figure key={u.codigo} className={(m?.proporcao ?? 16 / 9) < 1 ? 'em-pe' : ''} style={{ ['--prop' as string]: m?.proporcao ?? 16 / 9 }}><Previa className="ex-midia" imagem={m?.imagem} video={m?.video} />
                   <figcaption>{m?.nome ?? u.nome ?? u.codigo} <Cod c={u.codigo} nome={m?.nome ?? u.nome} /></figcaption></figure>) })}</div>}
               {atual.preset && <div className="ex-preset"><CartaoPreset p={presets?.find((p) => p.codigo === atual.preset)} codigo={atual.preset}
                 ator={atual.disposicao === 'dividida-50-50' ? 0.5 : atual.disposicao === 'dividida-70-30' ? 0.3 : 0} /></div>}
@@ -307,12 +307,28 @@ function ModalEnviar({ colecao, arquivo, categoria, onFechar, onEnviado }: { col
   )
 }
 
+// Clicar fora de uma edição salva (se nada mudou, só fecha); o Esc cancela.
+function useForaSalva(salvar: () => void, cancelar: () => void) {
+  const ref = useRef<HTMLDivElement>(null)
+  const atual = useRef({ salvar, cancelar })
+  atual.current = { salvar, cancelar }
+  useEffect(() => {
+    const fora = (e: MouseEvent) => { if (ref.current && !ref.current.contains(e.target as Node)) atual.current.salvar() }
+    const tecla = (e: KeyboardEvent) => { if (e.key === 'Escape') { e.stopPropagation(); atual.current.cancelar() } }
+    addEventListener('mousedown', fora); addEventListener('keydown', tecla, true)
+    return () => { removeEventListener('mousedown', fora); removeEventListener('keydown', tecla, true) }
+  }, [])
+  return ref
+}
+
 // A direção de uma cena, editável: a disposição e o "o que inserir".
 function EditarDirecao({ c, erro, onSalvar, onCancelar }: { c: CenaEx; erro: string; onSalvar: (campos: Record<string, unknown>) => void; onCancelar: () => void }) {
   const [disp, setDisp] = useState(c.disposicao ?? 'full-ator')
   const [aparece, setAparece] = useState(c.aparece ?? '')
+  const mandar = () => (disp === (c.disposicao ?? 'full-ator') && aparece === (c.aparece ?? '') ? onCancelar() : onSalvar({ disposicao: disp, aparece }))
+  const ref = useForaSalva(mandar, onCancelar)
   return (
-    <div className="md-bloco md-editando">
+    <div className="md-bloco md-editando" ref={ref}>
       <select className="campo" value={disp} onChange={(e) => setDisp(e.target.value)}>
         {Object.entries(DISP).map(([id, nome]) => <option key={id} value={id}>{nome}</option>)}
       </select>
@@ -320,7 +336,7 @@ function EditarDirecao({ c, erro, onSalvar, onCancelar }: { c: CenaEx; erro: str
       <p className="md-fala"><span className="md-tempo">{(c.ini ?? 0).toFixed(1)}s:</span> “{c.fala}”</p>
       {erro && <p className="ed-erro">{erro}</p>}
       <div className="ed-botoes"><button className="btn-claro" onClick={onCancelar}>Cancelar</button>
-        <button className="btn-preto" onClick={() => onSalvar({ disposicao: disp, aparece })}>Salvar</button></div>
+        <button className="btn-preto" onClick={mandar}>Salvar</button></div>
     </div>
   )
 }
@@ -339,14 +355,17 @@ function EditarEnriquecimento({ c, erro, onSalvar, onCancelar }: { c: CenaEx; er
         : <input className="campo" value={v[k]} placeholder={dica} onChange={(e) => setV({ ...v, [k]: e.target.value })} />}
     </label>
   )
+  const inicial = useRef(v)
   const mandar = () => {
+    if (JSON.stringify(v) === JSON.stringify(inicial.current)) return onCancelar()
     const cods = v.midia.split(/[,\s]+/).map((x) => x.trim().toUpperCase()).filter(Boolean)
     const motion = cods.find((x) => x.startsWith('MOT-'))
     onSalvar({ midias: cods.filter((x) => !x.startsWith('MOT-')), motion: motion ?? '', insert: v.insert, preset: v.preset.trim().toUpperCase(),
       entrada: v.entrada, destaque: v.destaque, sons: v.sons, texto_na_tela: v.texto.split('\n') })
   }
+  const ref = useForaSalva(mandar, onCancelar)
   return (
-    <div className="ed-enriquecimento">
+    <div className="ed-enriquecimento" ref={ref}>
       {campo('midia', 'Mídia usada', false, 'BAN-733, MOT-01…')}
       {campo('insert', 'O que aparece', true)}
       {campo('preset', 'Preset', false, 'PRE-11')}
