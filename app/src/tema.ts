@@ -14,17 +14,10 @@ export function aplicarTema(t: Tema) {
   h.toggle('neo', t !== 'v2'); h.toggle('escuro', t === 'escuro'); h.toggle('clara', t === 'clara')
 }
 
-// A escala do app: os tamanhos são em px pensados para uma tela de ~1600×1000; numa tela maior (o ultrawide 3440×1440)
-// tudo cresce junto (zoom no #root), até 1,6×; em 1920×1080 fica 1. Dentro do zoom, o vh/vw do CSS cresce junto: o CSS
-// usa var(--vh)/var(--vw), já divididos pela escala. O mouse e o getBoundingClientRect vêm na escala da tela; o
-// scrollTop e o clientHeight, na do layout: quem mistura os dois divide pela escala().
+// A escala do app: fica em 1 em qualquer tela, como o Neo-Obsidian (antes crescia até 1,6× no ultrawide e ficava
+// grande demais). O zoom no #root e o --vh/--vw continuam, para quem quiser voltar a escalar: escala() diz o fator.
 let z = 1
 export const escala = () => z
 export function aplicarEscala() {
-  const medir = () => {
-    z = Math.round(Math.min(1.6, Math.max(1, Math.min(innerWidth / 1600, innerHeight / 1000))) * 100) / 100
-    document.documentElement.style.setProperty('--z', String(z))
-  }
-  medir()
-  addEventListener('resize', medir)
+  document.documentElement.style.setProperty('--z', String(z))
 }
