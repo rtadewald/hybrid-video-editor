@@ -155,6 +155,29 @@ def _aplicar_recorte(m: dict, pai: dict, r: dict | None, prop: str | None) -> No
         m.update(recorte=r, proporcao=prop, largura=lw, altura=lh, formato=_formato(lw, lh, prop))
 
 
+def religar_filhos(m: dict, pai: dict, reg: dict) -> list[str]:
+    """Os trechos têm um nível só: quando `m` vira trecho de `pai`, os trechos que eram de `m` passam a ser de `pai`, com o
+    intervalo somado ao de `m` e o recorte composto com o dele (um filho sem recorte herda o de `m`)."""
+    feitos = []
+    for d in sorted(BANCO.iterdir()) if BANCO.is_dir() else []:
+        f = item(d.name) if (d / 'item.json').is_file() else {}
+        if f.get('pai') != m['id']:
+            continue
+        f['pai'] = pai['id']
+        if f.get('inicio') is not None and m.get('inicio') is not None:
+            f['inicio'], f['fim'] = round(f['inicio'] + m['inicio'], 3), round(f['fim'] + m['inicio'], 3)
+        rm, rf = m.get('recorte'), f.get('recorte')
+        r = ({'x': round(rm['x'] + rf['x'] * rm['w'], 4), 'y': round(rm['y'] + rf['y'] * rm['h'], 4),
+              'w': round(rf['w'] * rm['w'], 4), 'h': round(rf['h'] * rm['h'], 4)} if rm and rf else rf or rm)
+        _aplicar_recorte(f, pai, r, f.get('proporcao') or m.get('proporcao'))
+        gravar_json(d / 'item.json', f)
+        c = codigo_de(f['id'])
+        if c and c in reg:
+            reg[c] = {**reg[c], 'pai': pai['id']}
+        feitos.append(c or f['id'])
+    return feitos
+
+
 def filtro_recorte(r: dict | None) -> str:
     return f"crop=trunc(iw*{r['w']}/2)*2:trunc(ih*{r['h']}/2)*2:iw*{r['x']}:ih*{r['y']}," if r else ''
 
@@ -668,6 +691,7 @@ def converter_copias(executar: bool = False, so: list[str] | None = None, pares:
         gravar_json(BANCO / x['id'] / 'item.json', m)
         if x['codigo'] in reg:
             reg[x['codigo']] = {**reg[x['codigo']], 'tipo': 'trecho', 'pai': x['pai']}
+        religar_filhos(m, p, reg)
     for m in quebrados:
         for k in HERDADOS:
             m.pop(k, None)

@@ -564,6 +564,9 @@ button.link{font-size:inherit;color:var(--acento);text-decoration:underline;text
 .m-sobre b:first-child{inset:0;border-radius:0}.m-sobre b:last-child{right:3px;bottom:0;width:15px;height:22px;border-radius:7px 7px 0 0;opacity:.8}
 .m-insert b:first-child{inset:0;border-radius:0}.m-insert b:last-child{display:none}
 .m-comentario b:first-child{inset:8px 4px 50% 4px;background:#fff;opacity:.9}.m-comentario b:last-child{inset:54% 8px 0 8px;border-radius:9px 9px 0 0}
+.m-personalizado b:first-child{inset:6px 5px 46% 5px;background:none;border:1.5px dashed var(--acento);opacity:1}.m-personalizado b:last-child{inset:58% 8px 0 8px;border-radius:9px 9px 0 0}
+.pedido-pers textarea{width:100%;resize:vertical;border-radius:10px;border:1px solid var(--linha);padding:8px 10px;font:inherit;font-size:13px;background:#fff}
+.pedido-pers .rotulo b{margin-left:6px;font-weight:500;color:var(--acento)}
 /* a direção numa janela */
 .modal.janela-direcao{width:min(980px,calc(92 * var(--vw)));height:min(calc(84 * var(--vh)),900px);max-height:none}
 .janela-direcao .rd-lista{padding-bottom:40px}
@@ -605,7 +608,7 @@ button.link{font-size:inherit;color:var(--acento);text-decoration:underline;text
 @keyframes mc-ins{from{transform:scale(.72);border-radius:4px}to{transform:none}}
 .conceito.ativo .m-ator b:last-child{animation:mc-ator 1.6s ease-in-out infinite alternate}
 @keyframes mc-ator{to{transform:translateY(-3px)}}
-.conceito.ativo .m-comentario b:first-child{animation:mc-com 2s ease-in-out infinite alternate}
+.conceito.ativo .m-comentario b:first-child,.conceito.ativo .m-personalizado b:first-child{animation:mc-com 2s ease-in-out infinite alternate}
 @keyframes mc-com{from{transform:translateY(-3px);opacity:.6}}
 .cg-ctl{display:flex;flex-direction:column;gap:14px;animation:cg-entra .5s cubic-bezier(.22,1,.36,1)}
 .cg-ctl:empty{display:none}

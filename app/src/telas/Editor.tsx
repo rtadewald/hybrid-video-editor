@@ -157,7 +157,9 @@ const CONCEITOS = [
   { id: 'dividida', nome: 'Tela dividida', curto: 'Dividida', disps: ['dividida-50-50', 'dividida-70-30'], padrao: 'dividida-50-50' },
   { id: 'sobre', nome: 'Ator sobre o insert', curto: 'Sobre', disps: ['caixa', 'canto'], padrao: 'canto' },
   { id: 'insert', nome: 'Só o insert', curto: 'Insert', disps: ['insert-tela-cheia'], padrao: 'insert-tela-cheia' },
-  { id: 'comentario', nome: 'Comentário', curto: 'Coment.', disps: ['comentario'], padrao: 'comentario' },
+  // o Personalizado: o que o criador pede e o Claude cria por fora (um motion novo, um insert diferente); cada um vira
+  // uma variação dele (as disposições do catálogo com `personalizado`), a primeira a Caixinha do comentário
+  { id: 'personalizado', nome: 'Personalizado', curto: 'Personal.', disps: ['comentario'], padrao: 'comentario' },
 ]
 const numero = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) ? v : undefined)
 
@@ -276,6 +278,9 @@ export default function Editor({ slug, ativo = true }: { slug?: string | null; a
   const sobreGaveta = useRef(false)
   // o clique no encaixe aparece na hora: o valor escolhido vale até o projeto recarregar (numa VSL longa, ~0,5 s)
   const [otimista, setOtimista] = useState<Record<string, string>>({})
+  // o Personalizado aberto numa cena (sem mudar a disposição) e o rascunho do pedido de cada cena
+  const [persAberto, setPersAberto] = useState<number | null>(null)
+  const [pedidoTxt, setPedidoTxt] = useState<Record<number, string>>({})
   const [verMidia, setVerMidia] = useState<string | null>(null)
   const [verDirecao, setVerDirecao] = useState(false)
   useEffect(() => {
@@ -520,6 +525,8 @@ export default function Editor({ slug, ativo = true }: { slug?: string | null; a
 
   const pr = d.projeto
   const disps = Object.fromEntries((catalogo?.formatos[pr.formato ?? '9:16']?.disposicoes ?? []).map((x) => [x.id, x]))
+  const CONC = CONCEITOS.map((k) => (k.id === 'personalizado'
+    ? { ...k, disps: Object.values(disps).filter((x) => (x as { personalizado?: boolean }).personalizado).map((x) => x.id) } : k))
   const nomeSom = Object.fromEntries(((sonsBib ?? []) as unknown as Item[]).map((x) => [x.codigo, x.nome]))
   // o nome de qualquer código da biblioteca (a direção completa mostra os nomes, não só os códigos)
   const nomesBib = new Map<string, string>(([banco, motions, presets, transicoes, sonsBib] as unknown as (Item[] | undefined)[]).flatMap((l) => (l ?? []).map((x): [string, string] => [x.codigo, x.nome])))
@@ -1140,8 +1147,8 @@ export default function Editor({ slug, ativo = true }: { slug?: string | null; a
         <div className="bloco por-insert">
           <label className="rotulo cg-titulo">Pôr um insert</label>
           <div className="pi-grade">
-            {CONCEITOS.filter((k) => k.id !== 'ator' && k.disps.some((x) => disps[x])).map((k) => (
-              <button key={k.id} className="pi-card" disabled={travado} onClick={() => { mudarDisp(k.padrao); setDoBanco('') }}>
+            {CONC.filter((k) => k.id !== 'ator' && k.disps.some((x) => disps[x])).map((k) => (
+              <button key={k.id} className="pi-card" disabled={travado} onClick={() => { if (k.id === 'personalizado') { setPersAberto(atual.n); return } mudarDisp(k.padrao); setDoBanco('') }}>
                 <span className="pi-quadro"><i className={`mini-conceito m-${k.id}`}><b /><b /></i></span>
                 <b>{k.nome}</b>
               </button>
@@ -1158,7 +1165,7 @@ export default function Editor({ slug, ativo = true }: { slug?: string | null; a
             {vizinhas.map((c) => {
               const inf = c.opcoes_info?.[c.escolhida]
               const mini = inf?.midias[0]?.miniatura
-              const k = CONCEITOS.find((x) => x.disps.includes(c.disposicao)) ?? CONCEITOS[0]
+              const k = CONC.find((x) => x.disps.includes(c.disposicao)) ?? CONC[0]
               return (
                 <button key={c.n} className={`ev${c.n === atual.n ? ' atual' : ''}`} title={`${nomeDisp(c.disposicao)}\n“${c.fala}”`} onClick={() => c.n !== atual.n && ir(c.ini + 0.01)}>
                   <span className="ev-img">
@@ -1187,11 +1194,11 @@ export default function Editor({ slug, ativo = true }: { slug?: string | null; a
       )
 
       // ---- o encaixe: os conceitos (ícone e nome curto) e os controles do escolhido
-      const conceito = CONCEITOS.find((k) => k.disps.includes(disp)) ?? CONCEITOS[0]
+      const conceito = (persAberto === atual.n ? CONC.find((k) => k.id === 'personalizado') : undefined) ?? CONC.find((k) => k.disps.includes(disp)) ?? CONC[0]
       const conceitos = (
         <div className="conceitos-linha">
-          {CONCEITOS.filter((k) => k.disps.some((x) => disps[x])).map((k) => (
-            <button key={k.id} className={`conceito${k.id === conceito.id ? ' ativo' : ''}`} disabled={travado} title={k.nome} onClick={() => k.id !== conceito.id && void escolherConceito(k)}>
+          {CONC.filter((k) => k.disps.some((x) => disps[x])).map((k) => (
+            <button key={k.id} className={`conceito${k.id === conceito.id ? ' ativo' : ''}`} disabled={travado} title={k.nome} onClick={() => { if (k.id === conceito.id) return; if (k.id === 'personalizado') { setPersAberto(atual.n); return } setPersAberto(null); void escolherConceito(k) }}>
               <i className={`mini-conceito m-${k.id}`}><b /><b /></i>
               <span>{k.curto}</span>
             </button>
@@ -1255,6 +1262,25 @@ export default function Editor({ slug, ativo = true }: { slug?: string | null; a
             {disp === 'caixa' && comRecorte && pilulas('Cabeça', [['dentro', 'Dentro'], ['sai', 'Saindo']], ator.cabeca === false ? 'dentro' : 'sai', (v) => gravarAtor({ ...ator, cabeca: v === 'sai' }))}
           </>
         }
+        if (conceito.id === 'personalizado') {
+          // as variações já criadas (escolher uma muda a disposição; o validador diz se ela não aceita a mídia da cena) e o
+          // pedido de uma nova: o texto vai para a cena (`cena N pedido`) e o Claude lê com `ed <slug> pedidos`
+          const pedido = (atual as unknown as { pedido?: { texto: string; feito?: boolean } }).pedido
+          const txt = pedidoTxt[atual.n] ?? pedido?.texto ?? ''
+          const vars = conceito.disps.filter((x) => disps[x]).map((x) => [x, disps[x].nome] as [string, string])
+          return <>
+            {vars.length > 0 && pilulas('Variações', vars, disp, (v) => void escolherConceito({ ...conceito, padrao: v, disps: [v] }))}
+            <div className="bloco pedido-pers">
+              <label className="rotulo">Pedir uma nova{pedido && <b>{pedido.feito ? 'atendido' : 'aberto: o Claude cria por fora e traz pra cá'}</b>}</label>
+              <textarea rows={4} disabled={travado} value={txt} placeholder="Explique o que você quer nesta cena: um motion novo, um insert diferente…"
+                onChange={(e) => setPedidoTxt((o) => ({ ...o, [atual.n]: e.target.value }))} />
+              <div className="pilulas">
+                <button disabled={travado || !txt.trim() || (txt.trim() === pedido?.texto && !pedido?.feito)} onClick={() => { cmd(['cena', atual.n, 'pedido', txt.trim()]); setPedidoTxt((o) => { const n = { ...o }; delete n[atual.n]; return n }) }}>{pedido ? 'Atualizar o pedido' : 'Pedir ao Claude'}</button>
+                {pedido && <button disabled={travado} onClick={() => { cmd(['cena', atual.n, 'pedido', '-']); setPedidoTxt((o) => ({ ...o, [atual.n]: '' })) }}>Tirar</button>}
+              </div>
+            </div>
+          </>
+        }
         return null
       })()
 
@@ -1277,7 +1303,7 @@ export default function Editor({ slug, ativo = true }: { slug?: string | null; a
           <div className="cg-encaixe">
             <h3 className="cg-titulo">Encaixe</h3>
             {conceitos}
-            <div className="cg-ctl" key={conceito.id}>{caso === 'ator' ? blocoAtor : ladoEncaixe}</div>
+            <div className="cg-ctl" key={conceito.id}>{caso === 'ator' && conceito.id !== 'personalizado' ? blocoAtor : ladoEncaixe}</div>
             {voltarAtor}
             {caso === 'midia' && !cheio && ajusteInsert}
           </div>

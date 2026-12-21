@@ -6,7 +6,13 @@ things by hand. Then he says so in the chat. Nothing is pasted: the work is the 
 ```bash
 uv run ferramentas/ed.py <slug> trava ligar "revisão"
 uv run ferramentas/ed.py <slug> comentarios          # the open ones: id, word, text, prints, cited media
+uv run ferramentas/ed.py <slug> pedidos              # the open Personalizado requests, one per scene
 ```
+
+**Personalizado** (the Encaixe concept): the creator explains in a scene what he wants that no existing preset, motion or
+layout does (a new motion, a different insert). Build it outside the scene (a new motion through `06-motions`, a new
+variation in `motor/catalogo.json` with `"personalizado": true`, which shows up as a variation of Personalizado in the
+app), apply it to the scene, then `ed <slug> pedidos feito N`. The follower comment card (Caixinha) is the first one.
 
 ## First: read everything and plan
 

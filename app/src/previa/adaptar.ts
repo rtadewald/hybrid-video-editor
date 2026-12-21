@@ -112,7 +112,7 @@ export function midiaPorHost(u: string, grupo?: string): string {
 
 /** A mídia pronta para tocar. Um trecho vem com a `url` do arquivo do pai e `#t=ini,fim` (servidor/api.md). */
 function midiaPrevia(m: MidiaApi): MidiaPrevia {
-  const [cru, frag] = m.url.split('#')
+  const [cru, frag] = (m.url ?? '').split('#') // sem arquivo (um trecho quebrado no banco): não derruba a prévia
   const url = midiaPorHost(cru)
   const t = frag?.match(/^t=([\d.]+)(?:,([\d.]+))?$/)
   return {

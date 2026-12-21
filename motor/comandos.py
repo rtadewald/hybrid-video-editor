@@ -32,6 +32,9 @@ ed <slug> transicoes                       os cortes com a transição de cada u
 ed <slug> transicoes auto [refazer]        grava a automática onde ninguém escolheu (refazer: refaz também as do Claude;
                                            as do criador só com --a-pedido)
 ed <slug> cena N som <momento> SOM-…|-|padrao  o som de um momento do preset (entrada, troca, saida, mergulho, zoom) ou da transição (transicao), entre as opções dele
+ed <slug> cena N pedido "<texto>"|-         o Personalizado: o criador explica o que quer (um motion novo, um insert
+                                           diferente) e o Claude cria por fora e traz como variação do Personalizado
+ed <slug> pedidos [feito N]                os pedidos abertos (feito N: o da cena N foi atendido)
 ed <slug> cena N palavras <ini> <fim>      estica ou encolhe a cena
 ed <slug> cena N inicio <palavra>          move a troca com a cena anterior: a cena passa a começar nesta palavra
 ed <slug> cena N dividir <palavra>         a cena acaba antes da palavra; nasce outra (full-ator) a partir dela
@@ -202,6 +205,8 @@ def cena_inteira(p: Projeto, n: int) -> str:
     out = [linha_da_cena(p, n).replace(f'"{_fala(p, cena, 70)}"', '').rstrip(),
            f'palavras: {cena["palavras"][0]}..{cena["palavras"][1]}', f'fala: "{_fala(p, cena)}"',
            f'direção: {cena["disposicao"]}' + (f' · {cena["aparece"]}' if cena['aparece'] else '')]
+    if cena.get('pedido'):
+        out.append(f'pedido ({cena["pedido"]["autor"]}, {"atendido" if cena["pedido"].get("feito") else "aberto"}): {cena["pedido"]["texto"]}')
     for k, o in enumerate(cena['opcoes']):
         marca = '→' if k == cena['escolhida'] else ' '
         papel = 'recomendada' if k == 0 else f'alternativa {k}'
@@ -306,6 +311,13 @@ def _cmd_cena(p: Projeto, n: int, args: list[str], autor: str) -> str:
         raise Recusa('O tipo de insert saiu: descreva o que aparece na tela com `cena N aparece "…"`.')
     elif cmd == 'aparece':
         cena['aparece'] = ' '.join(resto)
+    elif cmd == 'pedido':
+        falta('o pedido')
+        texto = ' '.join(resto).strip()
+        if texto == '-':
+            cena.pop('pedido', None)
+        else:
+            cena['pedido'] = {'texto': texto, 'autor': autor, 'quando': datetime.now().isoformat(timespec='seconds'), 'feito': False}
     elif cmd in ('midia', 'motion'):
         codigos, pares = _pares(resto)
         if codigos and codigos[0].upper().startswith('MOT') != (cmd == 'motion'):
@@ -531,7 +543,7 @@ def _resumo(p: Projeto) -> str:
     return '\n'.join([
         f'{pr["id"]} · "{pr["nome"]}" · {pr["formato"]} · {pr["estado"]}' + (f' · travado por {pr["trava"]["de"]}' if pr.get('trava') else ''),
         f'bruto {_t(bruto["duracao"])} → editado {_t(t.total)} · {len(p["palavras"]["palavras"])} palavras · {len(t.clipes)} clipes · '
-        f'{len(p["cenas"]["cenas"])} cenas · versão {"v" + str(vs[-1]) if vs else "nenhuma"} · {abertos} comentário(s) aberto(s)',
+        f'{len(p["cenas"]["cenas"])} cenas · versão {"v" + str(vs[-1]) if vs else "nenhuma"} · {abertos} comentário(s) aberto(s)' + (f' · {ped} pedido(s) de Personalizado (ed {p["projeto"]["id"]} pedidos)' if (ped := sum(1 for c in p['cenas']['cenas'] if (c.get('pedido') or {}).get('feito') is False)) else ''),
         *(f'pendências ({len(pend)}):' + ''.join(f'\n  {x}' for x in pend[:8]) + (f'\n  … e mais {len(pend) - 8}' if len(pend) > 8 else '') for _ in [0] if pend)])
 
 
@@ -702,6 +714,16 @@ def executar(pasta: Path, args: list[str], autor: str = 'claude', a_pedido: bool
         p.gravar(comando, autor)
         w = next((w for w in p['palavras']['palavras'] if w['id'] == resto[0]), None)
         return f'{resto[0]}: "{w["texto"]}" → "{(aj.get(resto[0]) or w)["texto"]}"'
+    if cmd == 'pedidos':
+        cenas = p['cenas']['cenas']
+        if resto[:1] == ['feito']:
+            if len(resto) < 2 or not resto[1].isdigit() or not 1 <= int(resto[1]) <= len(cenas) or not cenas[int(resto[1]) - 1].get('pedido'):
+                raise Recusa('Uso: pedidos feito N (N: uma cena com pedido).')
+            cenas[int(resto[1]) - 1]['pedido']['feito'] = True
+            p.gravar(comando, autor, True)  # atender o pedido é o próprio pedido do criador
+            return f'Pedido da cena {resto[1]} atendido.'
+        abertos = [(n, c['pedido']) for n, c in enumerate(cenas, 1) if c.get('pedido') and not c['pedido'].get('feito')]
+        return '\n'.join(f'cena {n} ({x["autor"]}): {x["texto"]}' for n, x in abertos) or 'Sem pedidos abertos.'
     if cmd == 'comentarios':
         t = p.tempo()
         abertos = [c for c in p['comentarios']['comentarios'] if not c.get('resolvido')]

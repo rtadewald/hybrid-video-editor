@@ -80,6 +80,8 @@ que tocam fora da ordem da fala; o clipe movido ganha `ordem`.
 ```
 
 - O número da cena é a posição na lista (`ed cena 4`).
+- `pedido` (opcional): o Personalizado, `{"texto", "autor", "quando", "feito"}`: o que o criador pediu para o Claude
+  criar por fora (um motion novo, um insert diferente) e trazer como variação do Personalizado (`ed <slug> pedidos`).
 - `palavras`: a primeira e a última. As cenas ficam em ordem, sem sobrepor.
 - `disposicao`: do catálogo, que diz o que ela aceita (mídia do banco, motion ou nada). Uma disposição sem insert
   (`full-ator`) não tem `aparece` nem opção.

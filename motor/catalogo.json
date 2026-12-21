@@ -9,7 +9,7 @@
     {"id": "caixa", "nome": "Caixa", "o_que_e": "Insert em tela cheia, ator numa caixa recortada", "ator": true, "aceita": ["midia", "motion"]},
     {"id": "canto", "nome": "Canto", "o_que_e": "Insert em tela cheia, ator recortado no canto", "ator": true, "aceita": ["midia", "motion"]},
     {"id": "insert-tela-cheia", "nome": "Insert tela cheia", "o_que_e": "Sem o ator: a mídia ou o motion na tela toda", "ator": false, "aceita": ["midia", "motion"]},
-    {"id": "comentario", "nome": "Comentário", "o_que_e": "O card de comentário de seguidor com o ator (em aberto no spec §9)", "ator": true, "aceita": ["motion"]}
+    {"id": "comentario", "nome": "Caixinha", "o_que_e": "Personalizado: o card de comentário de seguidor (a caixinha) com o ator", "ator": true, "aceita": ["motion"], "personalizado": true}
    ]
   },
   "16:9": {

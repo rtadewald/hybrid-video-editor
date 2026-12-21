@@ -84,7 +84,9 @@ export function receitaParaInsert(r: Receita, d: Divisao | null, aspectos: numbe
     : formato === 'dividida' ? W_H / (d?.f ?? 0.5) : W_H
   const cards = r.cards.map((c, k) => {
     if (c.quadros?.length) return c
-    const cheio = c.repouso.w >= 99 && c.repouso.h >= 99
+    // a forma Tela toda na dividida (a área escolhida pela cena): o card único do preset cobre a área, com a entrada e o
+    // movimento dele
+    const cheio = (c.repouso.w >= 99 && c.repouso.h >= 99) || (formato === 'dividida' && d?.tipo === 'area' && r.cards.length === 1)
     const a0 = aspectos[c.midia ?? k] ?? aspectos[0]
     // deitado, ator no canto e mídia na proporção do quadro (16:9): a mídia vai de ponta a ponta, sem card nem margem
     if (QUADRO.deitado && d?.modo === 'atras' && !d.card && a0 && Math.abs(a0 / QUADRO_DEITADO - 1) < 0.04)
