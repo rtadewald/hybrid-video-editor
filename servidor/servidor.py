@@ -717,6 +717,34 @@ def picos(slug: str) -> dict:
     return d
 
 
+def picos_da_midia(h) -> dict:
+    """A forma de onda de qualquer vídeo servido em `/midia/…` (as Referências e a Calibragem não têm `audio.wav`): a
+    amplitude máxima a cada 10 ms, em 0–255 com a raiz, como a do projeto. O ffmpeg lê só o áudio, mono a 8 kHz; fica
+    guardada ao lado do arquivo (`<nome>.picos.json`)."""
+    import array
+    q = {k: v[0] for k, v in parse_qs(urlparse(h.path).query).items()}
+    rel = unquote(q.get('midia', ''))
+    partes = rel[len('/midia/'):].split('/') if rel.startswith('/midia/') else []
+    if not partes or '..' in partes or partes[0] not in ('projetos', 'biblioteca'):
+        raise Erro('midia inválida', 400)
+    arq = RAIZ.joinpath(*partes)
+    if not arq.is_file():
+        raise Erro('mídia não encontrada', 404)
+    cache = arq.with_name(arq.name + '.picos.json')
+    if cache.exists() and cache.stat().st_mtime >= arq.stat().st_mtime:
+        return ler_json(cache)
+    por_segundo, taxa = 100, 8000
+    r = subprocess.run(['ffmpeg', '-v', 'error', '-i', str(arq), '-vn', '-ac', '1', '-ar', str(taxa), '-f', 's16le', '-'], capture_output=True)
+    if r.returncode:
+        raise Erro(f'ffmpeg: {r.stderr.decode(errors="replace")[-200:]}', 500)
+    x = array.array('h', r.stdout)
+    janela = taxa // por_segundo
+    out = [round((max(max(x[i:i + janela]), -min(x[i:i + janela])) / 32768) ** 0.5 * 255) for i in range(0, len(x) - janela + 1, janela)]
+    d = {'por_segundo': por_segundo, 'picos': out}
+    gravar_json(cache, d)
+    return d
+
+
 def rota(metodo: str, padrao: str):
     def registrar(f):
         ROTAS.append((metodo, re.compile(f'^{padrao}$'), f))
@@ -733,6 +761,7 @@ rota('DELETE', f'/api/projetos/{S}/comentarios/{S}')(lambda h, s, c: apagar_come
 rota('POST', f'/api/projetos/{S}/exportar')(lambda h, s: exportar(s))
 rota('GET', f'/api/projetos/{S}/exportacao')(lambda h, s: exportacao(s))
 rota('GET', f'/api/projetos/{S}/picos')(lambda h, s: picos(s))
+rota('GET', '/api/picos')(picos_da_midia)
 rota('GET', '/api/claude')(lambda h: claude())
 rota('GET', '/api/catalogo')(lambda h: catalogo())
 rota('GET', '/api/encaixe')(lambda h: encaixe.tabela())

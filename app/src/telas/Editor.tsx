@@ -1,4 +1,4 @@
-import { ArvoreTags, casa, temTag, useTagLembrada, CapaMidia, TagsMidia, DetalheMidia, FORMATOS, noFormato, useFormatoLembrado, type MidiaBanco } from './Biblioteca'
+import { ArvoreTags, casa, temTag, useTagLembrada, CapaMidia, TagsMidia, DetalheMidia, Onda, FORMATOS, noFormato, useFormatoLembrado, type MidiaBanco } from './Biblioteca'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import Icone from '../Icone'
@@ -706,7 +706,11 @@ export default function Editor({ slug }: { slug?: string | null }) {
   const fCenas: Faixa = ['Cenas', cenas.map((c) => (
     <span key={c.n} className={`seg d-${c.efetiva?.disposicao ?? c.disposicao}${c.n === atual?.n ? ' ativo' : ''}${c.enriquecimento.entrada ? ' com-entrada' : ''}${disps[c.efetiva?.disposicao ?? c.disposicao]?.aceita?.length ? ' com-insert' : ''}`} style={{ left: pct(c.ini), width: `calc(${pct(c.fim - c.ini)} - 4px)` }} title={`Cena ${c.n}`}>{(c.fim - c.ini) * pps >= 8 + String(c.n).length * 7 ? c.n : ''}</span>
   )), 'f-cenas']
-  const fFala = (rotulo = 'Fala'): Faixa => [rotulo, (
+  // a fala como forma de onda: os picos do bruto levados ao tempo da saída pelos clipes (uma coluna a cada ~2 px); sem
+  // os picos ainda, as palavras como antes
+  const fFala = (rotulo = 'Fala'): Faixa => [rotulo, picos?.picos.length
+    ? <Onda picos={picos} duracao={duracao} n={(duracao * pps) / 2} mapa={clipes} />
+    : (
     <svg viewBox={`0 0 ${duracao || 1} 20`} preserveAspectRatio="none">
       {d.palavras.map((w) => <rect key={w.id} x={w.ini} y={4} width={Math.max(0.02, w.fim - w.ini - 0.03)} height={12} rx={0.05} />)}
     </svg>), 'f-onda']

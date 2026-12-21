@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import Icone from '../Icone'
 import type { Estado } from '../api'
 import './bibliotecas.css'
@@ -282,4 +282,37 @@ export const noFormato = (m: MidiaBanco, f: FiltroFormato) => f === 'todos' || o
 export function useFormatoLembrado(): [FiltroFormato, (f: FiltroFormato) => void] {
   const [f, setF] = useState<FiltroFormato>(() => { const v = localStorage.getItem('banco.formato'); return v === 'deitado' || v === 'em-pe' ? v : 'todos' })
   return [f, (v) => { localStorage.setItem('banco.formato', v); setF(v) }]
+}
+
+// A forma de onda numa faixa da linha do tempo (o Editor e o exemplo aberto da Calibragem/Referências): um contorno
+// espelhado em volta do meio, com `n` colunas. `picos`: a amplitude a cada 1/`por_segundo` s, em 0–255. `mapa`: os
+// clipes da saída (o tempo da faixa) no tempo do arquivo; sem ele, a faixa é o próprio arquivo.
+export type Picos = { por_segundo: number; picos: number[] }
+type ClipeOnda = { inicio: number; fim: number; ini: number; fim_saida: number }
+export function Onda({ picos, duracao, n, mapa }: { picos: Picos | null | undefined; duracao: number; n: number; mapa?: ClipeOnda[] }) {
+  const d = useMemo(() => {
+    if (!picos?.picos.length || duracao <= 0) return ''
+    const ps = picos.por_segundo, p = picos.picos
+    const maxEntre = (a: number, b: number) => { let m = 0; for (let i = Math.max(0, Math.floor(a * ps)), f = Math.min(p.length, Math.ceil(b * ps)); i < f; i++) if (p[i] > m) m = p[i]; return m }
+    const cols = Math.max(Math.min(Math.round(n), 40000), 1), passo = duracao / cols
+    const cl = mapa ? [...mapa].sort((x, y) => x.ini - y.ini) : null
+    let k = 0
+    const ys: number[] = []
+    for (let i = 0; i < cols; i++) {
+      const a = i * passo, b = a + passo
+      let v = 0
+      if (!cl) v = maxEntre(a, b)
+      else {
+        while (k < cl.length && cl[k].fim_saida <= a) k++
+        for (let j = k; j < cl.length && cl[j].ini < b; j++) {
+          const c = cl[j], r = (c.fim - c.inicio) / Math.max(c.fim_saida - c.ini, 1e-6)
+          v = Math.max(v, maxEntre(c.inicio + (Math.max(a, c.ini) - c.ini) * r, c.inicio + (Math.min(b, c.fim_saida) - c.ini) * r))
+        }
+      }
+      ys.push((v / 255) * 9.5)
+    }
+    const x = (i: number) => (i * passo + passo / 2).toFixed(3)
+    return `M0,10${ys.map((y, i) => `L${x(i)},${(10 - y).toFixed(2)}`).join('')}L${duracao},10${ys.map((_, i) => `L${x(ys.length - 1 - i)},${(10 + ys[ys.length - 1 - i]).toFixed(2)}`).join('')}Z`
+  }, [picos, duracao, n, mapa])
+  return <svg className="onda" viewBox={`0 0 ${duracao || 1} 20`} preserveAspectRatio="none">{d && <path d={d} />}</svg>
 }

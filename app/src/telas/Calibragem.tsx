@@ -2,7 +2,7 @@ import { Fragment, useEffect, useMemo, useRef, useState } from 'react'
 import Icone from '../Icone'
 import { ler, useApi } from '../api'
 import { tempo } from '../projeto'
-import Biblioteca, { Aviso, Cod, Grupo, Previa, casa } from './Biblioteca'
+import Biblioteca, { Aviso, Cod, Grupo, Previa, casa, Onda, type Picos } from './Biblioteca'
 import { CartaoPreset, type Preset } from './Presets'
 
 // Calibragem (spec §5): os vídeos editados no app e aprovados, que ensinam a direção (REF). Referências: os vídeos de
@@ -151,6 +151,12 @@ function ModalExemplo({ ex, onFechar, pagina, onMudou }: { ex: Exemplo; onFechar
     if (!ex.palavras) return
     fetch(ex.palavras).then((r) => r.json()).then((d) => setPalavras(d.palavras ?? [])).catch(() => {})
   }, [ex.palavras])
+  // a fala como forma de onda (servidor/api: /api/picos, calculada uma vez e guardada ao lado do vídeo)
+  const [picosEx, setPicosEx] = useState<Picos | null>(null)
+  useEffect(() => {
+    if (!ex.video) return
+    fetch(`/api/picos?midia=${encodeURIComponent(ex.video.split('#')[0])}`).then((r) => (r.ok ? r.json() : null)).then(setPicosEx).catch(() => {})
+  }, [ex.video])
   const atual = ex.cenas.find((c) => t >= (c.ini ?? 0) && t < (c.fim ?? 0)) ?? ex.cenas[0]
   const idx = atual ? ex.cenas.indexOf(atual) : 0
   const ir = (s: number) => { const v = video.current; if (v) v.currentTime = Math.max(0, s) + 0.01; setT(s) }
@@ -259,8 +265,8 @@ function ModalExemplo({ ex, onFechar, pagina, onMudou }: { ex: Exemplo; onFechar
               <div className="faixa">
                 {(ex.elementos ?? []).map((e, i) => <span key={i} className="ex-el" style={{ left: pct(e.ini), width: `calc(${pct(e.fim - e.ini)} - 2px)` }} title={e.texto}>{e.texto}</span>)}
               </div>
-              <div className="faixa">
-                {palavras.map((w) => <span key={w.id} className={`ex-palavra${t >= w.inicio && t < w.fim ? ' agora' : ''}`} style={{ left: pct(w.inicio), width: pct(w.fim - w.inicio) }}>{w.texto}</span>)}
+              <div className="faixa ex-onda" title={palavras.find((w) => t >= w.inicio && t < w.fim)?.texto}>
+                <Onda picos={picosEx} duracao={dur} n={Math.min(dur * 40, 1600) * zoom} />
               </div>
               <div className="agulha" style={{ left: pct(t) }} />
             </div>

@@ -291,3 +291,12 @@ body > .modal-fundo{--vh:1vh;--vw:1vw}
 .vt-tempos{display:flex;justify-content:space-between;gap:10px;padding:0 16px 12px;font-size:11px;color:rgba(255,255,255,.6);font-variant-numeric:tabular-nums}
 .vt-tempos b{color:#fff;font-weight:500}
 .dm-uso{margin:8px 0 4px;padding:10px 12px;border-radius:12px;background:color-mix(in srgb,var(--acento) 9%,transparent);font-size:12.5px;line-height:1.5}
+/* o vídeo do exemplo sempre em 9:16: a coluna tem a largura que a altura pede (sem esticar nem espremer) */
+.ex-corpo{container-type:size}
+.ex-corpo:not(.deitado) .ex-video{width:calc((100cqh - 42px) * 9 / 16)}
+.ex-corpo:not(.deitado) .ex-video .quadro{flex:none;width:100%;height:auto;aspect-ratio:9/16}
+/* a fala como forma de onda */
+.onda{position:absolute;inset:3px 0;width:100%;height:calc(100% - 6px);display:block}
+.onda path{fill:#8d8d92}
+.ex-onda{position:relative}
+.ex-onda .onda path{fill:color-mix(in srgb,var(--tinta) 45%,transparent)}
