@@ -31,11 +31,14 @@ chama os mesmos comandos do `ed` (`motor/comandos.py`) e avisa a interface das m
  "fontes": {"f1": {"proxy": "/midia/projetos/skydive/midia/proxy/f1.mp4", "original": "/midia/…/midia/bruto.mp4", "rosto": "/midia/…/rosto/f1.json", "largura": 1080, "altura": 1920, "duracao": 37.4}},
  "palavras": [{"id": "w00000", "texto": "E", "ini": 0.1, "fim": 0.2}],
  "cenas": [{"n": 1, …a cena de cenas.json…, "efetiva": {…projeto.efetiva(cena)…}, "ini": 0.0, "fim": 4.1,
-            "fala": "…", "opcoes_info": [{"midias": [{codigo, nome, tipo, formato, duracao, miniatura, url}], "motion": {codigo, nome, previa}|null}],
+            "fala": "…", "opcoes_info": [{"midias": [{codigo, nome, tipo, formato, duracao, largura, altura, recorte, exportacao, miniatura, url}], "motion": {codigo, nome, previa}|null}],
             "encaixe_linha": {"padrao": "PRE-07", "permitidos": ["PRE-07", …]} | null}],
  "versoes": [1, 2], "historico": 42, "trava": null}
 ```
 
+- `recorte` de uma mídia: `{x, y, w, h}` (fração do quadro do arquivo; a prévia e o render recortam com CSS). `exportacao`:
+  `{url, desde, ate}`, o cache de exportação do original que o render toca no lugar do proxy (feito por
+  `servidor/exportar.py` só do intervalo usado, em `biblioteca/banco/<id>/.cache/exp-<ini>-<fim>.mp4`), ou `null`.
 - `palavras`: só as que tocam no vídeo editado, em segundos **da saída**; `clipes[].ini/fim_saida` dizem onde cada
   clipe do bruto cai na saída (os clipes trazem também `id`, `palavra_ini` e `palavra_fim`). Comentários e cenas também
   em segundos da saída; um comentário preso a uma palavra cortada fica no instante da próxima que toca.
@@ -53,12 +56,16 @@ chama os mesmos comandos do `ed` (`motor/comandos.py`) e avisa a interface das m
 
 | `GET /api/catalogo` | o `motor/catalogo.json` |
 | `GET /api/encaixe` / `PUT /api/encaixe` | a tabela de encaixe (`biblioteca/encaixe.json`, ver `motor/encaixe.py`): `{criterio, linhas: [{disposicao, formato_midia, quantas, permitidos, padrao}]}`; o PUT manda a tabela inteira (`{linhas}`), conferida (422 com o que está errado) |
-| `GET /api/banco` | `[{codigo, id, nome, descricao, tipo, formato, duracao, largura, altura, tags, miniatura, url, pai, estado, usado_em, criado_em}]` (`estado`: o do item.json, hoje só `aprovado`, senão `usado` se aparece em alguma cena, senão `null`; `usado_em`: `[{projeto, cena}]`; trecho: `pai` e a `url` com `#t=ini,fim`) |
+| `GET /api/banco` | `[{codigo, id, nome, descricao, tipo, formato, duracao, largura, altura, tags, miniatura, url, pai, estado, usado_em, criado_em}]` (`estado`: o do item.json, hoje só `aprovado`, senão `usado` se aparece em alguma cena, senão `null`; `usado_em`: `[{projeto, cena}]`; trecho: `pai` e a `url` com `#t=ini,fim`; recorte: `recorte: {x, y, w, h}` (fração do quadro do pai) e `proporcao`, com `largura`/`altura`/`formato` já os do recorte) |
 | `POST /api/banco/apagar` | `{codigos: [BAN-…]}` → `{apagados, recusados: [{codigo, motivo}]}`: para a Lixeira (o código fica no registro, para restaurar); recusa a que alguma cena usa; um vídeo leva os trechos junto |
-| `POST /api/banco/<código>/trechos` | `{inicio, fim, nome?}` (s do vídeo; mínimo 0,2 s) → um trecho novo, com as tags do pai e o próximo código (`BAN-074.15`) |
-| `PATCH /api/banco/<código>` | `{nome?, inicio?, fim?}`: o nome de uma mídia; num trecho, o intervalo (refaz a miniatura) |
+| `POST /api/banco/<código>/trechos` | `{inicio?, fim?, recorte?, nome?}` → uma saída nova do vídeo ou imagem, sem arquivo (`motor/banco.py`), com as tags do pai e o próximo código (`BAN-074.15`). Num vídeo, sem início/fim = o vídeo inteiro (mínimo 0,2 s); numa imagem, só recorte. `recorte`: `{x, y, w, h, proporcao?}` (frações) ou `"1:1"`, `"1:1@cx,cy[,escala]"`, `"x,y,w,h"` |
+| `PATCH /api/banco/<código>` | `{nome?, inicio?, fim?, recorte?}`: o nome de uma mídia; num trecho, o intervalo e o recorte (`null` tira); refaz a miniatura (recortada) |
+| `POST /api/banco/<código>/aparar` | `{inicio, fim, executar?}`: regrava o original só com o intervalo (o antigo vai para a Lixeira), refaz proxy e miniatura e rebaseia os trechos; recusa (422) se um trecho ou um uso cai fora. Sem `executar: true`, só devolve o que faria (`{de, para, trechos_rebaseados, antes}`; com: `depois`, em bytes) |
 | `GET /api/banco/<código>/tira` | `{url}`: a tira de 24 quadros do vídeo (o fundo da linha do tempo dos trechos), feita uma vez em `tira.jpg` |
-| `GET /api/presets` | `[{codigo, id, nome, descricao, formato, receita, aprovado, previa}]` |
+| `GET /api/presets` | `[{codigo, id, nome, descricao, formato, receita, aprovado, previa, fontes, formatos, referencia}]` (`referencia`: o trecho no vídeo da referência, `{url, inicio, fim}`, quando ela está no 24) |
+| `PATCH /api/presets/<PRE-…>` | `{nome?, aprovado?, sons?}` (os sons por momento da receita); devolve o preset |
+| `GET /api/transicoes/pares` | `{pares, ordem, familias, refs}`: os pares de situações das referências (do 18), as favoritas por grupo (`familia:<ator|dividida|cheia>><…>`; a 1ª é o padrão do par), o grupo de cada disposição e as referências com vídeo aqui |
+| `PUT /api/transicoes/ordem/<familia:de>para>` | `{ids, favoritas}` (até 2) |
 | `GET /api/motions` | `[{codigo, id, nome, descricao, previa, campos, html}]` |
 | `GET /api/transicoes` · `/api/sons` · `/api/trilhas` · `/api/luts` | `[{codigo, id, nome, …, url}]` (as LUTs não têm código: `codigo: null`) |
 | `GET /api/calibragem` | os exemplos da heurística (`biblioteca/exemplos/*.json`), cada um com `codigo` (REF-…), `miniatura`, `video`, `palavras` (URL do palavras.json), `roteiro` (o texto corrido da direção) e, em cada cena, `ini`, `fim` e `quadro` |

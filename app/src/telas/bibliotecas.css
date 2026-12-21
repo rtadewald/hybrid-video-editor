@@ -350,3 +350,125 @@ body > .modal-fundo{--vh:1vh;--vw:1vw}
 .tr-erro{color:#ffb38f;font-size:11.5px}
 .tr-salvar{height:32px;padding:0 16px;border-radius:16px;background:var(--acento);color:#fff;font-size:12px;font-weight:500}
 .tr-salvar:disabled{opacity:.35;cursor:default}
+.tr-palco{flex:1;min-height:0;display:flex;align-items:center;justify-content:center;container-type:size;background:#0e0e0e}
+.tr-quadro{position:relative;width:min(100cqw,calc(100cqh * var(--a)));height:min(100cqh,calc(100cqw / var(--a)));overflow:hidden}
+.tr .tr-quadro video,.tr-quadro img{position:absolute;inset:0;width:100%;height:100%;object-fit:fill;cursor:pointer}
+.tr-recorte{position:absolute;box-shadow:0 0 0 9999px rgba(0,0,0,.55),inset 0 0 0 2px #fff;cursor:move;touch-action:none}
+.tr-recorte small{position:absolute;left:6px;top:6px;padding:2px 6px;border-radius:6px;background:rgba(0,0,0,.6);font-size:10.5px;font-variant-numeric:tabular-nums;pointer-events:none}
+.tr-canto{position:absolute;right:-7px;bottom:-7px;width:14px;height:14px;border-radius:50%;background:#fff;box-shadow:0 0 0 2px var(--acento);cursor:nwse-resize}
+.tr-props{display:flex;align-items:center;gap:6px;padding:8px 16px 0;flex-wrap:wrap}
+.tr-props button{height:26px;padding:0 10px;border-radius:13px;background:rgba(255,255,255,.1);color:#fff;font-size:11.5px}
+.tr-props button.sel{background:#fff;color:#111}
+.tr-props .tr-aparar{margin-left:auto;background:transparent;box-shadow:inset 0 0 0 1px rgba(255,255,255,.3)}
+.tr-inteiro{height:32px;padding:0 14px;border-radius:16px;background:rgba(255,255,255,.1);color:#fff;font-size:12px;margin-right:auto}
+
+/* Presets (como no 18): o cartão com a referência e a simulação lado a lado; o modal do preset */
+.grade-presets{display:grid;grid-template-columns:repeat(auto-fill,minmax(max(300px,calc((100% - 64px) / 5)),1fr));gap:26px 20px;align-content:start}
+.card-preset{display:flex;flex-direction:column;gap:10px;min-width:0}
+.cp-mini{position:relative;display:grid;grid-template-columns:1fr 1fr;gap:1px;overflow:hidden;border-radius:14px;background:#0e0e0e;cursor:pointer;box-shadow:0 0 0 1px rgba(0,0,0,.06);transition:box-shadow .2s;contain:paint}
+.cp-mini:hover{box-shadow:0 0 0 2px var(--acento)}
+.cp-lado{position:relative;aspect-ratio:9/16;overflow:hidden;background:#000}
+.cp-lado > video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.cp-sem{position:absolute;inset:0;display:grid;place-items:center;font-size:11px;color:rgba(255,255,255,.45)}
+.cp-mini::after{content:"";position:absolute;inset:auto 0 0 0;height:56px;background:linear-gradient(to top,rgba(10,16,14,.85),transparent);pointer-events:none;z-index:2}
+.cp-rotulo{position:absolute;z-index:3;bottom:9px;left:10px;font-size:9.5px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:rgba(255,255,255,.75);pointer-events:none}
+.cp-rotulo.dir{left:calc(50% + 10px)}
+.cp-selo{position:absolute;z-index:3;top:9px;left:9px;padding:2px 8px;border-radius:999px;font-size:10px;font-weight:600;letter-spacing:.05em;text-transform:uppercase;background:var(--acento);color:#fff}
+.cp-selo.ok{background:var(--verde-claro,#cfe8d6);color:var(--tinta)}
+.cp-play{position:absolute;z-index:3;top:50%;left:50%;width:42px;height:42px;margin:-21px 0 0 -21px;border-radius:50%;display:grid;place-items:center;background:rgba(20,20,20,.75);color:#fff;transition:opacity .2s;pointer-events:none}
+.cp-play .ic{width:14px;height:14px}
+.cp-play.tocando{opacity:0}
+.cp-mini:hover .cp-play.tocando{opacity:.9}
+.cp-pe{display:flex;align-items:flex-start;gap:6px;min-width:0}
+.cp-txt{flex:1;min-width:0;display:flex;flex-direction:column;gap:3px}
+.cp-txt b{font-size:14px;font-weight:500;letter-spacing:-.2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cp-txt small{font-size:11.5px;color:var(--cinza);line-height:1.4}
+.cp-ic{width:30px;height:30px;flex:none;border-radius:50%;display:grid;place-items:center;color:var(--cinza)}
+.cp-ic:hover{background:var(--linha);color:var(--tinta)}
+.cp-ic.ok{background:var(--tinta);color:#fff}
+.cp-ic .ic{width:15px;height:15px}
+.simulacao .sim-ator{position:absolute;overflow:hidden;z-index:0}
+.simulacao .sim-ator.por-cima{z-index:2;box-shadow:0 10px 30px -8px rgba(0,0,0,.5)}
+.quadro-preset .simulacao{position:absolute;inset:0;height:100%}
+
+.modal-preset{width:min(1280px,calc(96 * var(--vw)));height:min(calc(90 * var(--vh)),900px);display:grid;grid-template-rows:auto minmax(0,1fr);gap:14px;padding:18px 20px;background:rgba(248,248,250,.98)}
+.mp-topo{display:flex;align-items:center;gap:12px}
+.mp-topo h2{margin:0;font-size:18px;cursor:text}
+.mp-topo input{font:inherit;font-size:18px;width:420px;padding:2px 6px;border-radius:8px;border:1px solid rgba(0,0,0,.2);background:#fff}
+.mp-topo .icone-btn{margin-left:auto}
+.btn-aprovar{display:inline-flex;align-items:center;gap:6px;height:32px;padding:0 14px;border-radius:16px;background:var(--acento);color:#fff;font-size:12.5px;font-weight:500}
+.btn-aprovar.ok{background:var(--tinta)}
+.btn-aprovar .ic{width:14px;height:14px}
+.mp-corpo{display:grid;grid-template-columns:minmax(0,520px) minmax(0,1fr);gap:22px;min-height:0}
+.mp-previa{display:flex;flex-direction:column;gap:10px;min-height:0;overflow:auto;scrollbar-width:none}
+.mp-desc{margin:0;font-size:12.5px;line-height:1.55;color:#3b3b3e}
+.mp-lado{display:flex;flex-direction:column;gap:14px;min-height:0;overflow:auto;padding-right:4px}
+.mp-bloco{display:flex;flex-direction:column;gap:8px;padding:14px;border-radius:14px;background:rgba(20,20,20,.035)}
+.mp-bloco .rotulo{font-size:10.5px;letter-spacing:.5px;text-transform:uppercase}
+.mp-bloco .tenue{text-transform:none;letter-spacing:0;color:var(--suave)}
+.mp-bloco .chips button:disabled{opacity:.35;cursor:not-allowed}
+.mp-divisao{margin:2px 0 0;font-size:12.5px;line-height:1.5;color:var(--tinta)}
+.vale-em{display:grid;gap:3px;align-items:center;font-size:11px}
+.ve-col{white-space:pre-line;text-align:center;color:var(--cinza);font-size:10px;line-height:1.2}
+.ve-disp{font-size:11.5px;color:#3b3b3e}
+.ve-cel{position:relative;height:28px;border-radius:8px;background:rgba(0,0,0,.04);display:grid;place-items:center}
+.ve-cel.vazia{background:repeating-linear-gradient(135deg,rgba(0,0,0,.03) 0 4px,transparent 4px 8px)}
+.ve-cel.sim{background:var(--verde-claro,#d9efe0)}
+.ve-cel.padrao{background:var(--tinta);color:#fff}
+.ve-cel button{width:100%;height:100%;font-size:12px;color:inherit}
+.ve-cel .ve-estrela{position:absolute;top:-2px;right:0;width:14px;height:14px;font-size:10px;opacity:0}
+.ve-cel:hover .ve-estrela{opacity:1}
+.som-momento{display:flex;flex-direction:column;gap:6px;padding:6px 0;border-top:1px solid rgba(0,0,0,.06)}
+.som-momento:first-of-type{border-top:0}
+.sm-nome{font-size:11.5px;color:var(--cinza)}
+.sm-linha{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.sm-linha select{flex:1;min-width:160px;height:32px;padding:0 8px;border-radius:10px;border:1px solid rgba(0,0,0,.12);background:#fff;font:inherit;font-size:12.5px}
+.sm-linha .seg-ctl button:disabled{opacity:.4}
+.sm-ouvir{width:32px;height:32px;border-radius:50%;display:grid;place-items:center;background:#fff;box-shadow:0 0 0 1px rgba(0,0,0,.1)}
+.sm-ouvir:disabled{opacity:.35}
+.sm-ouvir .ic{width:11px;height:11px}
+.sm-atraso{display:flex;align-items:center;gap:8px;font-size:11px;color:var(--cinza)}
+.sm-atraso input{flex:1;accent-color:var(--acento)}
+.sm-atraso span{width:52px;text-align:right;color:var(--tinta);font-variant-numeric:tabular-nums}
+.sm-opcoes{display:flex;flex-wrap:wrap;align-items:center;gap:5px;font-size:11px;color:var(--cinza)}
+.sm-opcoes button{display:inline-flex;align-items:center;gap:4px;height:24px;padding:0 9px;border-radius:12px;background:#fff;font-size:11px;color:var(--tinta);box-shadow:0 0 0 1px rgba(0,0,0,.08)}
+.sm-opcoes .ic{width:9px;height:9px}
+.mp-previa .cp-mini.grande{cursor:pointer}
+
+/* Transições (como no 18): os pares à esquerda; a favorita e o padrão nos cartões; os cortes do par nas referências */
+.arvore-pares{display:flex;flex-direction:column;gap:4px}
+.arvore-pares .eyebrow-secao{padding:14px 6px 4px}
+.grupo-par{display:flex;flex-direction:column;gap:2px;padding:6px 0}
+.grupo-par > b{display:flex;justify-content:space-between;padding:0 8px 2px;font-size:12.5px;font-weight:600}
+.filtro.par{height:auto;min-height:40px;padding-top:5px;padding-bottom:5px;padding-left:22px;text-align:left}
+.filtro.par span{display:flex;flex-direction:column;align-items:flex-start;gap:1px}
+.filtro.par small{font-size:10.5px;color:var(--suave);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.filtro.par.ativo small{color:rgba(255,255,255,.6)}
+.cabeca-par{display:flex;flex-direction:column;gap:4px;padding:4px 4px 6px}
+.cabeca-par h2{margin:0;font-size:20px;font-weight:500;letter-spacing:-.3px}
+.cabeca-par p{margin:0;font-size:12.5px;line-height:1.55;color:#3b3b3e}
+.cabeca-par .tenue,.secao-projetos .tenue{color:var(--suave);font-size:12px;margin:0}
+.item.transicao{position:relative}
+.item.transicao.favorita{box-shadow:0 0 0 1.5px var(--tinta)}
+.tr-acoes{position:absolute;z-index:2;top:8px;right:8px;display:flex;align-items:center;gap:6px}
+.tr-padrao{height:22px;padding:0 9px;border-radius:11px;display:grid;place-items:center;background:var(--tinta);color:#fff;font-size:10.5px;font-weight:500}
+button.tr-padrao{background:rgba(255,255,255,.9);color:var(--tinta)}
+.tr-estrela{width:28px;height:28px;border-radius:50%;background:rgba(20,20,20,.6);color:#fff;font-size:14px}
+.tr-estrela.ligada{background:#f5c542;color:var(--tinta)}
+.cr-corpo{display:grid;grid-template-columns:200px minmax(0,1fr);gap:16px;align-items:start}
+.cr-video{position:relative;aspect-ratio:9/16;border-radius:14px;overflow:hidden;background:#0e0e0e}
+.cr-video video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.cr-video .cp-sem{text-align:center;line-height:1.5}
+.cr-legenda{position:absolute;left:8px;right:8px;bottom:8px;font-size:10.5px;color:#fff;text-shadow:0 1px 3px rgba(0,0,0,.6);text-align:left}
+.cortes-par .chips button:disabled{opacity:.4;cursor:default}
+/* no Encaixe do Editor, o cartão do preset mostra só a área do insert, quase quadrada (como o MiniPreset do 18) */
+.cg-insert .grade-cabe .quadro-preset,.cg-insert .grade-cabe .cc-quadro{aspect-ratio:1}
+/* os sons da cena, um momento por linha (a transição de entrada e os do preset) */
+.sons-cena .som-momento{display:grid;grid-template-columns:74px minmax(0,1fr);gap:8px;align-items:start;margin-top:6px}
+.sons-cena .sm-nome{font-size:11px;color:var(--cinza);padding-top:6px}
+.sons-cena .som-chip.ativo{background:var(--acento);color:#fff}
+.sons-cena .som-chip.ativo button{color:#fff}
+.sons-cena .som-chip .sc-rot{width:auto;height:24px;padding:0 9px 0 4px;border-radius:12px;white-space:nowrap;color:inherit;font-size:11.5px}
+.sons-cena .som-chip .sc-rot:disabled{opacity:1;cursor:default}
+.sons-cena .sons-lista{gap:4px}
+.cg-pe{grid-template-columns:minmax(0,1fr) minmax(260px,.62fr)}

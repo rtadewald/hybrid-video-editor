@@ -54,8 +54,9 @@ The app's screens show each one; every code is copyable there. Nothing is approv
 ## Always
 
 - **A cited code** (BAN-3265.4, MOT-118, PRE-11, TRA-02, SOM-10, TRI-04, REF-47, REF-47·p3, VID-03·p4): resolve it first,
-  `uv run ferramentas/ed.py codigo <COD> [<COD> …]`, then act. **To find codes yourself**: `GET :8724/api/banco`
-  (`codigo, nome, descricao, tags, usado_em, estado`) filtered by name/description/tags, and `/api/motions`,
+  `uv run ferramentas/ed.py codigo <COD> [<COD> …]`, then act. **To find codes yourself**: `ed banco busca <termos>`
+  (each original with the trechos and recortes it already has; before any new media, decide whether a trecho or a
+  recorte of an existing video serves: `ed banco trecho BAN-N [ini fim] recorte=1:1@cx,cy`), and `/api/motions`,
   `/api/presets`, `/api/transicoes`, `/api/sons`, `/api/trilhas`, `/api/calibragem` (how: `etapas/04-inserts.md`).
 - `ed <slug> trava ligar "<o que está fazendo>"` while editing (update the detail per step), `trava soltar` at the end.
 - Ask only for the scene you are going to touch (`ed <slug> cena N`), not the whole project.

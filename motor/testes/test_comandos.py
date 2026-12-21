@@ -47,9 +47,10 @@ def test_comandos_mudam_a_cena(ed, pasta):
     assert 'Dividida 50/50' in ed('cena', '2', 'disposicao', 'Dividida 50/50')  # pelo nome também
     ed('cena', '2', 'preset', 'PRE-01')
     ed('cena', '2', 'entrada', 'TRA-01')
-    ed('cena', '2', 'som', '+SOM-01', 'w00004')
+    with pytest.raises(Recusa):  # som solto na cena não existe mais: o som é do preset e da transição
+        ed('cena', '2', 'som', '+SOM-01', 'w00004')
     c = cenas(pasta)[1]
-    assert c['encaixe']['preset'] == 'PRE-01' and c['enriquecimento'] == {'entrada': 'TRA-01', 'sons': [{'som': 'SOM-01', 'palavra': 'w00004'}]}
+    assert c['encaixe']['preset'] == 'PRE-01' and c['enriquecimento']['entrada'] == 'TRA-01' and not c['enriquecimento'].get('sons')
 
 
 def test_valor_fora_do_catalogo_e_recusado_com_as_opcoes(ed, pasta):

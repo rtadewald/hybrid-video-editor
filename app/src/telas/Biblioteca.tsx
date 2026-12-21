@@ -246,14 +246,14 @@ export function DetalheMidia({ m, todas, onFechar, onTag, acao, uso, onTrechos }
   return (
     <Modal onFechar={onFechar} midia={ehVideo(url) && uso
       ? <VideoNoTrecho url={url!} poster={m.miniatura ?? undefined} base={fragmento(url)} total={m.duracao ?? 0} uso={uso} />
-      : onTrechos && m.tipo === 'video' && !m.pai && ehVideo(url)
+      : onTrechos && !m.pai && ((m.tipo === 'video' && ehVideo(url)) || (m.tipo === 'imagem' && !!url))
       ? <Trechos key={m.codigo} m={m} todas={todas} onSalvo={onTrechos} />
       : pai && ehVideo(pai.url) && /#t=[\d.]+,[\d.]+/.test(url ?? '')
       ? <VideoNoTrecho key={m.codigo} url={pai.url!} poster={m.miniatura ?? undefined} base={0} total={pai.duracao ?? 0}
           uso={{ de: fragmento(url), ate: Number(/#t=[\d.]+,([\d.]+)/.exec(url!)![1]), titulo: 'Este trecho' }} />
       : ehVideo(url)
       ? <video key={url!} src={url!} poster={m.miniatura ?? undefined} controls muted autoPlay loop playsInline />
-      : (url || m.miniatura) && <img src={url ?? m.miniatura!} alt="" />}>
+      : (url || m.miniatura) && <img src={(m.pai ? m.miniatura : null) ?? url ?? m.miniatura!} alt="" />}>
       <header>
         <div><span className="dm-topo"><Cod c={m.codigo} nome={m.nome} /><Selo estado={m.estado} /></span><h2>{m.nome}</h2></div>
         <button aria-label="Fechar" onClick={onFechar}><Icone nome="fechar" /></button>

@@ -1,6 +1,11 @@
 import { useEffect, useRef, useState } from 'react'
 import { segundos, type MidiaBanco } from './Biblioteca'
 
+// O recorte (motor/banco.py): cada trecho pode levar também uma região do quadro, escolhida por proporção (Livre, 9:16,
+// 4:5, 1:1, 16:9) numa caixa por cima do vídeo (arrastar move; o canto ajusta o tamanho). Sem arquivo novo: a prévia e a
+// exportação aplicam a região. "Vídeo inteiro" cria um trecho do começo ao fim, para só recortar; numa imagem, só o
+// recorte. "Aparar" regrava o original só com o trecho escolhido (o antigo vai para a Lixeira; os trechos se rebaseiam).
+
 // Os trechos de um vídeo do banco, no modal (do 18/19: inserts/EditorVideo.tsx e app/trechos.js): o vídeo, a linha do
 // tempo com a tira de quadros e os trechos por cima, e a lista. Arrastar no vazio cria um trecho; arrastar o trecho o
 // move; as alças ajustam as pontas. I / O marcam entrada e saída, espaço toca (com um trecho escolhido e o vídeo parado,
@@ -10,9 +15,18 @@ import { segundos, type MidiaBanco } from './Biblioteca'
 const QUADRO = 1 / 30
 const MIN = 0.2 // como o MIN_TRECHO do servidor
 const q = (t: number) => Math.round(t / QUADRO) * QUADRO
-type T = { codigo: string | null; nome: string; inicio: number; fim: number; orig?: string }
-const intervalo = (url?: string | null): [number, number] => { const t = /#t=([\d.]+),([\d.]+)/.exec(url ?? ''); return t ? [Number(t[1]), Number(t[2])] : [0, 0] }
-const assinatura = (t: T) => `${t.nome}|${t.inicio.toFixed(3)}|${t.fim.toFixed(3)}`
+type R = { x: number; y: number; w: number; h: number }
+type T = { codigo: string | null; nome: string; inicio: number; fim: number; recorte: R | null; proporcao: string | null; orig?: string }
+type Item = MidiaBanco & { recorte?: R | null; proporcao?: string | null }
+const PROPS: [string, number | null][] = [['livre', null], ['9:16', 9 / 16], ['4:5', 4 / 5], ['1:1', 1], ['16:9', 16 / 9]]
+const intervalo = (url?: string | null, dur = 0): [number, number] => { const t = /#t=([\d.]+),([\d.]+)/.exec(url ?? ''); return t ? [Number(t[1]), Number(t[2])] : [0, dur] }
+const assinatura = (t: T) => `${t.nome}|${t.inicio.toFixed(3)}|${t.fim.toFixed(3)}|${t.recorte ? Object.values(t.recorte).map((v) => v.toFixed(4)).join(',') : '-'}`
+const limitar = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v))
+/** O maior retângulo na proporção `a` (largura ÷ altura, em px) dentro do quadro `fonte` (W ÷ H), centrado. */
+function maior(a: number, fonte: number): R {
+  const [w, h] = a < fonte ? [a / fonte, 1] : [1, fonte / a]
+  return { x: (1 - w) / 2, y: (1 - h) / 2, w, h }
+}
 
 async function enviar(metodo: string, caminho: string, corpo: unknown) {
   const r = await fetch(`/api/${caminho}`, { method: metodo, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(corpo) })
@@ -22,10 +36,13 @@ async function enviar(metodo: string, caminho: string, corpo: unknown) {
 }
 
 export default function Trechos({ m, todas, onSalvo }: { m: MidiaBanco; todas: MidiaBanco[]; onSalvo: () => void }) {
-  const dur = m.duracao ?? 0
+  const imagem = m.tipo === 'imagem'
+  const dur = imagem ? 0 : m.duracao ?? 0
+  const fonte = (m.largura ?? 16) / (m.altura ?? 9)
   const v = useRef<HTMLVideoElement>(null)
   const faixa = useRef<HTMLDivElement>(null)
-  const inicial = () => todas.filter((x) => x.pai === m.id).map((x) => { const [a, b] = intervalo(x.url); const t = { codigo: x.codigo, nome: x.nome ?? x.codigo, inicio: a, fim: b }; return { ...t, orig: assinatura(t) } }).sort((a, b) => a.inicio - b.inicio)
+  const quadro = useRef<HTMLDivElement>(null)
+  const inicial = () => (todas as Item[]).filter((x) => x.pai === m.id).map((x) => { const [a, b] = intervalo(x.url, dur); const t: T = { codigo: x.codigo, nome: x.nome ?? x.codigo, inicio: a, fim: b, recorte: x.recorte ?? null, proporcao: x.proporcao ?? null }; return { ...t, orig: assinatura(t) } }).sort((a, b) => a.inicio - b.inicio)
   const [lista, setLista] = useState<T[]>(inicial)
   const [tirados, setTirados] = useState<T[]>([])
   const [sel, setSel] = useState(-1)
@@ -38,8 +55,13 @@ export default function Trechos({ m, todas, onSalvo }: { m: MidiaBanco; todas: M
   const [erro, setErro] = useState('')
   const parar = useRef<number | null>(null)
   const mudou = tirados.length > 0 || lista.some((t) => !t.codigo || assinatura(t) !== t.orig)
+  const [aviso, setAviso] = useState('')
+  // o banco relido (depois de salvar ou aparar): a lista volta a ser a do servidor, se não há nada por salvar
+  const salvo = useRef(false)
+  useEffect(() => { if (!mudou || salvo.current) { salvo.current = false; setLista(inicial()); setSel(-1) } }, [todas]) // eslint-disable-line react-hooks/exhaustive-deps
+  const versao = `v=${m.duracao ?? 0}` // o original aparado muda a duração: o navegador não reaproveita o vídeo velho
 
-  useEffect(() => { fetch(`/api/banco/${m.codigo}/tira`).then((r) => (r.ok ? r.json() : null)).then((j) => j?.url && setTira(j.url)).catch(() => {}) }, [m.codigo])
+  useEffect(() => { if (imagem) return; fetch(`/api/banco/${m.codigo}/tira`).then((r) => (r.ok ? r.json() : null)).then((j) => j?.url && setTira(j.url)).catch(() => {}) }, [m.codigo, m.duracao, imagem])
   useEffect(() => {
     let id = 0
     const tique = () => {
@@ -60,7 +82,49 @@ export default function Trechos({ m, todas, onSalvo }: { m: MidiaBanco; todas: M
   const criar = (a: number, b: number) => {
     const ini = q(Math.max(0, Math.min(a, b))), fim = q(Math.min(dur, Math.max(a, b)))
     if (fim - ini < MIN) return
-    setLista((l) => { const n = [...l, { codigo: null, nome: `${m.nome ?? m.codigo} · trecho ${l.length + 1}`, inicio: ini, fim }]; setSel(n.length - 1); return n })
+    setLista((l) => { const n = [...l, { codigo: null, nome: `${m.nome ?? m.codigo} · trecho ${l.length + 1}`, inicio: ini, fim, recorte: null, proporcao: null }]; setSel(n.length - 1); return n })
+  }
+  // uma saída nova do quadro inteiro (o vídeo do começo ao fim, ou a imagem), já com o recorte 1:1 para ajustar
+  const inteiro = () => setLista((l) => { const n = [...l, { codigo: null, nome: `${m.nome ?? m.codigo} · recorte ${l.length + 1}`, inicio: 0, fim: dur, recorte: maior(1, fonte), proporcao: '1:1' }]; setSel(n.length - 1); return n })
+  const proporcao = (k: number, p: string | null) => mudar(k, (x) => {
+    if (!p) return { ...x, recorte: null, proporcao: null }
+    const a = PROPS.find(([n]) => n === p)?.[1]
+    return { ...x, proporcao: p, recorte: a ? maior(a, fonte) : x.recorte ?? { x: 0.1, y: 0.1, w: 0.8, h: 0.8 } }
+  })
+  // arrastar a caixa do recorte: no meio move; no canto de baixo à direita, o tamanho (na proporção, se não for Livre)
+  const naCaixa = (e: React.PointerEvent) => {
+    if (sel < 0 || !lista[sel]?.recorte) return
+    e.preventDefault(); e.stopPropagation()
+    const caixa = quadro.current!.getBoundingClientRect()
+    const r0 = lista[sel].recorte!, x0 = e.clientX, y0 = e.clientY, canto = (e.target as HTMLElement).dataset.canto
+    const a = PROPS.find(([n]) => n === lista[sel].proporcao)?.[1] ?? null
+    const k = sel
+    segue((ev) => {
+      const dx = (ev.clientX - x0) / caixa.width, dy = (ev.clientY - y0) / caixa.height
+      mudar(k, (t) => {
+        if (!canto) return { ...t, recorte: { ...r0, x: limitar(r0.x + dx, 0, 1 - r0.w), y: limitar(r0.y + dy, 0, 1 - r0.h) } }
+        let w = limitar(r0.w + dx, 0.05, 1 - r0.x), h = limitar(r0.h + dy, 0.05, 1 - r0.y)
+        if (a) { h = (w * fonte) / a; if (r0.y + h > 1) { h = 1 - r0.y; w = (h * a) / fonte } }
+        return { ...t, recorte: { ...r0, w, h } }
+      })
+    })
+  }
+  // aparar: o original só com o trecho escolhido; primeiro pergunta ao servidor o que mudaria (recusa se algo cai fora)
+  const aparar = async () => {
+    const t = lista[sel]
+    if (!t) return
+    setErro(''); setAviso('')
+    try {
+      const prev = await enviar('POST', `banco/${m.codigo}/aparar`, { inicio: +t.inicio.toFixed(3), fim: +t.fim.toFixed(3) })
+      if (!confirm(`Aparar ${m.codigo} em ${segundos(t.inicio)} → ${segundos(t.fim)}?\nO original é regravado só com esse intervalo (o de hoje vai para a Lixeira) e ${prev.trechos_rebaseados} trecho(s) se ajustam.`)) return
+      setSalvando(true)
+      const r = await enviar('POST', `banco/${m.codigo}/aparar`, { inicio: +t.inicio.toFixed(3), fim: +t.fim.toFixed(3), executar: true })
+      setLista((l) => l.filter((_, i) => i !== sel || l[i].codigo)); setSel(-1)
+      setAviso(`Aparado: ${(r.antes / 1e6).toFixed(0)} MB → ${(r.depois / 1e6).toFixed(0)} MB`)
+      salvo.current = true
+      onSalvo()
+    } catch (x) { setErro((x as Error).message) }
+    setSalvando(false)
   }
   const tocarTrecho = (k: number) => { const t = lista[k]; setSel(k); buscar(t.inicio); parar.current = t.fim; void v.current?.play() }
   const tirar = (k: number) => { const t = lista[k]; if (t.codigo) setTirados((x) => [...x, t]); setLista((l) => l.filter((_, i) => i !== k)); setSel(-1) }
@@ -122,7 +186,8 @@ export default function Trechos({ m, todas, onSalvo }: { m: MidiaBanco; todas: M
       }
       // na ordem da linha do tempo: os códigos novos seguem a ordem dos trechos no vídeo
       for (const t of [...lista].sort((a, b) => a.inicio - b.inicio)) {
-        const corpo = { nome: t.nome.trim() || undefined, inicio: +t.inicio.toFixed(3), fim: +t.fim.toFixed(3) }
+        const recorte = t.recorte ? { x: +t.recorte.x.toFixed(4), y: +t.recorte.y.toFixed(4), w: +t.recorte.w.toFixed(4), h: +t.recorte.h.toFixed(4), proporcao: t.proporcao ?? 'livre' } : null
+        const corpo = imagem ? { nome: t.nome.trim() || undefined, recorte } : { nome: t.nome.trim() || undefined, inicio: +t.inicio.toFixed(3), fim: +t.fim.toFixed(3), recorte }
         try {
           if (!t.codigo) await enviar('POST', `banco/${m.codigo}/trechos`, corpo)
           else if (assinatura(t) !== t.orig) await enviar('PATCH', `banco/${t.codigo}`, corpo)
@@ -131,19 +196,41 @@ export default function Trechos({ m, todas, onSalvo }: { m: MidiaBanco; todas: M
     } catch (x) { erros.push((x as Error).message) }
     setSalvando(false)
     if (erros.length) setErro(erros.join(' · '))
-    else { setTirados([]); onSalvo() }
+    else { setTirados([]); salvo.current = true; onSalvo() }
   }
 
   const passo = [0.1, 0.2, 0.5, 1, 2, 5, 10, 15, 30, 60, 120, 300].find((p) => dur / p <= 12) ?? 600
+  const atual = sel >= 0 ? lista[sel] : null
+  const rc = atual?.recorte
   return (
     <div className="tr">
-      <video ref={v} src={(m.url ?? '').split('#')[0]} poster={m.miniatura ?? undefined} playsInline preload="auto" muted onClick={alternar} />
-      <div className="tr-controles">
+      <div className="tr-palco">
+        <div className="tr-quadro" ref={quadro} style={{ ['--a' as string]: fonte }}>
+          {imagem
+            ? <img src={m.url ?? m.miniatura ?? ''} alt="" />
+            : <video ref={v} src={`${(m.url ?? '').split('#')[0]}?${versao}`} poster={m.miniatura ?? undefined} playsInline preload="auto" muted onClick={alternar} />}
+          {rc && (
+            <div className="tr-recorte" onPointerDown={naCaixa} style={{ left: `${rc.x * 100}%`, top: `${rc.y * 100}%`, width: `${rc.w * 100}%`, height: `${rc.h * 100}%` }}>
+              <i className="tr-canto" data-canto="1" />
+              <small>{atual!.proporcao === 'livre' || !atual!.proporcao ? 'livre' : atual!.proporcao} · {Math.round(rc.w * (m.largura ?? 0))}×{Math.round(rc.h * (m.altura ?? 0))}</small>
+            </div>
+          )}
+        </div>
+      </div>
+      {atual && (
+        <div className="tr-props">
+          <span className="tr-dica">Recorte do trecho {sel + 1}:</span>
+          {!imagem && <button className={!atual.recorte ? 'sel' : ''} onClick={() => proporcao(sel, null)}>Sem recorte</button>}
+          {PROPS.map(([p]) => <button key={p} className={atual.recorte && (atual.proporcao ?? 'livre') === p ? 'sel' : ''} onClick={() => proporcao(sel, p)}>{p === 'livre' ? 'Livre' : p}</button>)}
+          {!imagem && <button className="tr-aparar" disabled={salvando} onClick={aparar} title="Regrava o original só com este intervalo (libera disco); o original de hoje vai para a Lixeira">Aparar o original aqui</button>}
+        </div>
+      )}
+      {!imagem && <div className="tr-controles">
         <button className="tr-tocar" onClick={alternar} title="Tocar / pausar (Espaço)">{tocando ? '❚❚' : '▶'}</button>
         <span className="tr-tempo"><b>{segundos(agora)}</b> / {segundos(dur)}</span>
         <span className="tr-dica">{entrada != null ? `entrada em ${segundos(entrada)} · O fecha` : 'arraste na faixa para criar · I / O · ← → um quadro'}</span>
-      </div>
-      <div className="tr-linha">
+      </div>}
+      {!imagem && <div className="tr-linha">
         <div className="tr-regua" onPointerDown={(e) => { buscar(emT(e.clientX)); segue((ev) => buscar(emT(ev.clientX))) }}>
           {Array.from({ length: Math.floor(dur / passo) + 1 }, (_, k) => <span key={k} style={{ left: pc(k * passo) }}>{segundos(k * passo)}</span>)}
         </div>
@@ -156,21 +243,23 @@ export default function Trechos({ m, todas, onSalvo }: { m: MidiaBanco; todas: M
           ))}
           <i className="tr-agulha" style={{ left: pc(agora) }} />
         </div>
-      </div>
+      </div>}
       <div className="tr-lista">
-        {lista.length === 0 && <span className="tr-dica">Nenhum trecho ainda: arraste na faixa para marcar um.</span>}
+        {lista.length === 0 && <span className="tr-dica">{imagem ? 'Nenhum recorte ainda.' : 'Nenhum trecho ainda: arraste na faixa para marcar um.'}</span>}
         {lista.map((t, k) => (
           <div key={k} className={`tr-item${k === sel ? ' sel' : ''}`} onClick={() => { setSel(k); buscar(t.inicio) }}>
             <b>{k + 1}</b>
             <input value={t.nome} onChange={(e) => mudar(k, (x) => ({ ...x, nome: e.target.value }))} aria-label={`Nome do trecho ${k + 1}`} />
-            <small>{t.codigo ?? 'novo'} · {segundos(t.fim - t.inicio)}</small>
-            <button onClick={(e) => { e.stopPropagation(); tocarTrecho(k) }} title="Tocar só o trecho">▶</button>
+            <small>{t.codigo ?? 'novo'}{imagem ? '' : ` · ${segundos(t.fim - t.inicio)}`}{t.recorte ? ` · recorte ${t.proporcao ?? 'livre'}` : ''}</small>
+            {!imagem && <button onClick={(e) => { e.stopPropagation(); tocarTrecho(k) }} title="Tocar só o trecho">▶</button>}
             <button onClick={(e) => { e.stopPropagation(); tirar(k) }} title="Tirar o trecho (vai para a Lixeira ao salvar)">✕</button>
           </div>
         ))}
       </div>
       <div className="tr-pe">
         {erro && <span className="tr-erro">{erro}</span>}
+        {aviso && <span className="tr-dica">{aviso}</span>}
+        <button className="tr-inteiro" onClick={inteiro} title="Uma saída do quadro inteiro (o vídeo todo), só para recortar">{imagem ? '+ Recorte' : '+ Vídeo inteiro (recorte)'}</button>
         <button className="tr-salvar" disabled={!mudou || salvando} onClick={salvar}>{salvando ? 'Salvando…' : 'Salvar trechos'}</button>
       </div>
     </div>

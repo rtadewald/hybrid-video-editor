@@ -23,11 +23,11 @@ ed <slug> cena N                           uma cena inteira
 ed <slug> cena N disposicao <id>           full-ator, dividida-50-50, dividida-70-30, caixa, canto, insert-tela-cheia…
 ed <slug> cena N aparece "<texto>"         o que aparece no insert
 ed <slug> cena N midia BAN-… [BAN-…]       a mídia da opção escolhida (cria a primeira opção se não houver)
-ed <slug> cena N motion MOT-… [campo=valor …]
+ed <slug> cena N motion MOT-… [campo=valor …] [recorte=<palco>[@cx,cy]|-]   recorte: o motion desenhado noutro palco (vertical, dividida, alto) e a janela da área tirada dele
 ed <slug> cena N opcao +BAN-…|+MOT-… [aparece="…" disposicao=… campo=valor]   uma alternativa
 ed <slug> cena N opcao K | opcao -K        escolhe a opção K | tira a opção K
 ed <slug> cena N preset PRE-…|padrao       um dos permitidos da tabela de encaixe (biblioteca/encaixe.json)
-ed <slug> cena N entrada TRA-…|-           a transição de entrada (- = corte seco)
+ed <slug> cena N entrada TRA-…|-|padrao    a transição de entrada (- = corte seco; padrao = a do par, a favorita de Transições)
 ed <slug> cena N som <momento> SOM-…|-|padrao  o som de um momento do preset (entrada, troca, saida, mergulho, zoom) ou da transição (transicao), entre as opções dele
 ed <slug> cena N palavras <ini> <fim>      estica ou encolhe a cena
 ed <slug> cena N inicio <palavra>          move a troca com a cena anterior: a cena passa a começar nesta palavra
@@ -51,6 +51,7 @@ ed <slug> versao salvar ["nota"] | versao listar | versao voltar N
 ed <slug> validar                          erros e pendências
 ed catalogo                                as disposições
 ed codigo <cód> [<cód> …]                  o que é um código citado (BAN, MOT, PRE, TRA, SOM, TRI, REF; cena de exemplo: REF-47·p3)
+ed banco busca|trecho|recorte|aparar|caches|copias …   o banco: buscar com os trechos e recortes, criar um trecho/recorte (ed banco ajuda)
 Em qualquer comando: --autor criador (padrão: claude) · --a-pedido (o Claude mexe numa cena do criador porque um comentário pediu)"""
 CHAVES_DE_DIRECAO = ('aparece', 'disposicao', 'nota')
 
@@ -92,6 +93,21 @@ def _som_id(x: str, registro) -> str:
 
 def _som_cod(i: str, registro) -> str:
     return next((k for k, v in (registro or biblioteca.codigos()).items() if v.get('tipo') == 'som' and v.get('id') == i), i)
+
+
+def entrada_da(cenas: list[dict], i: int, registro=None) -> tuple[str | None, bool]:
+    """A transição de entrada da cena `i` (0…): a escolhida (`enriquecimento.entrada`) ou, sem escolha (null), a do par
+    (a disposição da anterior → a desta; `biblioteca.transicao_do_par`). Devolve (código ou None = corte seco, se veio do
+    par). A 1ª cena não tem entrada."""
+    e = (cenas[i].get('enriquecimento') or {}).get('entrada')
+    if e or i == 0:
+        return (None if e in (None, _seco(registro)) else e), False
+    return biblioteca.transicao_do_par(efetiva(cenas[i - 1])['disposicao'], efetiva(cenas[i])['disposicao'], registro), True
+
+
+def _seco(registro) -> str | None:
+    """O código do corte seco (a escolha explícita de nenhuma transição)."""
+    return next((k for k, v in (registro or biblioteca.codigos()).items() if v.get('tipo') == 'transicao' and v.get('id') == 'corte-seco'), None)
 
 
 def _padrao_da_cena(cena: dict) -> str | None:
@@ -181,7 +197,8 @@ def cena_inteira(p: Projeto, n: int) -> str:
     enc, enr = cena['encaixe'], cena['enriquecimento']
     out.append(f'encaixe: preset {enc.get("preset") or "padrão"}' + (f' · ajustes {json.dumps(enc["ajustes"], ensure_ascii=False)}' if enc.get('ajustes') else ''))
     sons = ', '.join(f'{s["som"]} em {s["palavra"]}' for s in enr.get('sons', [])) or '—'
-    out.append(f'enriquecimento: entrada {enr.get("entrada") or "corte seco"} · sons: {sons}')
+    ent, do_par = entrada_da(p['cenas']['cenas'], n - 1, p.registro)
+    out.append(f'enriquecimento: entrada {ent or "corte seco"}{" (padrão do par)" if do_par else ""} · sons: {sons}')
     out.append(f'autor: {cena["autor"]}')
     return '\n'.join(out)
 
@@ -216,9 +233,21 @@ def _por_conteudo(p: Projeto, cena: dict, o: dict, codigos: list[str], pares: di
             raise Recusa('Uma opção leva um motion só.')
         o.pop('midias', None)
         o['motion'] = _codigo(codigos[0], 'motion', p.registro)
+        if 'recorte' in pares:  # recorte=<palco>[@cx,cy]: desenhado noutro palco, a janela na proporção da área
+            v = pares.pop('recorte')
+            if v in ('-', ''):
+                o.pop('recorte', None)
+            else:
+                palco, _, centro = v.partition('@')
+                xy = [float(x.replace(',', '.')) for x in centro.split(';' if ';' in centro else ',')[:2]] if centro else [0.5, 0.5]
+                if len(xy) != 2:
+                    raise Recusa('recorte=<palco>[@cx,cy]: ex. recorte=vertical@0.5,0.4 (palco: vertical, dividida, alto)')
+                o['recorte'] = {'palco': palco, 'cx': xy[0], 'cy': xy[1]}
         if pares or 'campos' in o:
             o['campos'] = {**o.get('campos', {}), **pares}
     else:
+        if 'recorte' in pares:
+            raise Recusa('O recorte de uma mídia é um trecho do banco, sem arquivo: `ed banco trecho BAN-N [ini fim] recorte=1:1@cx,cy` e use o código novo.')
         if pares:
             raise Recusa(f'Mídia do banco não tem campos ({", ".join(pares)}): campo=valor é para motion.')
         o.pop('motion', None)
@@ -294,7 +323,9 @@ def _cmd_cena(p: Projeto, n: int, args: list[str], autor: str) -> str:
         cena['encaixe']['preset'] = None if resto[0] in ('padrao', '-') else _codigo(resto[0], 'preset', p.registro)
     elif cmd == 'entrada':
         falta('a transição')
-        cena['enriquecimento']['entrada'] = None if resto[0] in ('-', 'corte-seco') else _codigo(resto[0], 'transicao', p.registro)
+        # null = a do par (a favorita de Transições para disposição anterior → esta); o corte seco escolhido é o código dele
+        cena['enriquecimento']['entrada'] = (None if resto[0] == 'padrao' else _seco(p.registro) or None if resto[0] in ('-', 'corte-seco')
+                                             else _codigo(resto[0], 'transicao', p.registro))
     elif cmd == 'som':
         # o som é do preset (um momento: entrada, troca, saida, mergulho, zoom) e da transição de entrada (`transicao`):
         # a cena escolhe entre as opções de cada momento, ou silencia (`-`), ou volta ao padrão (`padrao`)
@@ -311,7 +342,7 @@ def _cmd_cena(p: Projeto, n: int, args: list[str], autor: str) -> str:
                 raise Recusa(f'`som {momento}` pede SOM-…, - (mudo) ou padrao.')
             escolha = resto[1]
             if momento == 'transicao':
-                tra = cena['enriquecimento'].get('entrada')
+                tra = entrada_da(cenas, n - 1, p.registro)[0]
                 info = _registro_de(tra, 'transicoes', p.registro) if tra else {}
                 ms = (info.get('som') or {}) if isinstance(info.get('som'), dict) else {}
                 if not tra or not ms:

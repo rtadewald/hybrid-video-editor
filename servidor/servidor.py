@@ -27,7 +27,7 @@ from pathlib import Path
 from urllib.parse import parse_qs, unquote, urlparse
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from motor import biblioteca, comandos, encaixe  # noqa: E402
+from motor import banco as banco_m, biblioteca, comandos, encaixe  # noqa: E402
 from motor.base import BIBLIOTECA, PROJETOS, RAIZ, Recusa, ffmpeg, gravar_json, ler_json  # noqa: E402
 from motor.projeto import (Projeto, catalogo, desfazer, efetiva, historico, validar_comentarios, versoes,  # noqa: E402
                            voltar_versao)
@@ -136,9 +136,16 @@ def midia_info(codigo: str) -> dict:
         duracao = round(m['fim'] - m['inicio'], 3)
         if u:
             u += f'#t={m["inicio"]},{m["fim"]}'
+    # o cache de exportação (motor/banco.py), se já há um que cobre o que a mídia toca: o render usa ele, no quadro exato
+    exp = None
+    if (base.get('tipo') or m.get('tipo')) == 'video' and base.get('id'):
+        a = float(m.get('inicio') or 0) if m.get('pai') else 0.0
+        if (achado := banco_m.cache_para(base['id'], a)):
+            exp = {'url': url(achado[2]), 'desde': achado[0], 'ate': achado[1]}
     return {'codigo': codigo, 'id': i, 'nome': m.get('nome') or codigo, 'tipo': m.get('tipo') or base.get('tipo'),
             'formato': m.get('formato') or base.get('formato'), 'duracao': duracao,
             'largura': m.get('largura') or base.get('largura'), 'altura': m.get('altura') or base.get('altura'),
+            'recorte': m.get('recorte'), 'exportacao': exp,
             'miniatura': url(BIBLIOTECA / 'banco' / i / 'miniatura.jpg') if i else None, 'url': u}
 
 
@@ -191,6 +198,8 @@ def detalhe(slug: str) -> dict:
     for n, (k, (ini, fim)) in enumerate(zip(cenas_brutas, tempo.das_cenas(cenas_brutas)), 1):
         a, b = pos[k['palavras'][0]], pos[k['palavras'][1]]
         ef = efetiva(k)
+        # a transição de entrada que vale: a escolhida ou, sem escolha, a favorita do par (disposição anterior → esta)
+        ef['entrada'], ef['entrada_do_par'] = comandos.entrada_da(cenas_brutas, n - 1)
         info = []
         for o in k.get('opcoes') or []:
             info.append({'midias': [midia_info(m) for m in o.get('midias') or []],
@@ -416,7 +425,8 @@ def _banco_estatico() -> dict[str, dict]:
                     'duracao': round(m['fim'] - m['inicio'], 3) if trecho else m.get('duracao'),
                     'largura': m.get('largura') or base.get('largura'), 'altura': m.get('altura') or base.get('altura'),
                     'tags': m.get('tags') or [], 'miniatura': url(BIBLIOTECA / 'banco' / i / 'miniatura.jpg'), 'url': u,
-                    'pai': m.get('pai'), 'estado': m.get('estado'), 'criado_em': m.get('criado_em')}
+                    'pai': m.get('pai'), 'recorte': m.get('recorte'), 'proporcao': m.get('proporcao'),
+                    'estado': m.get('estado'), 'criado_em': m.get('criado_em')}
     _BANCO.update(chave=chave, linhas=linhas)
     return linhas
 
@@ -439,8 +449,76 @@ def presets() -> list[dict]:
             continue
         out.append({'codigo': cod.get(d.get('id', f.stem)), 'id': d.get('id', f.stem), 'nome': d.get('nome'),
                     'descricao': d.get('descricao'), 'formato': d.get('formato'), 'receita': d['receita'],
-                    'aprovado': d.get('aprovado'), 'previa': url(BIBLIOTECA / 'presets' / 'clipes' / f'{f.stem}.mp4')})
+                    'aprovado': d.get('aprovado'), 'previa': url(BIBLIOTECA / 'presets' / 'clipes' / f'{f.stem}.mp4'),
+                    **{k: d[k] for k in ('fontes', 'formatos', 'usos', 'rapidos', 'divisao_tipo') if k in d},
+                    # sem o clipe recortado, o trecho no vídeo da referência (quando ele está aqui): a página toca de `inicio` a `fim`
+                    'referencia': next(({'url': u, 'inicio': x['inicio'], 'fim': x['fim']} for x in d.get('fontes') or []
+                                        if (u := url(BIBLIOTECA / 'referencias' / x['ref'] / 'proxy.mp4'))), None)})
     return sorted(out, key=lambda x: x['codigo'] or 'ZZZ')
+
+
+def editar_preset(codigo: str, corpo: dict) -> dict:
+    """O que a página Presets muda num preset (como o PATCH do 18): `nome`, `aprovado` e `sons` (os sons por momento da
+    receita: `[{momento, som, opcoes?, intensidade, atraso}]`). Onde ele vale é a tabela de encaixe (`PUT /api/encaixe`);
+    a receita em si é do Claude."""
+    r = biblioteca.codigos().get(codigo.upper())
+    i = r['id'] if r and r.get('tipo') == 'preset' else codigo
+    arq = BIBLIOTECA / 'presets' / f'{i}.json'
+    d = ler_json(arq)
+    if not d or 'receita' not in d:
+        raise Erro('preset não encontrado', 404)
+    if 'nome' in corpo:
+        nome = str(corpo['nome'] or '').strip()[:120]
+        if not nome:
+            raise Recusa('O nome não pode ficar vazio.')
+        d['nome'] = nome
+    if 'aprovado' in corpo:
+        d['aprovado'] = bool(corpo['aprovado'])
+    if 'sons' in corpo:
+        sons = corpo['sons']
+        momentos = {'entrada', 'troca', 'saida', 'mergulho', 'zoom'}
+        if not isinstance(sons, list) or any(not isinstance(x, dict) or x.get('momento') not in momentos
+                                             or x.get('intensidade', 'baixo') not in ('baixo', 'medio') for x in sons):
+            raise Recusa('sons é [{momento: entrada|troca|saida|mergulho|zoom, som, opcoes?, intensidade: baixo|medio, atraso}].')
+        ids = {x['id'] for x in ler_json(BIBLIOTECA / 'sons' / 'catalogo.json', []) or []}
+        for x in sons:
+            for s_ in [x.get('som'), *(x.get('opcoes') or [])]:
+                if s_ is not None and s_ not in ids:
+                    raise Recusa(f'{s_!r} não é um som da biblioteca.')
+        d['receita']['sons'] = [{'momento': x['momento'], 'som': x.get('som'), **({'opcoes': x['opcoes']} if x.get('opcoes') else {}),
+                                 'intensidade': x.get('intensidade', 'baixo'), 'atraso': float(x.get('atraso') or 0)} for x in sons]
+    gravar_json(arq, d)
+    return next(x for x in presets() if x['id'] == i)
+
+
+def pares_de_transicao() -> dict:
+    """Os pares vistos nas referências (`transicoes/pares.json`, do 18: as situações de plano de lá, `de>para`, com
+    quantos cortes, as classes, os sons e os cortes) e a ordem das favoritas por grupo (`familia:<de>><para>` em
+    `ordem.json`; a 1ª é o padrão do par). `familias`: o grupo de cada disposição do 24. `refs`: as referências que têm
+    o vídeo aqui (para tocar os cortes)."""
+    pasta = BIBLIOTECA / 'referencias'
+    pares = ler_json(BIBLIOTECA / 'transicoes' / 'pares.json', {}) or {}
+    refs = {c['ref']: url(pasta / c['ref'] / 'proxy.mp4') for p in pares.values() for c in p.get('cortes') or []
+            if (pasta / c['ref'] / 'proxy.mp4').is_file()}
+    return {'pares': pares, 'ordem': ler_json(BIBLIOTECA / 'transicoes' / 'ordem.json', {}) or {},
+            'familias': biblioteca.FAMILIA, 'refs': refs}
+
+
+def definir_ordem_transicoes(par: str, corpo: dict) -> dict:
+    """A ordem e as favoritas (até 2) de um grupo de pares (`familia:ator>dividida`), como no 18."""
+    m = re.fullmatch(r'familia:(ator|dividida|cheia)>(ator|dividida|cheia)', par)
+    validos = {f.stem for f in (BIBLIOTECA / 'transicoes').glob('*.json') if 'efeito' in (ler_json(f) or {})}
+    ids, fav = corpo.get('ids'), corpo.get('favoritas')
+    if not m or not isinstance(ids, list) or not set(ids) <= validos or not isinstance(fav, int) or not 0 <= fav <= min(2, len(ids)):
+        raise Recusa('A ordem é {ids: [transições], favoritas: 0 a 2} num par familia:<ator|dividida|cheia>><…>.')
+    arq = BIBLIOTECA / 'transicoes' / 'ordem.json'
+    o = ler_json(arq, {}) or {}
+    if ids:
+        o[par] = {'ids': list(dict.fromkeys(ids)), 'favoritas': fav}
+    else:
+        o.pop(par, None)
+    gravar_json(arq, o)
+    return o
 
 
 _TAMANHOS: dict = {}
@@ -720,11 +798,8 @@ def apagar_do_banco(corpo: dict) -> dict:
     return {'apagados': apagados, 'recusados': recusados}
 
 
-# os trechos de um vídeo do banco (do 18/19: banco.criar_trecho / editar_trecho / tira): sem arquivo próprio, tocam o
-# original do pai entre `inicio` e `fim`; cada um ganha o código do pai com um sufixo (BAN-074.15)
-MIN_TRECHO = 0.2
-
-
+# os trechos e recortes de uma mídia do banco: sem arquivo próprio, tocam o original do pai (no intervalo e no
+# recorte); cada um ganha o código do pai com um sufixo (BAN-074.15). A lógica mora em motor/banco.py.
 def _item_do_banco(codigo: str) -> tuple[str, dict]:
     r = biblioteca.codigos().get(codigo)
     m = ler_json(BIBLIOTECA / 'banco' / r['id'] / 'item.json') if r and r.get('tipo') in ('midia', 'trecho') else None
@@ -733,54 +808,22 @@ def _item_do_banco(codigo: str) -> tuple[str, dict]:
     return r['id'], m
 
 
-def _miniatura_trecho(tid: str, pai: dict, ini: float, fim: float) -> None:
-    ffmpeg('-ss', f'{(ini + fim) / 2:.3f}', '-i', str(BIBLIOTECA / 'banco' / pai['id'] / (pai.get('proxy') or pai['arquivo'])),
-           '-frames:v', '1', '-vf', 'scale=-2:360', '-q:v', '4', str(BIBLIOTECA / 'banco' / tid / 'miniatura.jpg'))
-
-
-def _intervalo(pai: dict, corpo: dict, atual: dict | None = None) -> tuple[float, float]:
-    ini = round(max(float(corpo.get('inicio', (atual or {}).get('inicio', 0))), 0.0), 3)
-    fim = round(min(float(corpo.get('fim', (atual or {}).get('fim', 0))), float(pai.get('duracao') or 0)), 3)
-    if fim - ini < MIN_TRECHO:
-        raise Recusa(f'Trecho curto demais (mínimo {MIN_TRECHO} s; o vídeo tem {pai.get("duracao")} s).')
-    return ini, fim
-
-
 def criar_trecho(codigo: str, corpo: dict) -> dict:
-    """`{inicio, fim, nome?}` (s do vídeo): um trecho novo do vídeo `codigo`, com as tags do pai e o próximo código."""
-    pid, pai = _item_do_banco(codigo)
-    if pai.get('pai') or pai.get('tipo') != 'video':
-        raise Recusa('Só um vídeo original do banco tem trechos.')
-    ini, fim = _intervalo(pai, corpo)
-    reg = dict(biblioteca.codigos())
-    sub = max([int(k.rsplit('.', 1)[1]) for k in reg if k.startswith(codigo + '.') and k.rsplit('.', 1)[1].isdigit()] or [0]) + 1
-    tid = uuid.uuid4().hex[:10]
-    nome = str(corpo.get('nome') or '').strip()[:200] or f'{pai.get("nome") or codigo} · trecho {sub}'
-    gravar_json(BIBLIOTECA / 'banco' / tid / 'item.json', {'id': tid, 'pai': pid, 'inicio': ini, 'fim': fim, 'nome': nome,
-                                                           'tags': pai.get('tags') or [], 'criado_em': datetime.now().isoformat(timespec='seconds')})
-    _miniatura_trecho(tid, pai, ini, fim)
-    reg[f'{codigo}.{sub}'] = {'tipo': 'trecho', 'id': tid, 'pai': pid}
-    gravar_json(BIBLIOTECA / 'codigos.json', reg)
-    biblioteca.codigos.cache_clear()
-    return {'codigo': f'{codigo}.{sub}', 'id': tid, 'nome': nome, 'inicio': ini, 'fim': fim}
+    """`{inicio?, fim?, recorte?, nome?}`: uma saída nova do vídeo/imagem `codigo`, sem arquivo (motor/banco.py)."""
+    return banco_m.criar_trecho(codigo, corpo)
 
 
 def editar_midia(codigo: str, corpo: dict) -> dict:
-    """`{nome?, inicio?, fim?}`: o nome de uma mídia; num trecho, também o intervalo (e a miniatura, no meio dele)."""
-    i, m = _item_do_banco(codigo)
-    if 'nome' in corpo:
-        nome = str(corpo.get('nome') or '').strip()[:200]
-        if not nome:
-            raise Recusa('O nome não pode ficar vazio.')
-        m['nome'] = nome
-    if 'inicio' in corpo or 'fim' in corpo:
-        if not m.get('pai'):
-            raise Recusa('Só um trecho tem início e fim.')
-        pai = ler_json(BIBLIOTECA / 'banco' / m['pai'] / 'item.json', {}) or {}
-        m['inicio'], m['fim'] = _intervalo(pai, corpo, m)
-        _miniatura_trecho(i, pai, m['inicio'], m['fim'])
-    gravar_json(BIBLIOTECA / 'banco' / i / 'item.json', m)
-    return {'codigo': codigo, 'id': i, 'nome': m.get('nome'), 'inicio': m.get('inicio'), 'fim': m.get('fim')}
+    """`{nome?, inicio?, fim?, recorte?}`: o nome; num trecho, também o intervalo e o recorte (motor/banco.py)."""
+    return banco_m.editar(codigo, corpo)
+
+
+def aparar_midia(codigo: str, corpo: dict) -> dict:
+    """`{inicio, fim, executar?}`: regrava o original só com o intervalo (o antigo vai para a Lixeira) e rebaseia os
+    trechos; sem `executar: true`, só diz o que faria (motor/banco.py)."""
+    if corpo.get('inicio') is None or corpo.get('fim') is None:
+        raise Recusa('Mande {"inicio": s, "fim": s}.')
+    return banco_m.aparar(codigo, float(corpo['inicio']), float(corpo['fim']), executar=bool(corpo.get('executar')))
 
 
 def tira_do_banco(codigo: str) -> dict:
@@ -944,8 +987,12 @@ rota('GET', '/api/banco')(lambda h: banco())
 rota('POST', '/api/banco/apagar')(lambda h: apagar_do_banco(h.corpo()))
 rota('PATCH', f'/api/banco/{S}')(lambda h, c: editar_midia(c, h.corpo()))
 rota('POST', f'/api/banco/{S}/trechos')(lambda h, c: criar_trecho(c, h.corpo()))
+rota('POST', f'/api/banco/{S}/aparar')(lambda h, c: aparar_midia(c, h.corpo()))
 rota('GET', f'/api/banco/{S}/tira')(lambda h, c: tira_do_banco(c))
 rota('GET', '/api/presets')(lambda h: presets())
+rota('PATCH', f'/api/presets/{S}')(lambda h, c: editar_preset(c, h.corpo()))
+rota('GET', '/api/transicoes/pares')(lambda h: pares_de_transicao())
+rota('PUT', '/api/transicoes/ordem/([^/]+)')(lambda h, par: definir_ordem_transicoes(unquote(par), h.corpo()))
 rota('GET', '/api/motions')(lambda h: motions())
 rota('GET', '/api/transicoes')(lambda h: transicoes())
 rota('GET', '/api/sons')(lambda h: sons())

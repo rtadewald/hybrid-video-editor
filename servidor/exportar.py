@@ -167,6 +167,11 @@ def main() -> None:
             for f in proj.get('fontes') or []:
                 if recorte.hd(p, f):
                     print(f'recorte do ator em 1080 px: {f["id"]}', flush=True)
+        # as mídias de vídeo do banco: o cache de exportação só do intervalo que cada uma toca (motor/banco.py), feito
+        # agora se faltar; o render toca ele (quadro-chave a cada 6 quadros, em resolução cheia) no lugar do proxy
+        from motor import banco
+        for linha in banco.preparar_exportacao(p):
+            print(f'cache de exportação: {linha}', flush=True)
         duracao, sons = asyncio.run(fotografar(args.slug, n, args.fps, args.escala, saida, cache, args.abas, avancou))
         progresso(p, estado='rodando', progresso=0.9)
         wav = cache / 'audio.wav'

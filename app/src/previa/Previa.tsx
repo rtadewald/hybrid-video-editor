@@ -361,7 +361,7 @@ export function Previa({ dados, biblioteca, t: tPedido, tocando, velocidade = 1,
     if (ins.tipo === 'midia') return insertNoLugar({ midias: ins.midias, rel, dur, receita: ins.receita, divisao: c.d.divisao, fundo: m.fundo, caixa, ajuste: c.ajuste })
     const k = chaveMotion(c)!
     const pg = paginas[k]
-    const v = motionNoLugar({ chave: k, doc: pg?.doc ?? null, formato: ins.formato, rel, fundo: pg?.fundo, escala: lw / 1080 })
+    const v = motionNoLugar({ chave: k, doc: pg?.doc ?? null, formato: ins.formato, area: ins.area, recorte: ins.recorte, rel, fundo: pg?.fundo, escala: lw / 1080 })
     // na tela: lê as marcas de som da página quando ela abre (só ao vivo; a exportação lê todas, exportacao.ts)
     const iframe = v.filhos?.find((f): f is V => !!f && f.tag === 'iframe')
     if (iframe && !render && !sonsMotion[k]) {

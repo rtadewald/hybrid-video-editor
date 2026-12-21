@@ -89,13 +89,16 @@ que tocam fora da ordem da fala; o clipe movido ganha `ordem`.
 - `opcoes`: a primeira é a **recomendada**, as outras são as alternativas; `escolhida` diz qual está aplicada. Cada
   opção tem a sua mídia (`midias`, um ou mais BAN) **ou** o seu motion (`motion` + `campos`), nunca os dois, conforme o
   que a disposição aceita. Uma alternativa que é outro conceito traz o seu `aparece` e até `disposicao`, que valem no lugar dos da cena.
+  Um motion pode levar `recorte: {palco: vertical|dividida|alto, cx, cy}`: a página desenhada nesse palco e, na área
+  da disposição, a janela na proporção dela centrada em (cx, cy). O recorte de uma mídia não fica na opção: é um trecho
+  do banco (`ed banco trecho BAN-N … recorte=…`, `motor/banco.py`), com código próprio.
   Uma cena com insert e sem opções está esperando a mídia (aparece em `ed <slug> validar` como pendência).
 - `encaixe.preset`: `null` = o padrão da tabela de encaixe; um PRE escolhido tem de ser um dos permitidos da linha.
   `encaixe.ajustes`: zoom, posição, recorte, tamanho; só o criador grava. O do insert: `zoom`, `x`, `y`, `cheio` (a mídia na
   tela toda, sem preset), `proporcao` (a altura do insert na dividida: 0,5, 0,6 ou 0,7; 0,5 é a `dividida-50-50`, as outras
   a `dividida-70-30`). O do ator, em `ator`: `x`, `y`, `escala`, `dy`, `zoom` (na Full ator é o zoom nele, preso ao rosto)
   e `cabeca` (saindo por cima da Caixa, com o recorte; na dividida o ator fica na área dele).
-- `enriquecimento`: `entrada` (TRA; `null` = corte seco) e `sons`, cada um preso a uma palavra da cena.
+- `enriquecimento`: `entrada` (TRA; `null` = a do par: a 1ª favorita de Transições para o grupo da disposição anterior → o desta, ou corte seco sem favorita; o corte seco escolhido é o código dele) e `sons`, cada um preso a uma palavra da cena.
 - `autor`: quem mudou a cena por último. Numa cena do `criador`, o Claude só mexe com `--a-pedido`.
 
 ## A tabela de encaixe (`biblioteca/encaixe.json`)

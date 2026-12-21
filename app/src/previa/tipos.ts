@@ -29,6 +29,10 @@ export type MidiaApi = {
   altura?: number | null
   inicio?: number | null
   fim?: number | null
+  /** o recorte (fração do quadro do arquivo); `largura`/`altura` já são as dele */
+  recorte?: { x: number; y: number; w: number; h: number } | null
+  /** o cache de exportação que cobre a mídia (o render toca ele) */
+  exportacao?: { url: string; desde: number; ate: number } | null
 }
 export type MotionInfoApi = { codigo: string; nome?: string; previa?: string | null; id?: string }
 
@@ -40,7 +44,7 @@ export type CenaApi = {
   escolhida: number
   encaixe: { preset: string | null; ajustes: Record<string, unknown> }
   enriquecimento: { entrada: string | null; sons: { som: string; palavra: string }[] }
-  efetiva: { disposicao: string; tipo: string | null; aparece?: string; midias: string[]; motion: string | null; campos: Record<string, unknown> }
+  efetiva: { disposicao: string; tipo: string | null; aparece?: string; midias: string[]; motion: string | null; campos: Record<string, unknown>; recorte?: { palco: 'vertical' | 'dividida' | 'alto'; cx: number; cy: number } | null; entrada?: string | null; entrada_do_par?: boolean }
   ini: number | null
   fim: number | null
   fala?: string

@@ -23,28 +23,46 @@ official video of the thing named), only one. `opcao K` chooses, `opcao -K` remo
 ## Finding codes
 
 When the creator cites a code, resolve it first: `uv run ferramentas/ed.py codigo <COD> [<COD> …]` (BAN, MOT, PRE, TRA,
-SOM, TRI, REF, and an example's scene `REF-47·p3`, which also shows the media it used). To search yourself, the API
-(`:8724`) returns each library with its codes:
+SOM, TRI, REF, and an example's scene `REF-47·p3`, which also shows the media it used). To search the bank yourself:
 
 ```bash
-# the bank: every term must appear in name, description or tags; approved first, then the ones already used
-curl -s localhost:8724/api/banco | python3 -c '
-import json, sys
-termos = [t.lower() for t in sys.argv[1:]]
-texto = lambda m: " ".join([m.get("nome") or "", m.get("descricao") or "", *(m.get("tags") or [])]).lower()
-itens = [m for m in json.load(sys.stdin) if m.get("estado") != "recusado" and all(t in texto(m) for t in termos)]
-itens.sort(key=lambda m: (m.get("estado") != "aprovado", not m.get("usado_em")))
-for m in itens[:25]:
-    print(m["codigo"], m.get("estado") or "-", m.get("formato") or "?", round(m.get("duracao") or 0, 1), "|", m["nome"], "|", (m.get("descricao") or "")[:140])
-' skydive oficial
+uv run ferramentas/ed.py banco busca skydive oficial    # every term in name, description or tags (of the video or of a trecho of it)
 ```
 
+It returns each **original** (video or image) that matches, approved and used first, **with the trechos and recortes it
+already has** under it (`└ BAN-3265.4 · 104–110 s · recorte 1:1 (1080×1080) …`, and where each was used). One media in
+the bank gives many outputs without a new file: a **trecho** (a time interval) and/or a **recorte** (a region of the
+frame, in a proportion), each with its own code, played from the parent's file by the preview and the export.
+
 - Prefer items with `estado: aprovado` and those `usado_em` approved videos (validated material); never a `recusado`.
-  Try synonyms and the product's name in English and Portuguese; a trecho has its own code (`BAN-3265.4`).
+  Try synonyms and the product's name in English and Portuguese.
 - `/api/motions` (`codigo, id, nome, descricao, campos`), `/api/presets`, `/api/transicoes`, `/api/sons`, `/api/trilhas`,
-  `/api/calibragem`: the same filter idea over `nome`/`descricao`. `biblioteca/codigos.json` maps code → `{tipo, id}`;
-  the item lives in `biblioteca/banco/<id>/` (`item.json`, `original.mp4`, `proxy.mp4`, `miniatura.jpg`).
+  `/api/calibragem`: filter over `nome`/`descricao` (the raw bank list is `/api/banco`, with `pai`, `recorte`, `usado_em`).
+  `biblioteca/codigos.json` maps code → `{tipo, id}`; the item lives in `biblioteca/banco/<id>/` (`item.json`,
+  `original.*`, `proxy.mp4`, `miniatura.jpg`).
 - The example scene you modeled on (`ed codigo REF-…·pN`) tells which media it used: reuse it when it fits this sentence.
+
+## Reuse before new media: a trecho or a recorte of what exists
+
+**Before downloading, recording or capturing anything, look at what the bank already has** (`ed banco busca`) and
+decide whether an existing video serves this sentence **cut** (another interval of the same b-roll: 4–7 s here, a longer
+piece elsewhere) or **cropped** (the same video in another proportion: 1:1 or 4:5 instead of 9:16, only the screen
+without the browser bar, a close on the button). If it serves, make the output, never a copy of the file:
+
+```bash
+uv run ferramentas/ed.py banco trecho BAN-3265 104 110 nome="Vídeo do Skydive: código e esferas 3D"      # a time interval
+uv run ferramentas/ed.py banco trecho BAN-3265 104 110 recorte=1:1@0.55,0.4 nome="…"                     # interval + 1:1 region
+uv run ferramentas/ed.py banco trecho BAN-2963 recorte=4:5                                                # the whole video, cropped
+uv run ferramentas/ed.py banco recorte BAN-3265.16 9:16@0.3,0.5 | -                                       # change / remove the crop
+```
+
+`recorte=`: a proportion (`9:16`, `4:5`, `1:1`, `16:9` or `a:b`), the largest that fits, centered on `@cx,cy` (fractions
+of the frame, default the center) and optionally smaller (`@cx,cy,0.8`); or `x,y,w,h` (fractions). Look at the
+`miniatura.jpg` it made (already cropped) before linking. The new item gets the parent's tags: give it a name and tags
+for what it shows (below). The `largura/altura/formato` of a cropped item are the crop's, so the encaixe and the split
+screen use the crop's proportion. A motion's proportion is per use, not in the bank:
+`ed <slug> cena N motion MOT-… recorte=vertical@0.5,0.4` draws it in the vertical stage and shows, in the scene's area,
+the window centered there (only when its layout in the disposition's own stage is worse).
 
 ## Where the material comes from (in order)
 
@@ -53,7 +71,7 @@ for m in itens[:25]:
 3. The official video and community videos (X, Instagram, TikTok, YouTube); the URL goes in the description.
 4. A capture of the site.
 
-⏳ not in the 24 yet: adding a file to the bank (with a code), clipping a trecho, cropping a media, recording
+⏳ not in the 24 yet: adding a file to the bank (with a code), recording
 (`gravar.py`), capturing a site (`captura.py`), the Claude desktop redrawn (`claude-desktop.html`) — the 19's
 `banco.py`, `gravar.py`, `captura.py` and `render/claude-desktop.html` are the model. **Never run the 19's scripts**: they
 write into the 19's library. Until they exist, use only what is already in the 24's bank and motions; when a sentence
@@ -81,7 +99,7 @@ them again. An item without tags disappears from the Banco's tag tree: never lea
 
 The `ed` refuses media with no line in the tabela de encaixe (disposição + formato + how many) and says where it fits.
 Change the disposição (`cena N disposicao …`) — e.g. a portrait media goes to `caixa`, `canto` or `insert-tela-cheia`,
-never `dividida-50-50` — or choose another media. Never force a fit; cropping is done on purpose in the Banco (⏳ see above).
+never `dividida-50-50` — or choose another media. Never force a fit; or crop on purpose: a recorte of the media in the proportion that fits (`ed banco trecho BAN-N recorte=…`, above).
 
 ## Before linking: look at it
 

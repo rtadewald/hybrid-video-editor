@@ -24,21 +24,30 @@ const cabeDeitado = (a: number, formato: string) => (formato === 'dividida' ? Ma
 
 const MARGEM = 0.06 // em cima e embaixo do card, em fração do quadro
 
+/** Alguma mídia pode ocupar a área toda sem ser cortada? (do 18) Na tela dividida, as horizontais (a área é larga); na
+ *  tela cheia e com o ator por cima (Caixa, Canto), as em pé (9:16). */
+export const telaTodaPermitida = (formato: string, atras: boolean, aspectos: number[]) =>
+  formato === 'dividida' && !atras ? aspectos.some((a) => a >= 0.8) : aspectos.some((a) => a < 0.8)
+
+/** Um mosaico (do 18): vários cards espalhados ao mesmo tempo (3 ou mais lugares diferentes), não uma sequência no mesmo
+ *  lugar. Com o ator por cima, o mosaico fica como na tela cheia (os cards nos lugares do desenho). */
+export const ehMosaico = (r: Receita) => !r.repete && new Set(r.cards.map((c) => `${Math.round(c.repouso.cx)},${Math.round(c.repouso.cy)}`)).size >= 3
+
 /** A forma que um preset traz, sem escolha na cena: a marcada nele ou, sem marca, "tela toda" se os cards ocupam a área. */
 export const formaDoPreset = (p: { divisao_tipo?: TipoDivisao; receita: Receita } | null | undefined): Forma =>
   !p ? 'card' : (p.divisao_tipo ?? (p.receita.cards.every((c) => c.repouso.w >= 99 && c.repouso.h >= 99) ? 'area' : 'card')) === 'area' ? 'tela-toda' : 'card'
 
 /** A tela dividida em pé (do 18, `divisaoDe`): a altura do insert sai da proporção da 1ª mídia (`aspectos`, largura ÷
  *  altura), e o ator fica com o resto.
- *  - tela toda: a mídia de ponta a ponta, na altura dela (1:1 → 56%, 4:3 → 42%, 16:9 → 32%); só com mídia deitada (uma
- *    em pé seria cortada: vira card);
+ *  - tela toda: a mídia cobre a parte de cima inteira, na fatia da disposição (`fatia`: 50% na 50/50, 70% na 70/30),
+ *    cortando o que sobra, e o ator fica com o resto;
  *  - card: um card na proporção da mídia (até 90% da largura), com margens em cima e embaixo (o insert de 40 a 62%).
  *  `varios`: um preset de vários cards (empilhados, sequência, mosaico): a área fica fixa e cada card se ajusta. */
-export function divisaoPelaMidia(forma: Forma, aspectos: number[], varios = false): Divisao {
-  const tipo: TipoDivisao = forma === 'tela-toda' && aspectos.some((a) => a >= 0.8) ? 'area' : 'card'
+export function divisaoPelaMidia(forma: Forma, aspectos: number[], varios = false, fatia = 0.5): Divisao {
+  if (forma === 'tela-toda') return { modo: 'metade', tipo: 'area', f: fatia }
+  const tipo: TipoDivisao = 'card'
   const a = aspectos[0] || 16 / 9
-  if (varios && tipo === 'card') return { modo: 'metade', tipo, f: 0.56 }
-  if (tipo === 'area') return { modo: 'metade', tipo, f: a < 1 ? 0.5 : Math.min(Math.max(W_H / a, 0.28), 0.5625) }
+  if (varios) return { modo: 'metade', tipo, f: 0.56 }
   const livre = 0.62 // a altura máxima da área do insert
   let cw = 0.9 // largura do card, fração do quadro
   let ch = (cw * W_H) / a // altura do card, fração do quadro
@@ -67,6 +76,9 @@ export const RECEITA_CARD: Receita = {
  *  - os outros: o card fica no lugar e no tamanho do preset, mas com a proporção da mídia, cabendo na caixa dele (e na
  *    área). Os guiados por cantos medidos ficam como estão. */
 export function receitaParaInsert(r: Receita, d: Divisao | null, aspectos: number[], formato: string): Receita {
+  // o mosaico com o ator por cima ocupa a tela toda: vale o desenho da tela cheia, com os cards nos lugares dele (do 18;
+  // senão cada card ia para o meio, um em cima do outro)
+  if (d?.modo === 'atras' && ehMosaico(r)) return receitaParaInsert(r, null, aspectos, formato)
   // largura ÷ altura da área do insert (deitado, lado a lado: a área à esquerda, na altura toda)
   const areaAsp = QUADRO.deitado ? (formato === 'dividida' ? QUADRO_DEITADO * (d?.f ?? LADO) : QUADRO_DEITADO)
     : formato === 'dividida' ? W_H / (d?.f ?? 0.5) : W_H
@@ -79,7 +91,7 @@ export function receitaParaInsert(r: Receita, d: Divisao | null, aspectos: numbe
       return { ...comRepouso(c, { cx: 50, cy: 50, w: 100, h: 100, raio: 0, sombra: false }), ajuste: 'cover' as const }
     // na tela cheia, ocupar a tela só se a mídia é em pé (9:16); 1:1, 4:3, 16:9 viram um card centrado (90% da largura)
     // ocupando a área, só se a mídia cabe sem cortar (telaTodaPermitida); senão, um card centrado na proporção dela
-    const cabe = !a0 ? true : QUADRO.deitado ? cabeDeitado(a0, formato) : formato === 'dividida' && d?.modo !== 'atras' ? a0 >= 0.8 : a0 < 0.8
+    const cabe = !a0 || (formato === 'dividida' && d?.tipo === 'area') ? true : QUADRO.deitado ? cabeDeitado(a0, formato) : formato === 'dividida' && d?.modo !== 'atras' ? a0 >= 0.8 : a0 < 0.8
     if (cheio && !cabe && a0) {
       let w = 90
       let h = (w * areaAsp) / a0

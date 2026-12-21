@@ -3,7 +3,7 @@
  *  já diz tudo: a disposição (onde ficam o insert e o ator), a opção escolhida (as mídias, ou o motion e os campos), o
  *  preset do encaixe (ou o padrão da tabela), os ajustes do criador e os sons. Daqui sai a `Montagem`: as cenas prontas
  *  para desenhar, a sequência dos clipes, a legenda e os sons. Puro: nada de DOM nem de rede. */
-import type { BibliotecaPrevia, CenaApi, MidiaApi, ProjetoApi } from './tipos'
+import type { BibliotecaPrevia, CenaApi, MidiaApi, PresetApi, ProjetoApi } from './tipos'
 import type { AjusteAtor, ModoAtor } from './ator'
 import type { Divisao } from './divisao'
 import type { AjusteEncaixe, FormatoMotion, MidiaPrevia } from './desenho'
@@ -21,7 +21,7 @@ import { blocosDaLegenda, type Bloco } from './legenda'
  *  - `palco`: o palco do motion (1080×1920, 1080×960 ou 1080×1344).
  *  O `canto` do 24 é o ator recortado (só a pessoa, motor/recorte.py); enquanto não há a máscara do recorte, vai o canto do
  *  19 (o ator inteiro encolhido, de cantos redondos). Com a máscara, a `caixa` ganha a cabeça saindo por cima dela. O `comentario` (em aberto no spec §9) vai como a dividida 50/50. */
-type Disposicao = { ator: 'cheio' | 'metade' | 'atras' | null; divisao: Divisao | null; formato: 'vertical' | 'dividida'; palco: FormatoMotion; modo?: ModoAtor }
+export type Disposicao = { ator: 'cheio' | 'metade' | 'atras' | null; divisao: Divisao | null; formato: 'vertical' | 'dividida'; palco: FormatoMotion; modo?: ModoAtor }
 const metade = (f: number): Divisao => ({ modo: 'metade', tipo: 'area', f })
 const ATRAS: Divisao = { modo: 'atras', tipo: 'atras', f: 1 }
 export const DISPOSICOES: Record<string, Disposicao> = {
@@ -35,7 +35,9 @@ export const DISPOSICOES: Record<string, Disposicao> = {
 }
 
 export type InsertMidia = { tipo: 'midia'; midias: MidiaPrevia[]; receita: Receita | null; preset: string | null }
-export type InsertMotion = { tipo: 'motion'; id: string; codigo: string; campos: Record<string, unknown>; formato: FormatoMotion }
+/** `formato`: o palco em que a página é desenhada; `area`: o da disposição. Com `recorte` (por uso), eles diferem e a
+ *  janela na proporção da área, centrada em (cx, cy) do palco, cobre a área. */
+export type InsertMotion = { tipo: 'motion'; id: string; codigo: string; campos: Record<string, unknown>; formato: FormatoMotion; area?: FormatoMotion; recorte?: { cx: number; cy: number } | null }
 /** Uma cena pronta para desenhar, no tempo da saída. `insert` null numa disposição com insert: a mídia ainda não veio
  *  (a prévia mostra a área vazia). */
 export type CenaMontada = {
@@ -118,6 +120,8 @@ function midiaPrevia(m: MidiaApi): MidiaPrevia {
     inicio: t ? Number(t[1]) : m.inicio ?? 0,
     fim: t?.[2] ? Number(t[2]) : m.fim ?? null,
     aspecto: aspecto(m),
+    recorte: m.recorte ?? null,
+    exportacao: m.exportacao ? { ...m.exportacao, url: midiaPorHost(m.exportacao.url) } : null,
   }
 }
 
@@ -142,7 +146,8 @@ function insertDa(c: CenaApi, d: Disposicao, bib: BibliotecaPrevia): InsertMidia
   const ef = c.efetiva
   if (ef.motion) {
     const id = bib.motions.find((m) => m.codigo === ef.motion)?.id ?? info?.motion?.id
-    return id ? { tipo: 'motion', id, codigo: ef.motion, campos: ef.campos ?? {}, formato: d.palco } : null
+    const rc = ef.recorte
+    return id ? { tipo: 'motion', id, codigo: ef.motion, campos: ef.campos ?? {}, formato: rc?.palco ?? d.palco, area: d.palco, recorte: rc ? { cx: rc.cx, cy: rc.cy } : null } : null
   }
   const midias = (info?.midias ?? []).map(midiaPrevia)
   if (!midias.length) return null
@@ -172,13 +177,27 @@ function divididaPelaMidia(c: CenaApi, d: Disposicao, bib: BibliotecaPrevia, dei
   if (deitado || d.formato !== 'dividida' || d.ator !== 'metade' || c.efetiva?.motion) return d
   const midias = c.opcoes_info?.[c.escolhida]?.midias ?? []
   if (!midias.length) return d
-  const p = presetDa(c, bib)
-  const escolhida = c.encaixe?.ajustes?.forma
-  const forma: Forma = escolhida === 'card' || escolhida === 'tela-toda' ? escolhida : formaDoPreset(p as Parameters<typeof formaDoPreset>[0])
-  // vários cards ao mesmo tempo ou em sequência: várias mídias, ou um preset de vários cards (o que se repete por mídia,
-  // com uma só, é um card)
-  const varios = midias.length > 1 || (!!p && !p.receita.repete && p.receita.cards.length > 1)
-  return { ...d, divisao: divisaoPelaMidia(forma, midias.map(midiaPrevia).map((m) => m.aspecto), varios) }
+  return { ...d, divisao: divisaoDaDividida(presetDa(c, bib), midias.map(aspecto), c.encaixe?.ajustes?.forma, d.divisao?.f) }
+}
+
+/** A divisão da tela dividida em pé pela mídia (`divisaoPelaMidia`): a forma escolhida na cena (`ajustes.forma`) ou a
+ *  que o preset traz; vários cards ao mesmo tempo ou em sequência (várias mídias, ou um preset de vários cards; o que se
+ *  repete por mídia, com uma só, é um card) deixam a área fixa. */
+function divisaoDaDividida(p: PresetApi | null, aspectos: number[], escolhida?: unknown, fatia = 0.5): Divisao {
+  const forma: Forma = escolhida === 'card' || escolhida === 'tela-toda' ? escolhida : formaDoPreset(p)
+  const varios = aspectos.length > 1 || (!!p && !p.receita.repete && p.receita.cards.length > 1)
+  return divisaoPelaMidia(forma, aspectos, varios, fatia)
+}
+
+/** Um preset numa situação simulada (a página Presets, como a Simulação do 18): a disposição e as proporções das mídias
+ *  (largura ÷ altura), pelas mesmas regras da prévia — a divisão pela mídia na tela dividida, a mídia em pé cobrindo a
+ *  tela inteira sem preset onde o ator não divide a tela (`telaCheia`), a receita no formato e nas mídias. */
+export function simular(p: PresetApi, disposicao: string, aspectos: number[], forma?: Forma): { d: Disposicao; receita: Receita | null; cheia: boolean } {
+  const d0 = DISPOSICOES[disposicao] ?? DISPOSICOES['dividida-50-50']
+  const d = d0.formato === 'dividida' && d0.ator === 'metade' ? { ...d0, divisao: divisaoDaDividida(p, aspectos, forma, d0.divisao?.f) } : d0
+  const cheia = (!d.divisao || d.divisao === ATRAS) && aspectos.every((a) => a < 0.75)
+  if (cheia) return { d, receita: null, cheia }
+  return { d, receita: receitaParaInsert(noFormato(p, d.formato, aspectos.length).receita, d.divisao, aspectos, d.formato), cheia }
 }
 
 const numero = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) ? v : undefined)
@@ -295,7 +314,9 @@ export function adaptar(dados: ProjetoApi, bib: BibliotecaPrevia): Montagem {
   // o som da transição de entrada, com o golpe no corte (a escolha da cena: `enriquecimento.entrada_som`)
   const transicoes = new Map((bib.transicoes ?? []).flatMap((x) => [[x.codigo ?? x.id, x], [x.id, x]] as const))
   apis.forEach((api, i) => {
-    const tr = api.enriquecimento?.entrada ? transicoes.get(api.enriquecimento.entrada) : null
+    // a transição que vale: a escolhida ou, sem escolha, a favorita do par (o servidor resolve: `efetiva.entrada`)
+    const ent = api.efetiva?.entrada !== undefined ? api.efetiva.entrada : api.enriquecimento?.entrada
+    const tr = ent ? transicoes.get(ent) : null
     const c = cenas[i]
     if (!tr?.som || !c) return
     const enr = api.enriquecimento as { entrada_som?: string | null }

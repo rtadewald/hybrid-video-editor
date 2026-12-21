@@ -103,8 +103,12 @@ export function fundo(id: string, chave = 'fundo'): V {
 
 // ---------------------------------------------------------------- a mídia
 
-/** Uma mídia do banco já pronta para tocar: o endereço, se é vídeo, e o trecho do arquivo (s). */
-export type MidiaPrevia = { codigo: string; url: string; video: boolean; inicio: number; fim: number | null; aspecto: number }
+/** O recorte de uma mídia do banco (motor/banco.py): a região do quadro do arquivo, em fração (0–1). */
+export type Recorte = { x: number; y: number; w: number; h: number }
+/** Uma mídia do banco já pronta para tocar: o endereço, se é vídeo, o trecho do arquivo (s), a proporção (a do recorte,
+ *  se houver) e o recorte. `exportacao`: o cache da exportação (o intervalo `desde`–`ate` do original, em resolução
+ *  cheia e com quadro-chave a cada 6 quadros), tocado no lugar do proxy quando a página fotografa (MODO.exato). */
+export type MidiaPrevia = { codigo: string; url: string; video: boolean; inicio: number; fim: number | null; aspecto: number; recorte?: Recorte | null; exportacao?: { url: string; desde: number; ate: number } | null }
 
 /** Leva um vídeo ao instante `alvo` (s do arquivo), no `MODO`: exato, parado no meio do quadro (marcado até o quadro
  *  novo aparecer, para a foto não sair com o anterior); ao vivo, tocando e buscado só se escapou mais que `folga`. */
@@ -136,12 +140,16 @@ export function videoNoInstante(v: HTMLVideoElement, alvo: number, fim: number |
 }
 
 /** Um vídeo do banco no instante `rel` (s desde que ele aparece). `topo`: cortado, mostra a parte de cima. */
-function videoNoTempo(m: MidiaPrevia, chave: string, rel: number, topo?: boolean, parado?: boolean): V {
+function videoNoTempo(m: MidiaPrevia, chave: string, rel: number, topo?: boolean, parado?: boolean, dentro?: { classe: string; estilo: Estilo }): V {
+  // na exportação, o cache do intervalo (se o servidor já o fez): mesmo instante do original, contado do começo dele
+  const ex = MODO.exato && m.exportacao ? m.exportacao : null
+  const desl = ex ? ex.desde : 0
   return {
     chave,
     tag: 'video',
-    classe: `size-full object-cover${topo ? ' object-top' : ''}`,
-    atributos: { src: m.url, preload: 'auto' },
+    classe: dentro?.classe ?? `size-full object-cover${topo ? ' object-top' : ''}`,
+    estilo: dentro?.estilo,
+    atributos: { src: ex ? ex.url : m.url, preload: 'auto' },
     criar: (el) => {
       const v = el as HTMLVideoElement
       v.muted = v.playsInline = true
@@ -150,18 +158,39 @@ function videoNoTempo(m: MidiaPrevia, chave: string, rel: number, topo?: boolean
       // parado: a mídia seguinte já montada, esperando no começo (não toca escondida)
       const antes = MODO.tocando
       if (parado) MODO.tocando = false
-      videoNoInstante(el as HTMLVideoElement, m.inicio + rel, m.fim)
+      videoNoInstante(el as HTMLVideoElement, m.inicio + rel - desl, m.fim != null ? m.fim - desl : null)
       MODO.tocando = antes
     },
   }
 }
 
-/** Uma mídia do banco no instante (vídeo no quadro, ou imagem). */
+/** Uma mídia do banco no instante (vídeo no quadro, ou imagem). Com recorte, a região cobre o lugar como um "cover":
+ *  uma caixa na proporção do recorte, do tamanho que cobre o lugar (unidades do container), e o arquivo inteiro dentro
+ *  dela, ampliado e deslocado para a região cair na caixa. Sem arquivo novo: o mesmo vídeo, outro enquadramento. */
 export function midia(m: MidiaPrevia | undefined, k: number, rel: number, topo?: boolean, parado?: boolean): V | null {
   if (!m) return null
   const chave = `m${k}:${m.codigo}`
-  if (m.video) return videoNoTempo(m, chave, rel, topo, parado)
-  return { chave, tag: 'img', classe: `size-full object-cover${topo ? ' object-top' : ''}`, atributos: { src: m.url, alt: '' } }
+  const r = m.recorte
+  if (!r) {
+    if (m.video) return videoNoTempo(m, chave, rel, topo, parado)
+    return { chave, tag: 'img', classe: `size-full object-cover${topo ? ' object-top' : ''}`, atributos: { src: m.url, alt: '' } }
+  }
+  const dentro = {
+    classe: 'absolute',
+    estilo: { width: `${100 / r.w}%`, height: `${100 / r.h}%`, left: `${(-r.x / r.w) * 100}%`, top: `${(-r.y / r.h) * 100}%`, maxWidth: 'none', objectFit: 'fill' },
+  }
+  const a = m.aspecto
+  return {
+    chave: `${chave}:r`,
+    classe: 'size-full relative overflow-hidden',
+    estilo: { containerType: 'size' },
+    filhos: [{
+      chave: 'caixa',
+      classe: 'absolute',
+      estilo: { width: `max(100cqw, calc(100cqh * ${a.toFixed(5)}))`, height: `max(100cqh, calc(100cqw / ${a.toFixed(5)}))`, left: '50%', top: topo ? '0' : '50%', transform: topo ? 'translateX(-50%)' : 'translate(-50%, -50%)' },
+      filhos: [m.video ? videoNoTempo(m, 'v', rel, topo, parado, dentro) : { chave: 'i', tag: 'img', classe: dentro.classe, estilo: dentro.estilo, atributos: { src: m.url, alt: '' } }],
+    }],
+  }
 }
 
 // ---------------------------------------------------------------- um preset tocando (do 19)
@@ -295,9 +324,22 @@ function pintar(f: HTMLIFrameElement, rel: number) {
 /** Um motion tocando: a página dele (`doc`, montada por motions.ts) num iframe do tamanho do palco, escalada para a
  *  largura da área, com o fundo do preset atrás. A cada instante, `__ir(rel)` leva a cena até lá. `escala`: a largura
  *  da área ÷ a do palco. `doc` null: a página ainda está sendo montada (só o fundo). */
-export function motionNoLugar(p: { chave: string; doc: string | null; formato: FormatoMotion; rel: number; fundo?: string; escala: number }): V {
+export function motionNoLugar(p: { chave: string; doc: string | null; formato: FormatoMotion; area?: FormatoMotion; recorte?: { cx: number; cy: number } | null; rel: number; fundo?: string; escala: number }): V {
   const palco = PALCO[QUADRO.deitado ? 'dividida' : p.formato]
-  const altura = p.formato === 'vertical' ? '100%' : `${(palco.h / 1920) * 100}%`
+  const area = QUADRO.deitado ? 'dividida' : p.area ?? p.formato
+  const altura = area === 'vertical' ? '100%' : `${(PALCO[area].h / 1920) * 100}%`
+  // o recorte (por uso): a página no palco dela e, da área, a janela na proporção da área (a maior que cabe no palco),
+  // centrada em (cx, cy); ela é ampliada até cobrir a área. Sem recorte, o palco é a área (escala da largura).
+  let transformacao = `scale(${p.escala})`
+  if (p.recorte && !QUADRO.deitado && area !== p.formato) {
+    const aw = PALCO[area].w, ah = PALCO[area].h
+    const k = Math.min(palco.w / aw, palco.h / ah)
+    const jw = aw * k, jh = ah * k
+    const jx = Math.min(Math.max(p.recorte.cx * palco.w - jw / 2, 0), palco.w - jw)
+    const jy = Math.min(Math.max(p.recorte.cy * palco.h - jh / 2, 0), palco.h - jh)
+    const s = (aw * p.escala) / jw
+    transformacao = `translate(${(-jx * s).toFixed(2)}px, ${(-jy * s).toFixed(2)}px) scale(${s.toFixed(5)})`
+  }
   return {
     chave: 'motion',
     classe: 'pointer-events-none overflow-hidden absolute top-0 left-0',
@@ -309,7 +351,7 @@ export function motionNoLugar(p: { chave: string; doc: string | null; formato: F
         tag: 'iframe',
         classe: 'absolute top-0 left-0 origin-top-left border-0',
         atributos: { title: 'motion' },
-        estilo: { width: `${palco.w}px`, height: `${palco.h}px`, transform: `scale(${p.escala})` },
+        estilo: { width: `${palco.w}px`, height: `${palco.h}px`, transform: transformacao },
         criar: (el) => {
           const f = el as HTMLIFrameElement
           f.dataset.pronto = '0'

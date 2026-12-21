@@ -54,7 +54,7 @@ type Disposicao = { id: string; nome: string; aceita: string[] }
 type Catalogo = { formatos: Record<string, { disposicoes: Disposicao[] }> }
 type Midia = { codigo: string; nome: string; miniatura?: string | null; descricao?: string; tags?: string[]; tipo?: string }
 type Item = { codigo: string; nome: string }
-type Transicao = Item & { descricao?: string; url?: string; som?: { som: string } | null; efeito?: { tipo: string } }
+type Transicao = Item & { descricao?: string; url?: string; som?: { som: string | null; opcoes?: string[] } | null; efeito?: { tipo: string } }
 type Trilha = { codigo: string; id: string; nome: string; clima?: string; bpm?: number; duracao?: number; url: string }
 type Lut = { id: string; nome: string }
 type Exportacao = { estado: 'parada' | 'rodando' | 'pronta' | 'erro'; progresso?: number; arquivo?: string; erro?: string }
@@ -268,7 +268,6 @@ export default function Editor({ slug, ativo = true }: { slug?: string | null; a
   // o clique no encaixe aparece na hora: o valor escolhido vale até o projeto recarregar (numa VSL longa, ~0,5 s)
   const [otimista, setOtimista] = useState<Record<string, string>>({})
   const [verMidia, setVerMidia] = useState<string | null>(null)
-  const [escolherSom, setEscolherSom] = useState(false)
   const [verDirecao, setVerDirecao] = useState(false)
   useEffect(() => {
     setOtimista({})
@@ -782,7 +781,7 @@ export default function Editor({ slug, ativo = true }: { slug?: string | null; a
     </span>)}
   </>, 'f-coms']
   const fCenas: Faixa = ['Cenas', cenas.map((c) => (
-    <span key={c.n} className={`seg d-${c.efetiva?.disposicao ?? c.disposicao}${c.n === atual?.n ? ' ativo' : ''}${c.enriquecimento.entrada ? ' com-entrada' : ''}${disps[c.efetiva?.disposicao ?? c.disposicao]?.aceita?.length ? ' com-insert' : ''}`} style={{ left: pct(c.ini), width: `calc(${pct(c.fim - c.ini)} - 4px)` }} title={`Cena ${c.n}`}>{(c.fim - c.ini) * pps >= 8 + String(c.n).length * 7 ? c.n : ''}</span>
+    <span key={c.n} className={`seg d-${c.efetiva?.disposicao ?? c.disposicao}${c.n === atual?.n ? ' ativo' : ''}${(c.efetiva?.entrada !== undefined ? c.efetiva.entrada : c.enriquecimento.entrada) ? ' com-entrada' : ''}${disps[c.efetiva?.disposicao ?? c.disposicao]?.aceita?.length ? ' com-insert' : ''}`} style={{ left: pct(c.ini), width: `calc(${pct(c.fim - c.ini)} - 4px)` }} title={`Cena ${c.n}`}>{(c.fim - c.ini) * pps >= 8 + String(c.n).length * 7 ? c.n : ''}</span>
   )), 'f-cenas']
   // a fala como forma de onda: os picos do bruto levados ao tempo da saída pelos clipes (uma coluna a cada ~2 px); sem
   // os picos ainda, as palavras como antes
@@ -933,46 +932,58 @@ export default function Editor({ slug, ativo = true }: { slug?: string | null; a
       const temInsert = !!disps[disp]?.aceita?.length
 
       // ---- os sons de apoio da cena (além dos que o preset já toca): ouvir, tirar e pôr um na palavra da agulha
-      const somBib = (sonsBib ?? []) as unknown as { codigo: string; nome: string; familia?: string; url?: string }[]
-      const urlSom = Object.fromEntries(somBib.map((x) => [x.codigo, x.url]))
+      const somBib = (sonsBib ?? []) as unknown as { codigo: string; id: string; nome: string; familia?: string; url?: string }[]
       const textoDe = Object.fromEntries(d.palavras.map((w) => [w.id, w.texto]))
-      const naCena = agora && agora.ini >= atual.ini - 0.01 && agora.ini < atual.fim
-      const ondeSom = naCena ? agora!.id : atual.palavras[0]
       const cheiaMidia = ['insert-tela-cheia', 'canto', 'caixa'].includes(disp) && !(atual.opcoes?.[atual.escolhida] as { motion?: string } | undefined)?.motion && (atual.opcoes_info?.[atual.escolhida]?.midias?.length ?? 0) > 0
       const cheio = cheiaMidia && (otimista[`c${atual.n}`] ? otimista[`c${atual.n}`] === 'cheio' : ehTelaCheia(atual as unknown as CenaApi))
       const pad = atual.encaixe_linha?.padrao ?? ''
       const porCod = new Map(((presets ?? []) as unknown as Preset[]).map((x) => [x.codigo, x]))
-      const doPreset = cheio ? [] : [...new Set(((porCod.get(atual.encaixe.preset ?? pad)?.receita as { sons?: { momento: string }[] } | undefined)?.sons ?? []).map((x) => x.momento))]
-      const familias = [...new Set(somBib.map((x) => x.familia || 'Outros'))]
+      // os sons da cena (do 18, pelo momento): o som da transição de entrada e os de cada momento do preset (entrada,
+      // troca, saída…); cada linha escolhe o padrão, uma das opções ou o mudo (`cena N som <momento> SOM-…|-|padrao`)
+      const idSom = (x?: string | null) => (x ? somBib.find((s) => s.codigo === x || s.id === x)?.id ?? x : null)
+      const codSom = (id: string) => somBib.find((s) => s.id === id)?.codigo ?? id
+      const nomeDe = (id: string | null) => (id ? somBib.find((s) => s.id === id)?.nome ?? id : 'Mudo')
+      const urlDe = (id: string) => somBib.find((s) => s.id === id)?.url ?? null
+      type LinhaSom = { momento: string; som: string | null; opcoes: string[]; escolha: string | null | undefined; tem: boolean }
+      const recSons = (cheio ? [] : ((porCod.get(atual.encaixe.preset ?? pad)?.receita as { sons?: { momento: string; som: string | null; opcoes?: string[] }[] } | undefined)?.sons ?? []))
+      const escolhas = ((atual.encaixe.ajustes as { sons?: Record<string, string | null> }).sons ?? {})
+      const enr = atual.enriquecimento as { entrada_som?: string | null }
+      const traSom = (transicoes ?? []).find((x) => x.codigo === atual.efetiva?.entrada)?.som
+      const linhasSom: LinhaSom[] = [
+        ...(traSom ? [{ momento: 'transicao', som: traSom.som, opcoes: traSom.opcoes ?? [], escolha: enr.entrada_som, tem: 'entrada_som' in enr }] : []),
+        ...recSons.map((x) => ({ momento: x.momento, som: x.som, opcoes: x.opcoes ?? [], escolha: escolhas[x.momento], tem: x.momento in escolhas })),
+      ]
+      const NOME_MOMENTO: Record<string, string> = { transicao: 'Transição', entrada: 'Entrada', troca: 'Troca', saida: 'Saída', mergulho: 'Mergulho', zoom: 'Zoom' }
+      const chipSom = (l: LinhaSom, id: string | null, ativo: boolean, valor: string, rotulo: string) => (
+        <span key={valor} className={`som-chip${ativo ? ' ativo' : ''}`}>
+          {id && <button title="Ouvir" onClick={() => setAmostra(urlDe(id))}><Icone nome="tocar" /></button>}
+          <button className="sc-rot" disabled={travado || ativo} onClick={() => cmd(['cena', atual.n, 'som', l.momento, valor])}>{rotulo}</button>
+        </span>
+      )
       const blocoSons = (
         <div className="bloco sons-cena">
-          <label className="rotulo cg-titulo" title={doPreset.length ? `O preset já toca os seus (${doPreset.join(', ')})` : ''}>Sons{doPreset.length > 0 && <small> · + os do preset</small>}</label>
-          <div className="sons-lista">
-            {atual.enriquecimento.sons.map((x, k) => (
-              <span key={k} className="som-chip">
-                <button title="Ouvir" onClick={() => setAmostra(urlSom[x.som] ?? null)}><Icone nome="tocar" /></button>
-                <span>{nomeSom[x.som] ?? x.som} <small>em «{textoDe[x.palavra] ?? x.palavra}»</small></span>
-                <button title="Tirar" disabled={travado} onClick={() => cmd(['cena', atual.n, 'som', `-${k + 1}`])}><Icone nome="fechar" /></button>
-              </span>
-            ))}
-            <button className={`btn-claro mais-som${escolherSom ? ' ativo' : ''}`} disabled={travado} onClick={() => setEscolherSom(!escolherSom)}>+ Som</button>
-          </div>
-          {escolherSom && (
-            <div className="escolher-som">
-              <p className="sub">Entra em «{textoDe[ondeSom] ?? ondeSom}» ({naCena ? 'a palavra da agulha' : 'o começo da cena; leve a agulha para outra palavra'}). ▶ ouve; o nome põe.</p>
-              {familias.map((f) => (
-                <div key={f} className="familia-som">
-                  <h4>{f}</h4>
-                  <div>{somBib.filter((x) => (x.familia || 'Outros') === f).map((x) => (
-                    <span key={x.codigo} className="som-op">
-                      <button title="Ouvir" onClick={() => setAmostra(x.url ?? null)}><Icone nome="tocar" /></button>
-                      <button onClick={() => { cmd(['cena', atual.n, 'som', `+${x.codigo}`, ondeSom]); setEscolherSom(false) }}>{x.nome}</button>
-                    </span>
-                  ))}</div>
+          <label className="rotulo cg-titulo">Sons</label>
+          {!linhasSom.length && <p className="sub">{cheio ? 'A mídia em tela cheia não tem preset.' : 'Nem o preset nem a transição de entrada têm sons.'}</p>}
+          {linhasSom.map((l) => {
+            const opcoes = [...new Set(l.opcoes.map(idSom).filter((x): x is string => !!x && x !== idSom(l.som)))]
+            const esc = l.tem ? idSom(l.escolha) : undefined
+            return (
+              <div key={l.momento} className="som-momento">
+                <span className="sm-nome">{NOME_MOMENTO[l.momento] ?? l.momento}</span>
+                <div className="sons-lista">
+                  {chipSom(l, idSom(l.som), !l.tem, 'padrao', `Padrão · ${nomeDe(idSom(l.som))}`)}
+                  {opcoes.map((id) => chipSom(l, id, esc === id, codSom(id), nomeDe(id)))}
+                  {l.som && chipSom(l, null, l.tem && esc == null, '-', 'Mudo')}
                 </div>
-              ))}
-            </div>
-          )}
+              </div>
+            )
+          })}
+          {atual.enriquecimento.sons.map((x, k) => (
+            <span key={k} className="som-chip" title="Som solto (de antes): o som agora é do preset">
+              <span>{nomeSom[x.som] ?? x.som} <small>solto, em «{textoDe[x.palavra] ?? x.palavra}»</small></span>
+              <button title="Tirar" disabled={travado} onClick={() => cmd(['cena', atual.n, 'som', `-${k + 1}`])}><Icone nome="fechar" /></button>
+            </span>
+          ))}
         </div>
       )
 
@@ -1237,12 +1248,15 @@ export default function Editor({ slug, ativo = true }: { slug?: string | null; a
 
       // ---- a entrada da cena (a transição a partir da anterior): passar o mouse toca a prévia
       const ant = cenas[atual.n - 2]
-      const entrada = atual.enriquecimento.entrada ?? '-'
+      // sem escolha (null), vale a do par: a 1ª favorita de Transições para a disposição anterior → esta (o servidor resolve
+      // em `efetiva.entrada`; sem favorita, corte seco)
+      const entrada = atual.enriquecimento.entrada ?? 'padrao'
+      const doPar = (transicoes ?? []).find((x) => x.codigo === atual.efetiva?.entrada)
       const blocoEntrada = ant && (
         <div className="bloco entrada-cena">
           <label className="rotulo cg-titulo">Entrada <button className="mini-tocar" title="Ver o corte" onClick={() => tocarTrecho(atual.ini - 1.5, atual.ini + 1.5)}><Icone nome="tocar" /></button></label>
           <div className="entradas-faixa" style={{ gridTemplateColumns: `repeat(${(transicoes?.length ?? 0) + 1}, minmax(0, 62px))` }}>
-            {[{ codigo: '-', nome: 'Corte seco', descricao: 'Sem efeito nem som: o plano novo entra direto.' } as Transicao, ...(transicoes ?? [])].map((x) => (
+            {[{ codigo: 'padrao', nome: `Do par: ${entrada === 'padrao' ? doPar?.nome ?? 'Corte seco' : 'padrão'}`, descricao: 'A favorita de Transições para este par (a disposição da cena anterior → a desta); sem favorita, corte seco.', url: entrada === 'padrao' ? doPar?.url : undefined, som: entrada === 'padrao' ? doPar?.som : undefined } as Transicao, ...(transicoes ?? [])].map((x) => (
               <button key={x.codigo} className={`ent${entrada === x.codigo ? ' ativo' : ''}`} disabled={travado} title={`${x.nome}${x.som ? ' · com som' : ''}${x.descricao ? `\n${x.descricao}` : ''}`}
                 onClick={() => entrada !== x.codigo && cmd(['cena', atual.n, 'entrada', x.codigo])}>
                 <span className="ent-mini">

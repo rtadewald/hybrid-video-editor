@@ -43,7 +43,9 @@ low and only now and then. The presets already bring their own sounds: don't dou
 
 ## Entrances (transitions)
 
-`ed <slug> cena N entrada TRA-…|-` (`-` = corte seco; the list: `/api/transicoes`). Use them to give weight to a moment
+`ed <slug> cena N entrada TRA-…|-|padrao` (`-` = corte seco; `padrao` = none chosen: the pair's default, the 1st favorite in
+Transições for the previous disposition's group → this one's, e.g. Full ator → Tela dividida = `TRA-02`; the list:
+`/api/transicoes`, the pairs: `/api/transicoes/pares`). A scene with no choice already gets the pair's default. Use them to give weight to a moment
 (the turning point) or a sound on a cut that enters silent (`TRA-02` corte com câmera, `TRA-07` corte com clique);
 three effects in a row tire: keep the middle one dry. ⏳ not in the 24 yet: the entrances are saved but the preview and
 the export don't draw or play them (spec §8.5); tell the creator at delivery that they aren't visible yet.

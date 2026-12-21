@@ -1,7 +1,5 @@
 """A biblioteca vista pelo motor: o registro dos códigos (`biblioteca/codigos.json`: PRE, MOT, TRA, TRI, BAN, SOM e REF, os exemplos da Calibragem) e o
 que cada código é. O projeto guarda só o código; o arquivo se acha por aqui."""
-from functools import lru_cache
-
 from .base import BIBLIOTECA, ler_json
 
 # o que cada campo do projeto aceita: o prefixo e os tipos do registro
@@ -10,9 +8,21 @@ CAMPOS = {'midia': ('BAN', {'midia', 'trecho'}), 'motion': ('MOT', {'motion'}), 
 NOME = {'midia': 'mídia do banco', 'motion': 'motion', 'preset': 'preset', 'transicao': 'transição', 'som': 'som', 'trilha': 'trilha'}
 
 
-@lru_cache(maxsize=1)
+_REGISTRO: dict = {'data': None, 'codigos': {}}
+
+
 def codigos() -> dict:
-    return ler_json(BIBLIOTECA / 'codigos.json', {}) or {}
+    """O registro, relido quando o arquivo muda (o `ed banco trecho` grava por fora do servidor, que segue de pé)."""
+    try:
+        data = (BIBLIOTECA / 'codigos.json').stat().st_mtime_ns
+    except OSError:
+        data = None
+    if _REGISTRO['data'] != data or data is None:
+        _REGISTRO.update(data=data, codigos=ler_json(BIBLIOTECA / 'codigos.json', {}) or {})
+    return _REGISTRO['codigos']
+
+
+codigos.cache_clear = lambda: _REGISTRO.update(data=None)  # type: ignore[attr-defined]
 
 
 def conferir(codigo, campo: str, registro: dict | None = None) -> str | None:
@@ -87,3 +97,22 @@ def resolver(codigo: str) -> str:
         else:
             linhas += [f'{e.get("nome")} · {e.get("categoria")} · {len(cenas)} cenas', f'biblioteca/{pasta}/{i}.json (roteiro: biblioteca/{pasta}/{i}/roteiro.md)']
     return '\n'.join(x for x in linhas if x)
+
+
+# ---------------------------------------------------------------- a transição padrão de cada par (do 18: transicoes.py)
+
+# o grupo de cada disposição, a unidade das favoritas de `transicoes/ordem.json` (o 18: ator = Full ator; dividida = tela
+# dividida, comentário e o "ator embaixo", que lá era uma divisão da tela dividida — aqui a Caixa e o Canto; cheia = o
+# insert sem o ator)
+FAMILIA = {'full-ator': 'ator', 'dividida-50-50': 'dividida', 'dividida-70-30': 'dividida', 'comentario': 'dividida',
+           'caixa': 'dividida', 'canto': 'dividida', 'insert-tela-cheia': 'cheia'}
+
+
+def transicao_do_par(de: str, para: str, registro: dict | None = None) -> str | None:
+    """O código da transição que um corte de `de` para `para` (as disposições) recebe sem escolha: a 1ª favorita do grupo
+    (`familia:<de>><para>` em `transicoes/ordem.json`); sem favorita, o corte seco (None)."""
+    o = (ler_json(BIBLIOTECA / 'transicoes' / 'ordem.json', {}) or {}).get(f'familia:{FAMILIA.get(de, "ator")}>{FAMILIA.get(para, "ator")}')
+    tid = o['ids'][0] if o and o.get('favoritas', 0) > 0 and o.get('ids') else None
+    registro = codigos() if registro is None else registro
+    cod = next((k for k, v in registro.items() if v.get('tipo') == 'transicao' and v.get('id') == tid), None)
+    return None if not cod or tid == 'corte-seco' else cod

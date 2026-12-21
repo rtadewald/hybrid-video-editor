@@ -20,7 +20,9 @@ VAZIO = {'cortes': {'mantidas': [], 'duvidas': [], 'parametros': {}, 'clipes': [
          'legenda': {'ajustes': {}}, 'comentarios': {'comentarios': []}}
 # o que entra na foto de uma versão (as palavras nunca mudam: ficam de fora)
 NA_VERSAO = ('projeto', 'cortes', 'cenas', 'legenda', 'comentarios')
-CHAVES_DA_OPCAO = {'midias', 'motion', 'campos', 'tipo', 'aparece', 'disposicao', 'nota'}
+CHAVES_DA_OPCAO = {'midias', 'motion', 'campos', 'tipo', 'aparece', 'disposicao', 'nota', 'recorte'}
+# o recorte de um motion (por uso): a página desenhada noutro palco e a janela na proporção da área, centrada em (cx, cy)
+PALCOS_DO_MOTION = ('vertical', 'dividida', 'alto')
 
 
 @lru_cache(maxsize=1)
@@ -51,7 +53,7 @@ def efetiva(cena: dict) -> dict:
     o = ops[cena.get('escolhida', 0)] if 0 <= cena.get('escolhida', 0) < len(ops) else {}
     return {'disposicao': o.get('disposicao', cena['disposicao']),
             'aparece': o.get('aparece', cena.get('aparece', '')), 'midias': o.get('midias') or [], 'motion': o.get('motion'),
-            'campos': o.get('campos') or {}}
+            'campos': o.get('campos') or {}, 'recorte': o.get('recorte')}
 
 
 # ---------------------------------------------------------------- os validadores (devolvem a lista dos erros)
@@ -159,6 +161,12 @@ def _validar_opcao(o, cena: dict, disps: dict, registro) -> list[str]:
             e.append(x)
         if not isinstance(o.get('campos', {}), dict):
             e.append('"campos" é um objeto {campo: valor}')
+        r = o.get('recorte')
+        if r is not None and not (isinstance(r, dict) and r.get('palco') in PALCOS_DO_MOTION
+                                  and all(isinstance(r.get(k), (int, float)) and 0 <= r[k] <= 1 for k in ('cx', 'cy'))):
+            e.append(f'"recorte" de motion é {{"palco": {"|".join(PALCOS_DO_MOTION)}, "cx": 0–1, "cy": 0–1}}')
+    if fonte == 'midia' and o.get('recorte') is not None:
+        e.append('"recorte" na opção é só de motion: o recorte de uma mídia é um trecho do banco (ed banco trecho BAN-N recorte=…)')
     if not e:
         e += encaixe.conferir(disp, midias, (cena.get('encaixe') or {}).get('preset'), registro)
     return e
