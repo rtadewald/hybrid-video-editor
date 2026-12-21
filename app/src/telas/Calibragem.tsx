@@ -73,6 +73,7 @@ function Colecao({ colecao }: { colecao: Colecao }) {
   const [cat, setCat] = useState(() => (c => (c && CATEGORIAS.includes(c) ? c : 'Reels'))(localStorage.getItem(`${colecao}.categoria`)))
   useEffect(() => { localStorage.setItem(`${colecao}.categoria`, cat) }, [cat, colecao])
   const [busca, setBusca] = useState('')
+  const [tocando, setTocando] = useState<string | null>(null)
   // o exemplo aberto é a rota (#calibragem/<id>): abre no lugar da lista, e a lateral lista os abertos (como os projetos)
   const [aberto, setAberto] = useState<string | null>(() => exemploDaRota(colecao))
   useEffect(() => { const ouvir = () => setAberto(exemploDaRota(colecao)); addEventListener('hashchange', ouvir); return () => removeEventListener('hashchange', ouvir) }, [colecao])
@@ -102,6 +103,7 @@ function Colecao({ colecao }: { colecao: Colecao }) {
               <button key={e.id} className={`item projeto${pronto ? '' : ' em-analise'}`} onClick={() => pronto && abrir(e.id)}>
                 <span className="capa">
                   {e.miniatura && <img src={e.miniatura} alt="" loading="lazy" />}
+                  {pronto && e.video && <TocarNaCapa src={e.video} ativo={tocando === e.id} onAtivo={(v) => setTocando(v ? e.id : null)} />}
                   <span className="tag categoria">{rotulo(e.categoria)}</span>
                   {e.duracao && !decupando(e) && a?.estado !== 'erro' ? <span className="duracao">{tempo(e.duracao)}</span> : null}
                   {decupando(e) && <span className="decupando"><i style={{ width: `${a?.total ? Math.round(((a.feitos ?? 0) / a.total) * 100) : 8}%` }} />
@@ -119,6 +121,32 @@ function Colecao({ colecao }: { colecao: Colecao }) {
       {enviar && <ModalEnviar colecao={colecao} arquivo={enviar} categoria={cat} onFechar={() => setEnviar(null)} onEnviado={() => { setEnviar(null); [1500, 4000, 8000].forEach((ms) => setTimeout(recarregar, ms)) }} />}
     </Biblioteca>
   )
+}
+
+// o play no próprio cartão: toca ali (um por vez), sem abrir o exemplo; a barra embaixo mostra e muda o ponto
+function TocarNaCapa({ src, ativo, onAtivo }: { src: string; ativo: boolean; onAtivo: (v: boolean) => void }) {
+  const v = useRef<HTMLVideoElement>(null)
+  const [pausado, setPausado] = useState(false)
+  const [p, setP] = useState(0)
+  useEffect(() => { if (!ativo) { setPausado(false); setP(0) } }, [ativo])
+  const alternar = (ev: React.MouseEvent) => {
+    ev.stopPropagation()
+    if (!ativo) return onAtivo(true)
+    const el = v.current
+    if (el) el.paused ? el.play() : el.pause()
+  }
+  const buscar = (ev: React.MouseEvent<HTMLSpanElement>) => {
+    ev.stopPropagation()
+    const el = v.current, r = ev.currentTarget.getBoundingClientRect()
+    if (el && el.duration) el.currentTime = ((ev.clientX - r.left) / r.width) * el.duration
+  }
+  return <>
+    {ativo && <video ref={v} src={src} autoPlay playsInline onPlay={() => setPausado(false)} onPause={() => setPausado(true)}
+      onTimeUpdate={(e) => setP(e.currentTarget.currentTime / (e.currentTarget.duration || 1))} onEnded={() => onAtivo(false)} />}
+    {ativo && <span className="barra-capa" onClick={buscar}><i style={{ width: `${p * 100}%` }} /></span>}
+    <span className={`tocar-capa${ativo ? ' ativo' : ''}`} role="button" title={ativo && !pausado ? 'Pausar' : 'Tocar aqui'} onClick={alternar}>
+      {ativo && !pausado ? <span className="pausa"><i /><i /></span> : <Icone nome="tocar" />}</span>
+  </>
 }
 
 export const exemploDaRota = (colecao: Colecao = 'calibragem') => { const [r, id] = location.hash.slice(1).split('/'); return r === colecao && id ? decodeURIComponent(id) : null }

@@ -474,3 +474,14 @@ button.tr-padrao{background:rgba(255,255,255,.9);color:var(--tinta)}
 .cg-pe{grid-template-columns:minmax(0,1fr)}
 /* os sons do preset no pé, numa linha por momento: o nome e as opções lado a lado */
 .cg-pe .sons-cena{display:flex;flex-direction:column;gap:2px}
+
+/* o play no cartão das Referências e da Calibragem: aparece no hover; tocando, o vídeo cobre a capa */
+.projeto .capa video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:top;background:#000}
+.tocar-capa{position:absolute;left:8px;bottom:8px;width:32px;height:32px;border-radius:50%;display:grid;place-items:center;
+  background:rgba(0,0,0,.6);color:#fff;opacity:0;transition:opacity .15s,transform .15s;cursor:pointer;z-index:2}
+.tocar-capa svg{width:14px;height:14px;margin-left:2px}
+.item:hover .tocar-capa,.tocar-capa.ativo{opacity:1}.tocar-capa:hover{transform:scale(1.08);background:rgba(0,0,0,.8)}
+.barra-capa{position:absolute;left:0;right:0;bottom:0;height:12px;cursor:pointer;z-index:2;display:flex;align-items:flex-end}
+.barra-capa::before{content:'';position:absolute;left:0;right:0;bottom:0;height:3px;background:rgba(255,255,255,.3)}
+.barra-capa i{position:relative;display:block;height:3px;background:var(--acento,#fff)}
+.projeto .capa:has(.tocar-capa.ativo) .duracao{bottom:14px}
