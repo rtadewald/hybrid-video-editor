@@ -63,16 +63,13 @@
 .d-dividida-50-50,.d-dividida-70-30{background:var(--d-dividida)}
 .d-caixa,.d-canto{background:var(--d-canto)}
 .d-insert-tela-cheia{background:var(--d-cheia)}
-.d-motion-tela-cheia{background:var(--d-motion)}
 .d-comentario{background:var(--d-comentario)}
 .ld-cena.d-dividida-50-50 small,.ld-cena.d-dividida-70-30 small{color:var(--d-dividida-tx)}
 .ld-cena.d-caixa small,.ld-cena.d-canto small{color:var(--d-canto-tx)}
 .ld-cena.d-insert-tela-cheia small{color:var(--d-cheia-tx)}
-.ld-cena.d-motion-tela-cheia small{color:var(--d-motion-tx)}
 .seg.d-dividida-50-50,.seg.d-dividida-70-30{color:var(--d-dividida-tx)}
 .seg.d-caixa,.seg.d-canto{color:var(--d-canto-tx)}
 .seg.d-insert-tela-cheia{color:var(--d-cheia-tx)}
-.seg.d-motion-tela-cheia{color:var(--d-motion-tx)}
 .seg.ativo{background:var(--acento);color:#fff;box-shadow:0 4px 12px rgba(240,83,28,.3)}
 .f-sons i{background:#e0892f;width:3px}
 .f-onda rect{fill:#6b6b72}

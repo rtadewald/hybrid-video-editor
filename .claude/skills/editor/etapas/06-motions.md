@@ -2,7 +2,7 @@
 
 A `motion` or `lettering` scene (or an alternative of another concept) uses an HTML + GSAP animation from
 `biblioteca/motions/presets/<id>.html`, with fillable fields. The disposição decides how it enters the screen
-(`motion-tela-cheia`, or in the insert area of `dividida-50-50`, `caixa`, `canto`).
+(`insert-tela-cheia`, the whole screen without him, or in the insert area of `dividida-50-50`, `caixa`, `canto`).
 
 ## An existing one
 

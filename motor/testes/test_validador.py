@@ -22,8 +22,8 @@ def test_projeto_preparado_e_valido(pasta, registro):
 def test_cenas_validas(pasta, registro):
     cenas = [_cena('w00000', 'w00002'),
              _cena('w00003', 'w00005', disposicao='dividida-70-30', aparece='o agente abre o Mail',
-                   opcoes=[{'midias': ['BAN-001']}, {'midias': ['BAN-002.1']}, {'motion': 'MOT-01', 'disposicao': 'motion-tela-cheia'}]),
-             _cena('w00008', 'w00011', disposicao='motion-tela-cheia', opcoes=[{'motion': 'MOT-01', 'campos': {'texto': 'Skydive'}}])]
+                   opcoes=[{'midias': ['BAN-001']}, {'midias': ['BAN-002.1']}, {'motion': 'MOT-01', 'disposicao': 'insert-tela-cheia'}]),
+             _cena('w00008', 'w00011', disposicao='insert-tela-cheia', opcoes=[{'motion': 'MOT-01', 'campos': {'texto': 'Skydive'}}])]
     assert _erros(pasta, registro, cenas) == []
 
 
@@ -38,9 +38,8 @@ def test_full_ator_nao_tem_insert(pasta, registro):
 
 
 def test_disposicao_que_nao_aceita_o_conteudo(pasta, registro):
-    e = _erros(pasta, registro, [_cena('w00000', 'w00002', disposicao='insert-tela-cheia', opcoes=[{'motion': 'MOT-01'}])])
-    assert 'não aceita um motion' in e[0]
-    e = _erros(pasta, registro, [_cena('w00000', 'w00002', disposicao='motion-tela-cheia', opcoes=[{'midias': ['BAN-001']}])])
+    # (desde 20/12 a tela cheia aceita mídia e motion: o comentário, só motion)
+    e = _erros(pasta, registro, [_cena('w00000', 'w00002', disposicao='comentario', opcoes=[{'midias': ['BAN-001']}])])
     assert 'não aceita mídia do banco' in e[0]
 
 

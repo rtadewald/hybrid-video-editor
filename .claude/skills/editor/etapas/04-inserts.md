@@ -9,7 +9,7 @@ uv run ferramentas/ed.py <slug> cena N                         # the scene: spee
 uv run ferramentas/ed.py <slug> cena N midia BAN-… [BAN-…]      # the recommended (creates option 1)
 uv run ferramentas/ed.py <slug> cena N motion MOT-… campo=valor # or a motion (fields: /api/motions → campos)
 uv run ferramentas/ed.py <slug> cena N opcao +BAN-… nota="…"    # an alternative
-uv run ferramentas/ed.py <slug> cena N opcao +MOT-… disposicao=motion-tela-cheia aparece="…" campo=valor
+uv run ferramentas/ed.py <slug> cena N opcao +MOT-… disposicao=insert-tela-cheia aparece="…" campo=valor
 uv run ferramentas/ed.py <slug> trava ligar "inserts 7/18"      # the progress, after each few scenes
 ```
 

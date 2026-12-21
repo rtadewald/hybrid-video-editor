@@ -71,4 +71,4 @@ def test_a_tabela_da_biblioteca_e_coerente(monkeypatch):
         assert chave not in vistos and l['padrao'] in l['permitidos'] and l['quantas'] in (1, 2, 3)
         assert l['formato_midia'] in ('paisagem', 'retrato', 'quadrado') and all(p.startswith('PRE-') for p in l['permitidos'])
         vistos.add(chave)
-    assert not any(l['disposicao'] in ('full-ator', 'motion-tela-cheia', 'comentario') for l in linhas)
+    assert not any(l['disposicao'] in ('full-ator', 'comentario') for l in linhas)

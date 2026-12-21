@@ -36,12 +36,12 @@ def test_cenas_e_cena(ed):
 def test_comandos_mudam_a_cena(ed, pasta):
     assert 'BAN-001' in ed('cena', '2', 'midia', 'BAN-001')
     ed('cena', '2', 'opcao', '+BAN-002')
-    ed('cena', '2', 'opcao', '+MOT-01', 'disposicao=motion-tela-cheia', 'texto=Skydive')
+    ed('cena', '2', 'opcao', '+MOT-01', 'disposicao=insert-tela-cheia', 'texto=Skydive')
     c = cenas(pasta)[1]
     assert c['opcoes'] == [{'midias': ['BAN-001']}, {'midias': ['BAN-002']},
-                           {'motion': 'MOT-01', 'disposicao': 'motion-tela-cheia', 'campos': {'texto': 'Skydive'}}]
+                           {'motion': 'MOT-01', 'disposicao': 'insert-tela-cheia', 'campos': {'texto': 'Skydive'}}]
     assert c['escolhida'] == 0
-    assert '[Motion tela cheia: o agente abre o Mail · MOT-01' in ed('cena', '2', 'opcao', '3')
+    assert '[Insert tela cheia: o agente abre o Mail · MOT-01' in ed('cena', '2', 'opcao', '3')
     ed('cena', '2', 'opcao', '-3')
     assert cenas(pasta)[1]['escolhida'] == 0 and len(cenas(pasta)[1]['opcoes']) == 2
     assert 'Dividida 50/50' in ed('cena', '2', 'disposicao', 'Dividida 50/50')  # pelo nome também
@@ -63,7 +63,7 @@ def test_valor_fora_do_catalogo_e_recusado_com_as_opcoes(ed, pasta):
     with pytest.raises(Recusa, match='BAN-…'):
         ed('cena', '2', 'midia', 'BAN-999')
     with pytest.raises(Recusa, match='não aceita mídia do banco'):
-        ed('cena', '2', 'disposicao', 'motion-tela-cheia')
+        ed('cena', '2', 'disposicao', 'comentario')
     with pytest.raises(Recusa, match='não tem insert'):
         ed('cena', '1', 'midia', 'BAN-001')
     with pytest.raises(Recusa, match='3 cena'):

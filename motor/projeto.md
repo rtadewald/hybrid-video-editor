@@ -107,7 +107,7 @@ que tocam fora da ordem da fala; o clipe movido ganha `ordem`.
   de 1,2), `retrato` (abaixo de 0,85) ou `quadrado`, lido do `item.json` do banco (um trecho usa o do pai). `quantas`:
   1, 2 ou 3 (3 = 3 ou mais). Mídias de formatos diferentes: valem os presets comuns às linhas de cada uma.
 - **Sem linha, a mídia não cabe** e o validador recusa dizendo em que disposições ela cabe. Disposições sem mídia
-  (full-ator, motion-tela-cheia, comentário) não têm linha. Mídia sem medidas no banco não é conferida por formato.
+  (full-ator, comentário) e os motions não têm linha. Mídia sem medidas no banco não é conferida por formato.
 - Quem lê e confere: `motor/encaixe.py` (`linha`, `conferir`). O criador revisa na tela de Presets (`PUT /api/encaixe`).
 - A primeira versão (2026-12-17, 42 linhas) saiu dos 17 presets aprovados do 19: um preset entra se serve à disposição
   (o seu formato: dividida → 50/50 e 70/30; vertical → caixa, canto e insert tela cheia; mais as telas declaradas no

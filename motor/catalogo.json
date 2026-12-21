@@ -8,8 +8,7 @@
     {"id": "dividida-70-30", "nome": "Dividida 70/30", "o_que_e": "Insert em 70%, ator nos 30% de baixo", "ator": true, "aceita": ["midia", "motion"]},
     {"id": "caixa", "nome": "Caixa", "o_que_e": "Insert em tela cheia, ator numa caixa recortada", "ator": true, "aceita": ["midia", "motion"]},
     {"id": "canto", "nome": "Canto", "o_que_e": "Insert em tela cheia, ator recortado no canto", "ator": true, "aceita": ["midia", "motion"]},
-    {"id": "insert-tela-cheia", "nome": "Insert tela cheia", "o_que_e": "Sem o ator", "ator": false, "aceita": ["midia"]},
-    {"id": "motion-tela-cheia", "nome": "Motion tela cheia", "o_que_e": "Sem o ator", "ator": false, "aceita": ["motion"]},
+    {"id": "insert-tela-cheia", "nome": "Insert tela cheia", "o_que_e": "Sem o ator: a mídia ou o motion na tela toda", "ator": false, "aceita": ["midia", "motion"]},
     {"id": "comentario", "nome": "Comentário", "o_que_e": "O card de comentário de seguidor com o ator (em aberto no spec §9)", "ator": true, "aceita": ["motion"]}
    ]
   },

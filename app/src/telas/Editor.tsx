@@ -6,7 +6,8 @@ import { useApi } from '../api'
 import { emCampo, palavraEm, tempo, useProjeto, useVivo, type Cena, type PalavraBruta } from '../projeto'
 import { Previa } from '../previa/Previa'
 import { blocosDaLegenda } from '../previa/legenda'
-import type { BibliotecaPrevia, ProjetoApi } from '../previa/tipos'
+import type { BibliotecaPrevia, CenaApi, ProjetoApi } from '../previa/tipos'
+import { telaCheia as ehTelaCheia } from '../previa/adaptar'
 import { LinhaBruto, LinhaCenas, Roteiro, cortesDoBruto, mapas, type Corte, type Selecao } from './Linhas'
 import { CartaoPreset, type Preset } from './Presets'
 import './editor.css'
@@ -42,7 +43,7 @@ const ATALHOS: Record<Etapa, string[][]> = {
 }
 const DIAGRAMA: Record<string, string> = {
   'full-ator': 'dfull', 'dividida-50-50': 'd5050', 'dividida-70-30': 'd7030', caixa: 'dcaixa', canto: 'dcanto',
-  'insert-tela-cheia': 'dcheia', 'motion-tela-cheia': 'dcheia', comentario: 'dcaixa',
+  'insert-tela-cheia': 'dcheia', comentario: 'dcaixa',
 }
 const VINHETAS: [string, string][] = [['nenhuma', 'Nenhuma'], ['leve', 'Leve'], ['media', 'Média'], ['forte', 'Forte']]
 const LIMPEZAS: [string, string][] = [['sem', 'Sem'], ['leve', 'Leve'], ['media', 'Média'], ['forte', 'Forte']]
@@ -762,6 +763,8 @@ export default function Editor({ slug }: { slug?: string | null }) {
       if (!disps[atual.efetiva?.disposicao ?? atual.disposicao]?.aceita?.length) return [['Opções', <p className="sub">Esta cena é só o ator. Escolha ao lado uma disposição com insert e depois a mídia (do banco ou pelo Claude).</p>], ['Encaixe', pilulaDisp]]
       const ctl = controlesDoAtor(atual.disposicao)
       const ator = ((atual.encaixe.ajustes ?? {}).ator ?? {}) as Ator
+      const cheiaMidia = (otimista[`d${atual.n}`] ?? atual.disposicao) === 'insert-tela-cheia' && !(atual.opcoes?.[atual.escolhida] as { motion?: string } | undefined)?.motion && (atual.opcoes_info?.[atual.escolhida]?.midias?.length ?? 0) > 0
+      const cheio = otimista[`c${atual.n}`] ? otimista[`c${atual.n}`] === 'cheio' : ehTelaCheia(atual as unknown as CenaApi)
       const permitidos = atual.encaixe_linha?.permitidos ?? []
       const presetV = atual.encaixe.preset ?? 'padrao'
       return [
@@ -797,7 +800,9 @@ export default function Editor({ slug }: { slug?: string | null }) {
         </>],
         ['Encaixe', <>
           {pilulaDisp}
-          {permitidos.length > 0 && (() => {
+          {/* o Insert tela cheia com mídia: em card (o preset) ou cheio (a mídia no quadro todo); sem escolha, a em pé vai cheia */}
+          {cheiaMidia && pilulas('', [['card', 'Card'], ['cheio', 'Tela cheia']], cheio ? 'cheio' : 'card', (v) => { setOtimista((o) => ({ ...o, [`c${atual.n}`]: v })); cmd(['cena', atual.n, 'ajuste', 'cheio', v === 'cheio' ? 'true' : 'false']) })}
+          {permitidos.length > 0 && !(cheiaMidia && cheio) && (() => {
             // os presets com a prévia (a ref parada; o mock anima ao passar o mouse), como na página Presets
             const pad = atual.encaixe_linha?.padrao ?? ''
             const escolhido = otimista[`p${atual.n}`] ?? (presetV === 'padrao' ? pad : presetV)

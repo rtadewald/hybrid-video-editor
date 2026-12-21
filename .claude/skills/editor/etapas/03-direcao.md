@@ -65,7 +65,7 @@ Think in the creator's format (the Direção tab of the app shows it exactly so;
 [Full ator]
 3.4s: "O nome dela é"
 
-[Motion tela cheia: o nome Skydive sozinho na tela]
+[Insert tela cheia: o nome Skydive sozinho na tela]
 4.3s: "Skydive."
 ```
 
@@ -82,7 +82,7 @@ and write it as `projetos/<slug>/direcao.json`:
   "aparece": "o filme oficial: o agente abre o Mail e escreve o e-mail sozinho",
   "opcoes": [{"midias": ["BAN-3265.6"], "nota": "como REF-47·p18: a ferramenta na tela, provando"}]},
  {"palavras": ["w00013", "w00015"], "disposicao": "full-ator"},
- {"palavras": ["w00016", "w00016"], "disposicao": "motion-tela-cheia",
+ {"palavras": ["w00016", "w00016"], "disposicao": "insert-tela-cheia",
   "aparece": "o nome Skydive sozinho na tela", "opcoes": [{"motion": "MOT-118", "campos": {"texto": "Skydive"}}]}
 ]}
 ```
@@ -107,8 +107,8 @@ uv run ferramentas/ed.py <slug> cenas          # check: every word covered, time
 ## The disposições
 
 `dividida-50-50` is the default split (insert on top, him below). **`dividida-70-30` was rejected by the creator**: don't
-use it unless he asks. `canto` and `caixa` put the proof on the whole screen with him small; `insert-tela-cheia` and
-`motion-tela-cheia` without him; `comentario` (the follower's card) ⏳ still open in spec §9 — confirm with him before
+use it unless he asks. `canto` and `caixa` put the proof on the whole screen with him small; `insert-tela-cheia` without him
+(a bank media or a motion); `comentario` (the follower's card) ⏳ still open in spec §9 — confirm with him before
 using it. The tabela de encaixe decides which media fit each one (a portrait media has no line in `dividida-50-50`).
 
 ## General principles (the examples carry the taste)

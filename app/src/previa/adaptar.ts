@@ -31,7 +31,6 @@ export const DISPOSICOES: Record<string, Disposicao> = {
   caixa: { ator: 'atras', divisao: ATRAS, formato: 'vertical', palco: 'vertical', modo: 'caixa' },
   canto: { ator: 'atras', divisao: ATRAS, formato: 'vertical', palco: 'vertical', modo: 'canto' },
   'insert-tela-cheia': { ator: null, divisao: null, formato: 'vertical', palco: 'vertical' },
-  'motion-tela-cheia': { ator: null, divisao: null, formato: 'vertical', palco: 'vertical' },
   comentario: { ator: 'metade', divisao: metade(0.5), formato: 'dividida', palco: 'dividida' },
 }
 
@@ -118,6 +117,16 @@ function midiaPrevia(m: MidiaApi): MidiaPrevia {
 
 /** O insert da cena: as mídias da opção escolhida, encaixadas pelo preset (o escolhido ou o padrão da tabela de encaixe;
  *  sem nenhum, o encaixe simples), ou o motion com os campos. */
+/** O Insert tela cheia em card (o preset desenha a mídia numa janela) ou cheio (a mídia cobre o quadro todo, sem preset):
+ *  o que o criador escolheu (`encaixe.ajustes.cheio`); sem escolha, a mídia em pé (9:16) vai cheia, como no 18, e a
+ *  deitada, em card. */
+export function telaCheia(c: CenaApi): boolean {
+  const v = (c.encaixe?.ajustes ?? {}).cheio
+  if (typeof v === 'boolean') return v
+  const ms = c.opcoes_info?.[c.escolhida]?.midias ?? []
+  return ms.length > 0 && ms.every((m) => aspecto(m) < 0.75)
+}
+
 function insertDa(c: CenaApi, d: Disposicao, bib: BibliotecaPrevia): InsertMidia | InsertMotion | null {
   const info = c.opcoes_info?.[c.escolhida]
   const ef = c.efetiva
@@ -127,6 +136,8 @@ function insertDa(c: CenaApi, d: Disposicao, bib: BibliotecaPrevia): InsertMidia
   }
   const midias = (info?.midias ?? []).map(midiaPrevia)
   if (!midias.length) return null
+  // na tela cheia sem o ator, a mídia em card (o preset) ou ocupando o quadro todo (sem preset)
+  if (!d.ator && !d.divisao && telaCheia(c)) return { tipo: 'midia', midias, receita: null, preset: null }
   const codigo = c.encaixe?.preset ?? c.encaixe_linha?.padrao ?? null
   const p = codigo ? bib.presets.find((x) => x.codigo === codigo || x.id === codigo) : null
   let receita: Receita | null = null

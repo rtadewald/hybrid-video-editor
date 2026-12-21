@@ -7,7 +7,7 @@ padrao}]}`; o criador revisa na tela de Presets, o servidor grava pelo `PUT /api
 - Mídias de formatos diferentes na mesma opção: valem os presets que estão em todas as linhas (a ordem e o padrão são os
   da primeira mídia).
 - Sem linha para a combinação, a mídia não cabe e é recusada (troca-se a disposição ou recorta-se a mídia no Banco).
-  Disposições sem insert de mídia (full-ator, motion-tela-cheia, comentário) não têm linha.
+  Disposições sem insert de mídia (full-ator, comentário) e os motions não têm linha.
 - Uma mídia sem formato conhecido (sem `item.json`, como nos registros de teste) não é conferida por formato.
 O validador das cenas (`projeto.validar_cenas`) passa por `conferir` em toda opção.
 """

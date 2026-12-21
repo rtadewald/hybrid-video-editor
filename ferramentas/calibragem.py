@@ -215,9 +215,9 @@ DISPOSIÇÕES (uma por plano; os planos cobrem o trecho inteiro, sem buracos):
 - dividida-70-30: o material nos ~70% de cima e o apresentador numa faixa embaixo.
 - caixa: o material na tela toda e o apresentador numa caixa/janela por cima.
 - canto: o material na tela toda e o apresentador recortado (sem o fundo) num canto.
-- insert-tela-cheia: material REAL (gravação de tela, site, app, print, foto, filmagem) na tela toda, sem o apresentador.
-- motion-tela-cheia: peça gráfica ANIMADA produzida para o vídeo (logo animado, mockup estilizado, texto e formas
-  animadas, infográfico, um nome escrito sozinho) na tela toda, sem o apresentador.
+- insert-tela-cheia: o material na tela toda, sem o apresentador: material REAL (gravação de tela, site, app, print,
+  foto, filmagem) ou uma peça gráfica ANIMADA produzida para o vídeo (logo animado, mockup estilizado, texto e formas
+  animadas, infográfico, um nome escrito sozinho); o "aparece" diz qual.
 - comentario: o card de comentário de um seguidor (foto, nome, curtidas) sobre o material, com o apresentador respondendo.
 Material real × motion: real é a captura de algo que existe (tela, site, print, filmagem), mesmo com zoom; motion é peça
 gráfica animada produzida.
@@ -243,7 +243,7 @@ ESQUEMA_TRECHO = {'title': 'trecho', 'type': 'object', 'additionalProperties': F
         'type': 'object', 'additionalProperties': False,
         'required': ['disposicao', 'inicio', 'fim', 'aparece', 'texto_na_tela', 'entrada', 'destaque', 'sons'],
         'properties': {'disposicao': {'type': 'string', 'enum': ['full-ator', 'dividida-50-50', 'dividida-70-30', 'caixa', 'canto',
-                                                                 'insert-tela-cheia', 'motion-tela-cheia', 'comentario']},
+                                                                 'insert-tela-cheia', 'comentario']},
                        'inicio': {'type': 'number'}, 'fim': {'type': 'number'}, 'aparece': {'type': 'string'},
                        'texto_na_tela': {'type': 'string'}, 'entrada': {'type': 'string'}, 'destaque': {'type': 'string'},
                        'sons': {'type': 'string'}}}}}}

@@ -164,7 +164,6 @@ blockquote.fala{font-size:13px;line-height:1.55;color:#3b3b3e;padding-left:12px;
 .d-dividida-50-50,.d-dividida-70-30{background:#e9eef7}
 .d-caixa,.d-canto{background:#efeaf8}
 .d-insert-tela-cheia{background:#e5f1e8}
-.d-motion-tela-cheia{background:#f6efdb}
 .d-comentario{background:#f6e7e1}
 .ld-borda{position:absolute;height:10px;z-index:2;cursor:ns-resize}
 .ld-borda:hover{border-bottom:2px solid var(--tinta)}

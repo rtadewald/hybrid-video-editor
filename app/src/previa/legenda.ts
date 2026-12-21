@@ -19,7 +19,6 @@ const ALTURA: Record<string, number> = {
   caixa: 0.6,
   canto: 0.6,
   'insert-tela-cheia': 0.428,
-  'motion-tela-cheia': 0.504,
   comentario: 0.409,
 }
 /** O tempo (do 19, medido nas referências): o bloco entra 0,17 s antes da 1ª palavra; numa pausa de 0,3 s ou mais some

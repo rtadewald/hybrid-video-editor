@@ -69,9 +69,8 @@ escolhe** zoom, posição, recorte nem tamanho: isso vem do preset, e só o cria
 | 3 | Dividida 70/30 | Insert em 70%, ator nos 30% de baixo |
 | 4 | Caixa | Insert em tela cheia, ator numa caixa recortada |
 | 5 | Canto | Insert em tela cheia, ator recortado no canto |
-| 6 | Insert tela cheia | Sem o ator |
-| 7 | Motion tela cheia | Sem o ator |
-| 8 | Comentário | O card de comentário de seguidor com o ator ⏳ (confirmar se ainda se usa) |
+| 6 | Insert tela cheia | Sem o ator: a mídia ou o motion na tela toda (a Motion tela cheia entrou aqui em 20/12/2026) |
+| 7 | Comentário | O card de comentário de seguidor com o ator ⏳ (confirmar se ainda se usa) |
 
 ✅ **16:9 é outro universo:** as suas disposições e os seus presets, definidos à parte (podem parecer com os do 9:16).
 
@@ -145,7 +144,7 @@ motion). Onde a mídia é óbvia (uma gravação do criador, o vídeo oficial), 
 #2 [Full ator]
 "O nome dela é"
 
-#3 [Motion tela cheia · lettering: «Skydive»]
+#3 [Insert tela cheia · lettering: «Skydive»]
 "Skydive."
 ```
 
