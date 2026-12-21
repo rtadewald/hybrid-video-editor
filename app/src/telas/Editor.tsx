@@ -1,4 +1,4 @@
-import { ArvoreTags, Cod, casa, temTag, useTagLembrada } from './Biblioteca'
+import { ArvoreTags, casa, temTag, useTagLembrada } from './Biblioteca'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import Icone from '../Icone'
@@ -151,7 +151,6 @@ export default function Editor({ slug }: { slug?: string | null }) {
   // o clique no encaixe aparece na hora: o valor escolhido vale até o projeto recarregar (numa VSL longa, ~0,5 s)
   const [otimista, setOtimista] = useState<Record<string, string>>({})
   const [escolherSom, setEscolherSom] = useState(false)
-  const [abaIns, setAbaIns] = useState<'insert' | 'encaixe'>(() => (localStorage.getItem('inserts.aba') === 'encaixe' ? 'encaixe' : 'insert'))
   const [verDirecao, setVerDirecao] = useState(false)
   useEffect(() => { setOtimista({}) }, [pj.dados])
   useEffect(() => {
@@ -488,7 +487,7 @@ export default function Editor({ slug }: { slug?: string | null }) {
       </div>
     )
   }
-  const sliderAtor = (chave: string, rotulo: string, cfg: { min: number; max: number; de: (a: Ator) => number; para: (v: number) => Ator }, ator: Ator, n: number, pontas: [string, string]) =>
+  const sliderAtor = (chave: string, rotulo: string, cfg: { min: number; max: number; de: (a: Ator) => number; para: (v: number) => Ator }, ator: Ator, n: number, pontas?: [string, string]) =>
     deslizar(chave, rotulo, { min: cfg.min, max: cfg.max, de: cfg.de(ator), gravar: (v) => cmd(['cena', n, 'ajuste', 'ator', JSON.stringify({ ...ator, ...cfg.para(v) })]) }, pontas)
 
   const tituloCena = (sub?: string) => atual && (
@@ -814,7 +813,7 @@ export default function Editor({ slug }: { slug?: string | null }) {
       const familias = [...new Set(somBib.map((x) => x.familia || 'Outros'))]
       const blocoSons = (
         <div className="bloco sons-cena">
-          <label className="rotulo">Sons{doPreset.length > 0 && <small> · o preset já toca os seus ({doPreset.join(', ')})</small>}</label>
+          <label className="rotulo" title={doPreset.length ? `O preset já toca os seus (${doPreset.join(', ')})` : ''}>Sons{doPreset.length > 0 && <small> · + os do preset</small>}</label>
           <div className="sons-lista">
             {atual.enriquecimento.sons.map((x, k) => (
               <span key={k} className="som-chip">
@@ -844,29 +843,26 @@ export default function Editor({ slug }: { slug?: string | null }) {
         </div>
       )
 
-      // ---- aba Insert
+      // ---- a mídia: as opções em miniatura (o nome no título) e o banco
       const opcoes = (
         <>
-          {atual.opcoes.length ? (
-            <div className="opcoes">
-              {atual.opcoes.map((o, i) => {
-                const info = atual.opcoes_info?.[i]
-                const mini = info?.midias[0]?.miniatura
-                return (
-                  <button key={i} className={`opcao${atual.escolhida === i ? ' ativa' : ''}`} disabled={travado}
-                    title={info?.midias.map((m) => `${m.codigo} · ${m.nome}`).join('\n') || info?.motion?.nome || o.aparece || ''}
-                    onClick={() => atual.escolhida !== i && cmd(['cena', atual.n, 'opcao', i + 1])}>
-                    <span className="miniatura">
-                      {mini ? <img src={mini} alt="" /> : <span className={`diagrama ${DIAGRAMA[o.disposicao ?? atual.disposicao] ?? 'dcheia'}`}><i /><i /><i /></span>}
-                    </span>
-                    <span className="rot">{i === 0 ? 'Recomendada' : `Alternativa ${i}`}</span>
-                    <span className="cods">{info?.midias.map((m) => <Cod key={m.codigo} c={m.codigo} nome={m.nome} />)}{info?.motion && <Cod c={info.motion.codigo} nome={info.motion.nome} />}</span>
-                  </button>
-                )
-              })}
-            </div>
-          ) : <p className="sub">Esperando a mídia.</p>}
-          <button className="btn-claro escolher-banco" disabled={travado} onClick={() => setDoBanco('')}><Icone nome="mais" />Escolher do banco</button>
+          {atual.opcoes.map((o, i) => {
+            const info = atual.opcoes_info?.[i]
+            const mini = info?.midias[0]?.miniatura
+            const cod = info?.midias[0]?.codigo ?? info?.motion?.codigo
+            return (
+              <button key={i} className={`op-mini${atual.escolhida === i ? ' ativa' : ''}`} disabled={travado}
+                title={`${i === 0 ? 'Recomendada' : `Alternativa ${i}`}\n${info?.midias.map((m) => `${m.codigo} · ${m.nome}`).join('\n') || info?.motion?.nome || o.aparece || ''}`}
+                onClick={() => atual.escolhida !== i && cmd(['cena', atual.n, 'opcao', i + 1])}>
+                <span className="op-img">
+                  {mini ? <img src={mini} alt="" /> : <span className={`diagrama ${DIAGRAMA[o.disposicao ?? atual.disposicao] ?? 'dcheia'}`}><i /><i /><i /></span>}
+                  {i === 0 && <i className="op-estrela" title="Recomendada">★</i>}
+                </span>
+                {cod && <small>{cod}</small>}
+              </button>
+            )
+          })}
+          <button className="op-mais" disabled={travado} title="Escolher do banco" onClick={() => setDoBanco('')}><Icone nome="mais" /></button>
           {doBanco != null && <MarcarDoBanco titulo={`Opções da cena ${atual.n}`} acao="Usar" banco={banco ?? []} motions={(motions ?? []) as unknown as Marcavel[]}
             onFim={async (cods) => {
               // à mão: cada mídia (ou motion) escolhida vira uma alternativa nova da cena; a primeira já fica escolhida
@@ -883,65 +879,67 @@ export default function Editor({ slug }: { slug?: string | null }) {
       const escolhido = otimista[`p${atual.n}`] ?? (presetV === 'padrao' ? pad : presetV)
       const atorP = disp.startsWith('dividida') ? 1 - (numero(aj.proporcao) ?? (disp === 'dividida-70-30' ? 0.7 : 0.5)) : 0
       const mexido = ['zoom', 'x', 'y'].some((k) => aj[k] != null)
-      const ladoInsert = (
-        <>
-          {/* o insert no quadro todo (tela cheia, Caixa, Canto) com mídia: em card (o preset) ou cheio; sem escolha, a em pé vai cheia */}
-          {cheiaMidia && pilulas('Mostrar', [['card', 'Em card (preset)'], ['cheio', 'Tela cheia']], cheio ? 'cheio' : 'card', (v) => { setOtimista((o) => ({ ...o, [`c${atual.n}`]: v })); cmd(['cena', atual.n, 'ajuste', 'cheio', v === 'cheio' ? 'true' : 'false']) })}
-          {permitidos.length > 0 && !cheio && (
-            <div className="bloco">
-              <label className="rotulo">Preset<small> · {porCod.get(escolhido)?.nome ?? escolhido} · {permitidos.length} para esta disposição</small></label>
-              <div className="presets-cena presets-faixa">
-                {[pad, ...permitidos.filter((c) => c !== pad)].filter(Boolean).map((c) => (
-                  <button key={c} disabled={travado} onClick={() => { if (c === escolhido) return; setOtimista((o) => ({ ...o, [`p${atual.n}`]: c })); cmd(['cena', atual.n, 'preset', c === pad ? 'padrao' : c]) }}>
-                    <CartaoPreset p={porCod.get(c)} codigo={c} padrao={c === escolhido} ator={atorP} />
-                    {c === pad && <span className="selo-padrao">padrão</span>}
-                  </button>
-                ))}
-              </div>
-            </div>
+      // o preset e o ajuste valem para a mídia do banco; o motion se desenha sozinho
+      const comMidia = (atual.opcoes_info?.[atual.escolhida]?.midias?.length ?? 0) > 0
+      const porCheio = (v: boolean) => { setOtimista((o) => ({ ...o, [`c${atual.n}`]: v ? 'cheio' : 'card' })); return pj.comando(['cena', atual.n, 'ajuste', 'cheio', String(v)]) }
+      // os presets numa faixa; quando o insert ocupa o quadro todo, o primeiro cartão é a Tela cheia (a mídia sem preset)
+      const faixaPresets = (permitidos.length > 0 || cheiaMidia) && (
+        <div className="presets-cena presets-faixa">
+          {cheiaMidia && (
+            <button className={`cartao-cheio${cheio ? ' ativo' : ''}`} disabled={travado} title="A mídia na tela toda, sem preset" onClick={() => !cheio && porCheio(true)}>
+              <span className="cc-quadro"><i /></span>
+              <b>Tela cheia</b>
+            </button>
           )}
-          {temInsert && (
-            <div className="controles">
-              <span className="controles-titulo">Ajuste do insert{mexido && <button className="link" disabled={travado} onClick={async () => { for (const k of ['zoom', 'x', 'y']) if (aj[k] != null) await pj.comando(['cena', atual.n, 'ajuste', k, '-']) }}>voltar ao do preset</button>}</span>
-              {deslizar(`izoom-${atual.n}`, 'Zoom', { min: 0.6, max: 1.8, passo: 0.01, de: numero(aj.zoom) ?? 1, gravar: (v) => cmd(['cena', atual.n, 'ajuste', 'zoom', v.toFixed(3)]), mostrar: (v) => `${Math.round(v * 100)}%` })}
-              <div className="duas-lado">
-                {deslizar(`ix-${atual.n}`, 'Posição X', { min: -40, max: 40, passo: 0.5, de: numero(aj.x) ?? 0, gravar: (v) => cmd(['cena', atual.n, 'ajuste', 'x', v.toFixed(1)]), mostrar: (v) => `${v > 0 ? '+' : ''}${Math.round(v)}%` })}
-                {deslizar(`iy-${atual.n}`, 'Posição Y', { min: -40, max: 40, passo: 0.5, de: numero(aj.y) ?? 0, gravar: (v) => cmd(['cena', atual.n, 'ajuste', 'y', v.toFixed(1)]), mostrar: (v) => `${v > 0 ? '+' : ''}${Math.round(v)}%` })}
-              </div>
-            </div>
-          )}
-          {blocoSons}
-        </>
+          {[pad, ...permitidos.filter((c) => c !== pad)].filter(Boolean).map((c) => (
+            <button key={c} className={cheio ? 'apagado' : ''} disabled={travado} onClick={async () => {
+              if (travado) return
+              if (cheio) await porCheio(false)
+              if (c === escolhido) return
+              setOtimista((o) => ({ ...o, [`p${atual.n}`]: c })); await pj.comando(['cena', atual.n, 'preset', c === pad ? 'padrao' : c])
+            }}>
+              <CartaoPreset p={porCod.get(c)} codigo={c} padrao={!cheio && c === escolhido} ator={atorP} />
+              {c === pad && <span className="selo-padrao">padrão</span>}
+            </button>
+          ))}
+        </div>
+      )
+      const ajusteInsert = (
+        <div className="linha-ctl">
+          {deslizar(`izoom-${atual.n}`, 'Zoom', { min: 0.6, max: 1.8, passo: 0.01, de: numero(aj.zoom) ?? 1, gravar: (v) => cmd(['cena', atual.n, 'ajuste', 'zoom', v.toFixed(3)]), mostrar: (v) => `${Math.round(v * 100)}%` })}
+          {deslizar(`ix-${atual.n}`, '↔', { min: -40, max: 40, passo: 0.5, de: numero(aj.x) ?? 0, gravar: (v) => cmd(['cena', atual.n, 'ajuste', 'x', v.toFixed(1)]), mostrar: (v) => `${v > 0 ? '+' : ''}${Math.round(v)}%` })}
+          {deslizar(`iy-${atual.n}`, '↕', { min: -40, max: 40, passo: 0.5, de: numero(aj.y) ?? 0, gravar: (v) => cmd(['cena', atual.n, 'ajuste', 'y', v.toFixed(1)]), mostrar: (v) => `${v > 0 ? '+' : ''}${Math.round(v)}%` })}
+          <button className={`zerar${mexido ? '' : ' oculto'}`} disabled={travado || !mexido} title="Voltar ao do preset" onClick={async () => { for (const k of ['zoom', 'x', 'y']) if (aj[k] != null) await pj.comando(['cena', atual.n, 'ajuste', k, '-']) }}><Icone nome="desfazer" /></button>
+        </div>
       )
 
-      // ---- aba Encaixe: os conceitos e os controles do escolhido
+      // ---- o encaixe: os conceitos em ícones e os controles do escolhido
       const conceito = CONCEITOS.find((k) => k.disps.includes(disp)) ?? CONCEITOS[0]
       const conceitos = (
-        <div className="conceitos">
+        <div className="conceitos-linha">
           {CONCEITOS.filter((k) => k.disps.some((x) => disps[x])).map((k) => (
-            <button key={k.id} className={`conceito${k.id === conceito.id ? ' ativo' : ''}`} disabled={travado} onClick={() => k.id !== conceito.id && mudarDisp(k.padrao)}>
+            <button key={k.id} className={`conceito${k.id === conceito.id ? ' ativo' : ''}`} disabled={travado} title={k.nome} onClick={() => k.id !== conceito.id && mudarDisp(k.padrao)}>
               <i className={`mini-conceito m-${k.id}`}><b /><b /></i>
-              <span>{k.nome}</span>
             </button>
           ))}
         </div>
       )
       const ctl = controlesDoAtor(disp)
-      const voltarAtor = ctl && Object.keys(ator).length > 0 && <button className="btn-claro" disabled={travado} onClick={() => cmd(['cena', atual.n, 'ajuste', 'ator', '-'])}>Voltar ao enquadramento automático</button>
-      const semRecorte = <p className="sub">A cabeça saindo pede o recorte do ator, que ainda não existe neste vídeo.</p>
+      const voltarAtor = ctl && Object.keys(ator).length > 0 && <button className="zerar" disabled={travado} title="Voltar ao enquadramento automático" onClick={() => cmd(['cena', atual.n, 'ajuste', 'ator', '-'])}><Icone nome="desfazer" /></button>
       const ladoEncaixe = (() => {
         if (conceito.id === 'dividida') {
           const prop = numero(aj.proporcao) ?? (disp === 'dividida-70-30' ? 0.7 : 0.5)
           return <>
-            {deslizar(`prop-${atual.n}`, 'O insert ocupa', {
-              min: 0.4, max: 0.75, passo: 0.01, de: prop, mostrar: (v) => `${Math.round(v * 100)}% da altura`,
+            {deslizar(`prop-${atual.n}`, 'Insert', {
+              min: 0.4, max: 0.75, passo: 0.01, de: prop, mostrar: (v) => `${Math.round(v * 100)}%`,
               // a proporção é livre; a disposição (e os presets dela) segue a mais perto: 50/50 até 60%, 70/30 dali em diante
               gravar: async (v) => { if (travado) return; const alvo = v >= 0.6 ? 'dividida-70-30' : 'dividida-50-50'; if (alvo !== disp) await pj.comando(['cena', atual.n, 'disposicao', alvo]); await pj.comando(['cena', atual.n, 'ajuste', 'proporcao', v.toFixed(2)]) },
-            }, ['Menos', 'Mais'])}
-            {comRecorte ? pilulas('Cabeça do ator', [['dentro', 'Dentro da área dele'], ['sai', 'Saindo por cima do insert']], ator.cabeca ? 'sai' : 'dentro', (v) => gravarAtor({ ...ator, cabeca: v === 'sai' })) : semRecorte}
-            {ctl && sliderAtor(`tam-${atual.n}`, 'Zoom do ator', ctl.tam, ator, atual.n, ['Menor', 'Maior'])}
-            {ctl && sliderAtor(`pos-${atual.n}`, 'Altura do ator', ctl.pos, ator, atual.n, ['Mais baixo', 'Mais alto'])}
-            {voltarAtor}
+            })}
+            {comRecorte && pilulas('Cabeça', [['dentro', 'Dentro'], ['sai', 'Saindo']], ator.cabeca ? 'sai' : 'dentro', (v) => gravarAtor({ ...ator, cabeca: v === 'sai' }))}
+            <div className="duas-lado">
+              {ctl && sliderAtor(`tam-${atual.n}`, 'Zoom', ctl.tam, ator, atual.n)}
+              {ctl && sliderAtor(`pos-${atual.n}`, 'Altura', ctl.pos, ator, atual.n)}
+            </div>
           </>
         }
         if (conceito.id === 'sobre') {
@@ -951,69 +949,73 @@ export default function Editor({ slug }: { slug?: string | null }) {
           const x = (ator.x as number | undefined) ?? (modo === 'caixa' ? 0.5 : xs.direita)
           const lado = x < 0.4 ? 'esquerda' : x > 0.6 ? 'direita' : 'meio'
           return <>
-            {pilulas('Ator', [['caixa', 'Numa caixa'], ['canto', comRecorte ? 'Recortado' : 'No canto']], disp, mudarDisp)}
-            {pilulas('Lado', [['esquerda', 'Esquerda'], ['meio', 'Meio'], ['direita', 'Direita']], lado, (v) => gravarAtor({ ...ator, x: +xs[v as keyof typeof xs].toFixed(3) }))}
-            {ctl && sliderAtor(`tam-${atual.n}`, 'Tamanho', ctl.tam, ator, atual.n, ['Menor', 'Maior'])}
-            {ctl && sliderAtor(`pos-${atual.n}`, 'Altura', ctl.pos, ator, atual.n, ['Mais baixo', 'Mais alto'])}
-            {disp === 'caixa' && (comRecorte ? pilulas('Cabeça', [['dentro', 'Dentro da caixa'], ['sai', 'Saindo por cima']], ator.cabeca === false ? 'dentro' : 'sai', (v) => gravarAtor({ ...ator, cabeca: v === 'sai' })) : semRecorte)}
-            {voltarAtor}
+            {pilulas('', [['caixa', 'Caixa'], ['canto', comRecorte ? 'Recortado' : 'Canto']], disp, mudarDisp)}
+            {/* o lado: um quadro com o ator, que desliza até o terço clicado */}
+            <div className={`lado-ator l-${lado}`}>
+              {(['esquerda', 'meio', 'direita'] as const).map((k) => <button key={k} disabled={travado} title={k[0].toUpperCase() + k.slice(1)} onClick={() => k !== lado && gravarAtor({ ...ator, x: +xs[k].toFixed(3) })} />)}
+              <i />
+            </div>
+            <div className="duas-lado">
+              {ctl && sliderAtor(`tam-${atual.n}`, 'Tamanho', ctl.tam, ator, atual.n)}
+              {ctl && sliderAtor(`pos-${atual.n}`, 'Altura', ctl.pos, ator, atual.n)}
+            </div>
+            {disp === 'caixa' && comRecorte && pilulas('Cabeça', [['dentro', 'Dentro'], ['sai', 'Saindo']], ator.cabeca === false ? 'dentro' : 'sai', (v) => gravarAtor({ ...ator, cabeca: v === 'sai' }))}
           </>
         }
-        if (conceito.id === 'insert') return cheiaMidia
-          ? pilulas('Mostrar', [['card', 'Em card (preset)'], ['cheio', 'Tela cheia']], cheio ? 'cheio' : 'card', (v) => { setOtimista((o) => ({ ...o, [`c${atual.n}`]: v })); cmd(['cena', atual.n, 'ajuste', 'cheio', v === 'cheio' ? 'true' : 'false']) })
-          : <p className="sub">Sem o ator: a mídia ou o motion na tela toda.</p>
-        if (conceito.id === 'comentario') return <p className="sub">O card do comentário de um seguidor em cima, o ator embaixo.</p>
-        return <p className="sub">O ator na tela toda, sem insert. Escolha outro conceito ao lado para pôr um insert nesta cena.</p>
+        return null
       })()
 
-      // ---- a entrada da cena (a transição a partir da anterior): corte seco ou uma da biblioteca; passar o mouse toca a prévia
+      // ---- a entrada da cena (a transição a partir da anterior): passar o mouse toca a prévia
       const ant = cenas[atual.n - 2]
       const entrada = atual.enriquecimento.entrada ?? '-'
-      const blocoEntrada = ant ? (
+      const blocoEntrada = ant && (
         <div className="bloco entrada-cena">
-          <label className="rotulo">Entrada<small> · de {nomeDisp(ant.efetiva?.disposicao ?? ant.disposicao)} para esta cena</small>
-            <button className="link" onClick={() => tocarTrecho(atual.ini - 1.5, atual.ini + 1.5)}>ver o corte</button></label>
+          <label className="rotulo">Entrada <button className="mini-tocar" title="Ver o corte" onClick={() => tocarTrecho(atual.ini - 1.5, atual.ini + 1.5)}><Icone nome="tocar" /></button></label>
           <div className="entradas-faixa">
             {[{ codigo: '-', nome: 'Corte seco', descricao: 'Sem efeito nem som: o plano novo entra direto.' } as Transicao, ...(transicoes ?? [])].map((x) => (
-              <button key={x.codigo} className={`ent${entrada === x.codigo ? ' ativo' : ''}`} disabled={travado} title={x.descricao ?? ''}
+              <button key={x.codigo} className={`ent${entrada === x.codigo ? ' ativo' : ''}`} disabled={travado} title={`${x.nome}${x.som ? ' · com som' : ''}${x.descricao ? `\n${x.descricao}` : ''}`}
                 onClick={() => entrada !== x.codigo && cmd(['cena', atual.n, 'entrada', x.codigo])}>
                 <span className="ent-mini">
                   {x.url
                     ? <video src={x.url} muted loop playsInline preload="metadata" onMouseEnter={(e) => { e.currentTarget.play().catch(() => {}) }} onMouseLeave={(e) => { e.currentTarget.pause(); e.currentTarget.currentTime = 0 }} />
                     : <span className="corte-seco" />}
+                  {x.som && <i className="ent-som">♪</i>}
                 </span>
-                <span className="ent-nome">{x.nome}{x.som && <small> · som</small>}</span>
+                <span className="ent-nome">{x.nome}</span>
               </button>
             ))}
           </div>
         </div>
-      ) : <p className="sub">A primeira cena não tem entrada.</p>
+      )
 
+      // tudo numa tela: a mídia | o encaixe | o preset, o ajuste, a entrada e os sons
       return (
-        <>
-          <header className="ins-topo">
-            <span className="seg-abas" role="tablist">
-              {([['insert', 'Insert'], ['encaixe', 'Encaixe']] as const).map(([k, r]) => (
-                <button key={k} role="tab" className={abaIns === k ? 'ativo' : ''} onClick={() => { setAbaIns(k); localStorage.setItem('inserts.aba', k) }}>{r}</button>
-              ))}
-            </span>
+        <div className="cena-grade">
+          <div className="cg-midia">
             <span className="setas">
               <button title="Cena anterior (⇧←)" onClick={() => vivo.current.passo(-1, true)}><Icone nome="seta" className="esq" /></button>
               <button title="Próxima cena (⇧→)" onClick={() => vivo.current.passo(1, true)}><Icone nome="seta" className="dir" /></button>
             </span>
+            {temInsert ? opcoes : <span className="so-ator" title="Esta cena é só o ator"><i className="mini-conceito m-ator"><b /><b /></i></span>}
+          </div>
+          <div className="cg-encaixe">
+            <label className="rotulo">{conceito.nome}</label>
+            {conceitos}
+            <div className="cg-ctl" key={conceito.id}>{ladoEncaixe}</div>
+            {voltarAtor}
+          </div>
+          <div className="cg-insert">
+            <div className="cg-topo">
+              <label className="rotulo">{temInsert && comMidia ? 'Preset' : ''}</label>
+              <button className="btn-claro ver-direcao" onClick={() => setVerDirecao(true)} title="A direção do vídeo"><Icone nome="texto" />Direção</button>
+            </div>
+            {temInsert && comMidia && faixaPresets}
+            {temInsert && comMidia && ajusteInsert}
             <span className="estica" />
-            <button className="btn-claro ver-direcao" onClick={() => setVerDirecao(true)}><Icone nome="texto" />Ver direção</button>
-          </header>
-          {abaIns === 'insert'
-            ? <div className="ins-corpo">
-                <div className="ins-esq">{temInsert ? opcoes : <p className="sub">Esta cena é só o ator. <button className="link" onClick={() => { setAbaIns('encaixe'); localStorage.setItem('inserts.aba', 'encaixe') }}>Escolha no Encaixe</button> como o insert entra.</p>}</div>
-                <div className="ins-dir">{temInsert ? ladoInsert : blocoSons}</div>
-              </div>
-            : <div className="ins-corpo">
-                <div className="ins-esq">{conceitos}</div>
-                <div className="ins-dir"><h3 className="titulo-conceito">{conceito.nome}</h3>{ladoEncaixe}<span className="estica" />{blocoEntrada}</div>
-              </div>}
-        </>
+            {blocoEntrada}
+            {blocoSons}
+          </div>
+        </div>
       )
     })()
     return (

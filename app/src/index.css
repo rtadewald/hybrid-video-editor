@@ -546,28 +546,12 @@ select.vel{appearance:none;-webkit-appearance:none;border:0;cursor:pointer;text-
 .familia-som>div{display:flex;flex-wrap:wrap;gap:4px}
 .som-op{display:inline-flex;align-items:center;gap:2px;height:28px;padding:0 8px 0 3px;border-radius:14px;background:var(--painel);font-size:12px}
 .som-op button:last-child:hover{color:var(--acento)}
-/* Inserts em duas abas (Insert | Encaixe): o topo, e o corpo em duas colunas, cada uma com a sua rolagem (rara) */
-.p-cena .estica,.janela-direcao .estica{flex:1}
-.ins-topo{display:flex;align-items:center;gap:14px;margin-bottom:18px}
-.ins-topo .meta{font-size:13px;color:var(--cinza)}
-.ins-topo .setas{display:flex;gap:2px}
-.ins-topo .setas button{width:26px;height:26px;border-radius:13px;display:grid;place-items:center;color:var(--cinza)}
-.ins-topo .setas button:hover{background:var(--linha);color:var(--tinta)}
-.ins-topo .setas .ic{width:12px;height:12px}
-.ver-direcao{align-self:center}
 .seg-abas{display:inline-flex;gap:2px;padding:3px;border-radius:18px;background:var(--linha)}
 .seg-abas button{height:30px;padding:0 18px;border-radius:15px;font-size:13px;color:var(--cinza);transition:background .25s,color .25s}
 .seg-abas button.ativo{background:var(--tinta);color:var(--fundo-1,#fff)}
-.ins-corpo{flex:1;min-height:0;display:grid;grid-template-columns:minmax(200px,.75fr) minmax(0,2.25fr);gap:26px}
-.ins-esq,.ins-dir{min-height:0;min-width:0;overflow:auto;scrollbar-width:none;display:flex;flex-direction:column;gap:16px}
-.ins-dir{padding-left:26px;border-left:1px solid rgba(0,0,0,.07)}
-.ins-dir .rotulo small,.sons-cena .rotulo small{color:var(--cinza);opacity:.8;font-weight:400}
 .presets-faixa{grid-template-columns:none;grid-auto-flow:column;grid-auto-columns:minmax(92px,118px);overflow-x:auto;padding-bottom:4px;scrollbar-width:thin}
-.controles{display:flex;flex-direction:column;gap:10px;padding:14px 16px;border-radius:16px;background:var(--linha)}
-.controles-titulo{display:flex;align-items:center;gap:10px;font-size:12px;color:var(--cinza)}
 .duas-lado{display:grid;grid-template-columns:1fr 1fr;gap:16px}
 button.link{font-size:inherit;color:var(--acento);text-decoration:underline;text-underline-offset:2px}
-.conceitos{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .conceito{display:flex;flex-direction:column;align-items:center;gap:8px;padding:12px 8px 10px;border-radius:16px;background:var(--linha);font-size:12px;color:var(--cinza);border:1.5px solid transparent;transition:border-color .2s,color .2s}
 .conceito:hover{color:var(--tinta)}
 .conceito.ativo{border-color:var(--acento);color:var(--tinta)}
@@ -580,18 +564,11 @@ button.link{font-size:inherit;color:var(--acento);text-decoration:underline;text
 .m-sobre b:first-child{inset:0;border-radius:0}.m-sobre b:last-child{right:3px;bottom:0;width:15px;height:22px;border-radius:7px 7px 0 0;opacity:.8}
 .m-insert b:first-child{inset:0;border-radius:0}.m-insert b:last-child{display:none}
 .m-comentario b:first-child{inset:8px 4px 50% 4px;background:#fff;opacity:.9}.m-comentario b:last-child{inset:54% 8px 0 8px;border-radius:9px 9px 0 0}
-.titulo-conceito{margin:0;font-size:15px;font-weight:500}
 /* a direção numa janela */
 .modal.janela-direcao{width:min(980px,calc(92 * var(--vw)));height:min(calc(84 * var(--vh)),900px);max-height:none}
 .janela-direcao .rd-lista{padding-bottom:40px}
-/* na coluna estreita das abas, a opção empilha: a miniatura e, ao lado, o selo em cima dos códigos */
-.ins-esq .opcao{display:grid;grid-template-columns:76px minmax(0,1fr);grid-template-rows:auto auto;column-gap:12px;row-gap:6px;align-items:center}
-.ins-esq .opcao .miniatura{grid-row:1/3;width:76px;height:auto;aspect-ratio:3/4}
-.ins-esq .opcao .rot{justify-self:start;align-self:end;max-width:100%;overflow:hidden;text-overflow:ellipsis}
-.ins-esq .opcao .cods{align-self:start;flex-wrap:wrap}
 /* a entrada da cena (a transição), no pé da aba Encaixe: uma faixa de miniaturas pequenas */
 .entrada-cena .rotulo{display:flex;align-items:baseline;gap:6px}
-.entrada-cena .rotulo .link{margin-left:auto;font-size:11.5px}
 .entradas-faixa{display:grid;grid-auto-flow:column;grid-auto-columns:70px;gap:8px;overflow-x:auto;padding-bottom:4px;scrollbar-width:thin}
 .ent{display:flex;flex-direction:column;gap:5px;font-size:11px;color:var(--cinza);text-align:center}
 .ent-mini{position:relative;display:block;aspect-ratio:9/16;border-radius:10px;overflow:hidden;background:#161616;border:1.5px solid transparent;transition:border-color .2s}
@@ -606,3 +583,84 @@ button.link{font-size:inherit;color:var(--acento);text-decoration:underline;text
 .editor.e-inserts.embaixo>.p-tempo{grid-column:1/-1}
 .mini-layout.embaixo{grid-template-columns:5px 1fr;grid-template-rows:1fr 4px;width:16px;border-right:2px dotted currentColor;padding-right:2px}
 .mini-layout.embaixo b:nth-child(3){grid-column:1/3}
+/* ---------- a cena do Inserts numa tela só: a mídia | o encaixe | o preset, o ajuste, a entrada e os sons ---------- */
+.p-cena .estica,.janela-direcao .estica{flex:1}
+.cena-grade{flex:1;min-height:0;display:grid;grid-template-columns:92px minmax(230px,.8fr) minmax(0,1.9fr);gap:0}
+.cena-grade>div{min-height:0;min-width:0;display:flex;flex-direction:column;gap:14px;overflow:auto;scrollbar-width:none}
+.cg-encaixe{padding:0 22px;margin:0 22px 0 18px;border-left:1px solid rgba(127,127,127,.13);border-right:1px solid rgba(127,127,127,.13)}
+/* a mídia */
+.cg-midia{gap:10px!important}
+.cg-midia .setas{display:flex;justify-content:space-between}
+.cg-midia .setas button{width:28px;height:28px;border-radius:14px;display:grid;place-items:center;color:var(--cinza);background:var(--linha);transition:background .2s,color .2s}
+.cg-midia .setas button:hover{color:var(--tinta)}
+.cg-midia .setas .ic{width:12px;height:12px}
+.op-mini{display:flex;flex-direction:column;gap:4px;align-items:center;font-size:10px;color:var(--cinza)}
+.op-img{position:relative;display:grid;place-items:center;width:100%;aspect-ratio:3/4;border-radius:14px;overflow:hidden;background:var(--linha);border:2px solid transparent;transition:transform .4s cubic-bezier(.22,1,.36,1),border-color .25s,box-shadow .3s}
+.op-img img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.op-mini:hover .op-img{transform:translateY(-3px)}
+.op-mini.ativa .op-img{border-color:var(--acento);box-shadow:0 10px 24px rgba(0,0,0,.2)}
+.op-mini.ativa small{color:var(--tinta)}
+.op-estrela{position:absolute;top:5px;left:5px;width:18px;height:18px;border-radius:9px;background:var(--acento);color:#fff;font-size:10px;line-height:18px;text-align:center;font-style:normal;box-shadow:0 2px 6px rgba(0,0,0,.25)}
+.op-mais{flex:none;height:38px;border-radius:14px;border:1.5px dashed rgba(127,127,127,.35);display:grid;place-items:center;color:var(--cinza);transition:border-color .25s,color .25s,transform .25s}
+.op-mais:hover{border-color:var(--acento);color:var(--acento);transform:scale(1.04)}
+.op-mais .ic{width:14px;height:14px}
+.so-ator{display:grid;place-items:center;padding:14px 0;opacity:.55}
+/* o encaixe: os conceitos em ícones, os controles do escolhido entrando de baixo */
+.conceitos-linha{display:grid;grid-template-columns:repeat(5,1fr);gap:6px}
+.conceitos-linha .conceito{padding:10px 0;gap:0}
+.mini-conceito{transition:transform .35s cubic-bezier(.22,1,.36,1)}
+.conceito:hover .mini-conceito{transform:scale(1.08)}
+.conceito.ativo{background:color-mix(in srgb,var(--acento) 12%,transparent)}
+.mini-conceito b{transition:all .5s cubic-bezier(.22,1,.36,1)}
+.conceito.ativo .m-dividida b:first-child{animation:mc-div 2.4s ease-in-out infinite alternate}
+.conceito.ativo .m-dividida b:last-child{animation:mc-div-ator 2.4s ease-in-out infinite alternate}
+@keyframes mc-div{to{bottom:36%}}
+@keyframes mc-div-ator{to{top:66%}}
+.conceito.ativo .m-sobre b:last-child{animation:mc-sobre 2.4s ease-in-out infinite alternate}
+@keyframes mc-sobre{to{right:16px}}
+.conceito.ativo .m-insert b:first-child{animation:mc-ins 2.4s ease-in-out infinite alternate}
+@keyframes mc-ins{from{transform:scale(.72);border-radius:4px}to{transform:none}}
+.conceito.ativo .m-ator b:last-child{animation:mc-ator 1.6s ease-in-out infinite alternate}
+@keyframes mc-ator{to{transform:translateY(-3px)}}
+.conceito.ativo .m-comentario b:first-child{animation:mc-com 2s ease-in-out infinite alternate}
+@keyframes mc-com{from{transform:translateY(-3px);opacity:.6}}
+.cg-ctl{display:flex;flex-direction:column;gap:14px;animation:cg-entra .5s cubic-bezier(.22,1,.36,1)}
+.cg-ctl:empty{display:none}
+@keyframes cg-entra{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+.duas-lado{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.zerar{flex:none;align-self:flex-start;width:28px;height:28px;border-radius:14px;display:grid;place-items:center;color:var(--cinza);background:var(--linha);transition:opacity .3s,transform .3s,color .2s}
+.zerar:hover{color:var(--acento)}
+.zerar.oculto{opacity:0;pointer-events:none;transform:scale(.5)}
+.zerar .ic{width:13px;height:13px}
+/* o preset, o ajuste, a entrada e os sons */
+.cg-topo{display:flex;align-items:center;justify-content:space-between;min-height:30px}
+.cg-topo .ver-direcao{align-self:center;height:30px}
+.presets-faixa{flex:none}
+.presets-faixa>button{transition:transform .4s cubic-bezier(.22,1,.36,1),opacity .3s}
+.presets-faixa>button:hover{transform:translateY(-4px)}
+.presets-faixa>button.apagado{opacity:.45}
+.presets-faixa>button.apagado:hover{opacity:.85}
+.cartao-cheio{display:flex;flex-direction:column;gap:6px;padding:0 0 8px;border-radius:14px;background:var(--linha);overflow:hidden;text-align:left;border:2px solid transparent;transition:border-color .25s,transform .4s cubic-bezier(.22,1,.36,1)}
+.cartao-cheio.ativo{border-color:var(--acento)}
+.cartao-cheio b{font-size:11.5px;font-weight:500;padding:0 10px;line-height:1.25}
+.cc-quadro{position:relative;display:block;aspect-ratio:9/16;background:linear-gradient(160deg,#20262a,#0e1113)}
+.cc-quadro i{position:absolute;inset:34% 16%;border-radius:8px;background:linear-gradient(135deg,var(--acento),#f0b48a);transition:inset .6s cubic-bezier(.22,1,.36,1),border-radius .6s}
+.cartao-cheio:hover .cc-quadro i,.cartao-cheio.ativo .cc-quadro i{inset:0;border-radius:0}
+.linha-ctl{flex:none;display:grid;grid-template-columns:1.4fr 1fr 1fr 28px;gap:18px;align-items:end;padding:12px 14px;border-radius:16px;background:var(--linha)}
+.linha-ctl .zerar{background:var(--painel)}
+.entradas-faixa{grid-auto-columns:62px}
+.ent-mini{transition:border-color .25s,transform .4s cubic-bezier(.22,1,.36,1)}
+.ent:hover .ent-mini{transform:translateY(-3px)}
+.ent-som{position:absolute;right:4px;top:4px;width:16px;height:16px;border-radius:8px;background:rgba(0,0,0,.55);color:#fff;font-size:9px;line-height:16px;text-align:center;font-style:normal}
+.entrada-cena .rotulo{display:flex;align-items:center;gap:6px}
+.mini-tocar{width:22px;height:22px;border-radius:11px;display:grid;place-items:center;background:var(--linha);color:var(--cinza);transition:color .2s,transform .2s}
+.mini-tocar:hover{color:var(--acento);transform:scale(1.1)}
+.mini-tocar .ic{width:9px;height:9px}
+.sons-cena{position:relative}
+.sons-cena .escolher-som{position:absolute;left:0;right:0;bottom:calc(100% + 8px);z-index:30;max-height:320px;background:var(--painel);backdrop-filter:blur(30px);box-shadow:0 20px 50px rgba(0,0,0,.3);animation:cg-entra .35s cubic-bezier(.22,1,.36,1)}
+.lado-ator{position:relative;display:grid;grid-template-columns:repeat(3,1fr);height:58px;border-radius:12px;background:var(--linha);overflow:hidden}
+.lado-ator button{position:relative;z-index:1}
+.lado-ator button:hover{background:rgba(127,127,127,.08)}
+.lado-ator i{position:absolute;bottom:0;width:22px;height:34px;margin-left:-11px;border-radius:11px 11px 3px 3px;background:var(--acento);pointer-events:none;transition:left .55s cubic-bezier(.22,1,.36,1)}
+.lado-ator i::before{content:"";position:absolute;left:50%;top:-14px;width:14px;height:14px;margin-left:-7px;border-radius:7px;background:inherit}
+.lado-ator.l-esquerda i{left:16.6%}.lado-ator.l-meio i{left:50%}.lado-ator.l-direita i{left:83.3%}
