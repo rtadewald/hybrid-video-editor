@@ -8,7 +8,7 @@
  *  perto do fim de um clipe, o salto para o próximo é agendado para o instante exato. */
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { BibliotecaPrevia, ProjetoApi } from './tipos'
-import { adaptar, midiaPorHost, sonsDoMotion, type CenaMontada, type Montagem, type SomNoTempo } from './adaptar'
+import { adaptar, efeitoNoTempo, LUZ, midiaPorHost, sonsDoMotion, type CenaMontada, type Montagem, type SomNoTempo } from './adaptar'
 import { geometriaDoAtor, rostoDoArquivo, type Aberto, type ArquivoRosto, type Geometria, type Rosto } from './ator'
 import { desenhar, insertNoLugar, MODO, motionNoLugar, videoNoInstante, type V } from './desenho'
 import { lerPreset, marcasDe, paginaDoMotion } from './motions'
@@ -408,9 +408,27 @@ export function Previa({ dados, biblioteca, t: tPedido, tocando, velocidade = 1,
   const ator = cena ? estiloDoAtor(cena, rostoDaCena, m, lw, abertoFonte) : { mostrar: true, por_cima: false, recorte: undefined, quadro: { left: 0, top: 0, width: '100%', height: '100%' } }
   const legenda = m.legenda.find((b) => t >= b.ini && t < b.fim)
 
+  // ---- as transições entre cenas (do 18: EfeitoNoPalco): o quadro montado (o ator, os inserts, os motions) recebe a
+  // escala e o desfoque do zoom; por cima, o véu branco do brilho e o vídeo da luz colorida; a legenda fica por cima de
+  // tudo, como no MP4 do 18. O desfoque cresce com a curva até altura/120 (o blur() vale antes da escala: dividido por ela)
+  const ef = efeitoNoTempo(m.efeitos, t)
+  const zoomTr = ef.escala !== 1 || ef.desfoque > 0
+  const temLuz = m.efeitos.some((x) => x.efeito.tipo === 'luz')
+  const refLuz = useRef<HTMLVideoElement>(null)
+  useLayoutEffect(() => {
+    const v = refLuz.current
+    if (!v) return
+    if (ef.luz == null) { if (!v.paused) v.pause(); return }
+    if (render) { MODO.exato = true; videoNoInstante(v, ef.luz, null, 30, 0); return }
+    if (Math.abs(v.currentTime - ef.luz) > (tocando ? 0.12 : 0.02)) v.currentTime = ef.luz
+    if (tocando && v.paused) void v.play().catch(() => {})
+    if (!tocando && !v.paused) v.pause()
+  })
+
   return (
     <div ref={caixaRef} className={`previa${render ? ' previa-render' : ''}`}>
       <div className="previa-quadro" style={{ width: lw, height: lh, zoom }}>
+        <div className="previa-palco" style={zoomTr ? { transform: `scale(${ef.escala})`, filter: ef.desfoque > 0.01 ? `blur(${((ef.desfoque * lh) / 120 / ef.escala).toFixed(2)}px)` : undefined } : undefined}>
         <div className="previa-ator" style={{ zIndex: ator.por_cima ? 2 : 0, opacity: ator.mostrar ? 1 : 0, clipPath: ator.recorte }}>
           <div className="previa-ator-quadro" style={ator.quadro}>
             {[refA, refB].map((r, i) => (
@@ -449,6 +467,9 @@ export function Previa({ dados, biblioteca, t: tPedido, tocando, velocidade = 1,
         )}
         <div ref={camadaA} className="previa-camada" />
         <div ref={camadaB} className="previa-camada" style={{ visibility: 'hidden' }} />
+        </div>
+        {ef.branco > 0.005 && <div className="previa-transicao" style={{ background: '#fff', opacity: ef.branco }} />}
+        {temLuz && <video ref={refLuz} className="previa-transicao" src={LUZ.src} muted playsInline preload="auto" style={{ objectFit: 'cover', width: '100%', height: '100%', opacity: ef.luz != null ? 1 : 0 }} />}
         {legenda && (
           <div className="previa-legenda" style={{ top: `${legenda.y * 100}%`, fontFamily: ESTILO.fonte, fontWeight: ESTILO.peso, fontSize: ESTILO.tamanho * lh, textShadow: `0 ${ESTILO.sombra.y * lh}px ${ESTILO.sombra.blur * lh}px ${ESTILO.sombra.cor}` }}>
             {legenda.texto}

@@ -31,7 +31,7 @@ Comments are tied to a word: use the word's ID, not the second. Each kind of req
 | speech (cut, restore, repetition) | `02-cortes.md` | `cortes tirar` / `manter` |
 | disposição, what appears, scene boundaries | `03-direcao.md` | `cena N disposicao`, `aparece`, `inicio`, `dividir`, `juntar` |
 | wrong or missing media, another alternative | `04-inserts.md` | `cena N midia`, `opcao` |
-| preset, sound, entrance | `05-enriquecimento.md` | `cena N preset`, `som`, `entrada` |
+| preset, sound, entrance (transition) | `05-enriquecimento.md` | `cena N preset`, `som`, `entrada`; `transicoes` |
 | motion | `06-motions.md` | `cena N motion` |
 | track, volume, speed, look, captions | `07-audio-e-legenda.md` | `audio`, `velocidade`, `look`, `legenda` |
 

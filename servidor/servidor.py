@@ -194,12 +194,17 @@ def detalhe(slug: str) -> dict:
         return tempo.total if wid in pos else None
 
     cenas_brutas = p['cenas']['cenas']
+    # a transição de entrada que vale em cada cena: a escolhida ou, sem escolha, a automática (as favoritas do par, sem
+    # três efeitos seguidos; `biblioteca.transicoes_automaticas`), calculada uma vez para o vídeo todo
+    entradas = comandos.entradas(cenas_brutas)
     cenas = []
     for n, (k, (ini, fim)) in enumerate(zip(cenas_brutas, tempo.das_cenas(cenas_brutas)), 1):
         a, b = pos[k['palavras'][0]], pos[k['palavras'][1]]
         ef = efetiva(k)
-        # a transição de entrada que vale: a escolhida ou, sem escolha, a favorita do par (disposição anterior → esta)
-        ef['entrada'], ef['entrada_do_par'] = comandos.entrada_da(cenas_brutas, n - 1)
+        ef['entrada'], ef['entrada_do_par'] = entradas[n - 1]
+        if n > 1:  # o grupo do par (a chave das favoritas em transicoes/ordem.json) e quem escolheu
+            ef['entrada_familia'] = biblioteca.familia_do_par(efetiva(cenas_brutas[n - 2])['disposicao'], ef['disposicao'])
+            ef['entrada_autor'] = comandos.autor_da_entrada(k)
         info = []
         for o in k.get('opcoes') or []:
             info.append({'midias': [midia_info(m) for m in o.get('midias') or []],

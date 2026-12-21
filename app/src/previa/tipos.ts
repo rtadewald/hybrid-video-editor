@@ -3,6 +3,7 @@
 import type { Receita } from './presets'
 
 export type Curva = [number, number, number, number]
+export type EfeitoTransicao = { tipo: string; antes?: number; depois?: number; forca?: number }
 /** Um estilo CSS como objeto (o `React.CSSProperties` do 18). */
 export type Estilo = Record<string, string | number | undefined>
 
@@ -12,8 +13,9 @@ export type Intensidade = 'baixo' | 'medio'
  *  cabem ali; a cena escolhe entre eles ou silencia (`encaixe.ajustes.sons[momento]`; na transição,
  *  `enriquecimento.entrada_som`). Som solto na cena não existe mais: o som é do preset e da transição. */
 export type SomMomento = { momento: 'entrada' | 'troca' | 'saida' | 'mergulho' | 'zoom'; som: string | null; opcoes?: string[]; intensidade: Intensidade; atraso: number }
-/** Uma transição como vem de /api/transicoes: o som do corte (com as opções) e o efeito (no 24, só o seco se desenha). */
-export type TransicaoApi = { codigo: string | null; id: string; nome?: string; efeito?: { tipo: string }; som?: { som: string | null; opcoes?: string[]; intensidade?: Intensidade; atraso?: number } | null }
+/** Uma transição como vem de /api/transicoes: o som do corte (com as opções) e o efeito sobre o quadro montado (do 18:
+ *  `tipo` seco · luz · brilho · zoom, quanto dura antes e depois do corte, em s, e a força, de 0 a 1). */
+export type TransicaoApi = { codigo: string | null; id: string; nome?: string; efeito?: EfeitoTransicao; som?: { som: string | null; opcoes?: string[]; intensidade?: Intensidade; atraso?: number } | null }
 
 /** Uma mídia do banco como vem em `opcoes_info`. `largura`/`altura` e, num trecho, `inicio`/`fim` (s no arquivo) são
  *  opcionais: sem as medidas, a proporção sai do `formato` ("16:10"); sem `inicio`, o vídeo toca do zero. */

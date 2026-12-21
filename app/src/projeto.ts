@@ -12,7 +12,7 @@ export type Cena = {
   encaixe: { preset: string | null; ajustes: Record<string, unknown> }
   enriquecimento: { entrada: string | null; sons: { som: string; palavra: string }[] }
   autor: 'claude' | 'criador'
-  efetiva?: { disposicao: string; aparece: string; entrada?: string | null; entrada_do_par?: boolean }
+  efetiva?: { disposicao: string; aparece: string; entrada?: string | null; entrada_do_par?: boolean; entrada_familia?: string; entrada_autor?: string | null }
   ini: number; fim: number; fala: string
   opcoes_info?: OpcaoInfo[]
   encaixe_linha?: { padrao: string; permitidos: string[] } | null

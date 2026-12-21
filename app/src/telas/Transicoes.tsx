@@ -5,8 +5,8 @@ import Biblioteca, { Aviso, Previa, casa, segundos, Cod } from './Biblioteca'
 
 // Transições (como a página do 18: frontend/src/paginas/Transicoes.tsx): à esquerda os grupos de onde o corte sai → para
 // onde vai (Full ator, Tela dividida, Tela cheia), com quantos cortes assim as referências têm; à direita, as transições
-// do par escolhido: as 2 favoritas em cima (a 1ª é o padrão: entra sozinha em todo corte desse par que não escolheu
-// outra) e as outras embaixo; e os cortes do par nas referências (a classe, os sons). "Todas" mostra a biblioteca inteira.
+// do par escolhido: as 2 favoritas em cima (os cortes desse par sem transição escolhida alternam entre elas, a 1ª
+// primeiro: a automática, `motor/biblioteca.py` transicoes_automaticas) e as outras embaixo; e os cortes do par nas referências (a classe, os sons). "Todas" mostra a biblioteca inteira.
 type Transicao = { codigo: string; id: string; nome: string; descricao?: string; duracao?: number; previa?: string | null; miniatura?: string | null; url?: string | null; som?: { som: string | null; opcoes?: string[] } | null; aprovado?: boolean | null }
 type Corte = { ref: string; t: number; classe: string; sons: string[] }
 type Par = { n: number; classes: Record<string, number>; sons: Record<string, number>; cortes: Corte[] }
@@ -115,7 +115,7 @@ export default function Transicoes() {
         <small className="eyebrow-secao">De onde sai → para onde vai</small>
         <h2>{nomeGrupoPar(sel)}</h2>
         <p>{par.n ? `${par.n} ${par.n === 1 ? 'corte' : 'cortes'} nas referências · ${contagem(par.classes)} · ${contagem(par.sons) || 'sem som de corte'}` : 'Nenhum corte assim nas referências.'}</p>
-        <p className="tenue">No 24: {disposDe(de).join(', ')} → {disposDe(para).join(', ')}. A 1ª favorita entra sozinha em todo corte desse par (a cena sem transição escolhida); sem favorita, corte seco.</p>
+        <p className="tenue">No 24: {disposDe(de).join(', ')} → {disposDe(para).join(', ')}. Os cortes desse par sem transição escolhida recebem a automática: as favoritas alternando (a 1ª primeiro), nunca três efeitos seguidos; sem favorita, corte seco.</p>
       </header>
       <section className="secao-projetos" data-surge>
         <p className="eyebrow-secao">Favoritas do par</p>

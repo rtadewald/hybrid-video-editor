@@ -13,6 +13,10 @@
 .previa-vinheta-leve { background: radial-gradient(ellipse 80% 70% at 50% 45%, transparent 55%, rgba(0, 0, 0, 0.28) 100%); }
 .previa-vinheta-media, .previa-vinheta-forte { background: radial-gradient(ellipse 75% 65% at 50% 45%, transparent 45%, rgba(0, 0, 0, 0.5) 100%); }
 .previa-camada { position: absolute; inset: 0; z-index: 1; pointer-events: none; }
+/* as transições (Previa.tsx): o palco com o quadro montado (recebe o zoom e o desfoque) e os véus por cima dele, embaixo
+   da legenda */
+.previa-palco { position: absolute; inset: 0; isolation: isolate; z-index: 0; }
+.previa-transicao { position: absolute; inset: 0; z-index: 2; pointer-events: none; }
 .previa-legenda { position: absolute; left: 6%; right: 6%; z-index: 3; transform: translateY(-50%); text-align: center; color: #fff;
   line-height: 1.15; letter-spacing: -0.01em; pointer-events: none; white-space: pre-wrap; }
 .previa-vazia { display: flex; align-items: center; justify-content: center; background: repeating-linear-gradient(135deg, #1a1d1c 0 12px, #141716 12px 24px);

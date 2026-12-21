@@ -27,7 +27,10 @@ ed <slug> cena N motion MOT-… [campo=valor …] [recorte=<palco>[@cx,cy]|-]   
 ed <slug> cena N opcao +BAN-…|+MOT-… [aparece="…" disposicao=… campo=valor]   uma alternativa
 ed <slug> cena N opcao K | opcao -K        escolhe a opção K | tira a opção K
 ed <slug> cena N preset PRE-…|padrao       um dos permitidos da tabela de encaixe (biblioteca/encaixe.json)
-ed <slug> cena N entrada TRA-…|-|padrao    a transição de entrada (- = corte seco; padrao = a do par, a favorita de Transições)
+ed <slug> cena N entrada TRA-…|-|auto      a transição de entrada (- = corte seco; auto = a automática: as favoritas do par)
+ed <slug> transicoes                       os cortes com a transição de cada um (a escolhida, de quem, ou a automática)
+ed <slug> transicoes auto [refazer]        grava a automática onde ninguém escolheu (refazer: refaz também as do Claude;
+                                           as do criador só com --a-pedido)
 ed <slug> cena N som <momento> SOM-…|-|padrao  o som de um momento do preset (entrada, troca, saida, mergulho, zoom) ou da transição (transicao), entre as opções dele
 ed <slug> cena N palavras <ini> <fim>      estica ou encolhe a cena
 ed <slug> cena N inicio <palavra>          move a troca com a cena anterior: a cena passa a começar nesta palavra
@@ -95,14 +98,28 @@ def _som_cod(i: str, registro) -> str:
     return next((k for k, v in (registro or biblioteca.codigos()).items() if v.get('tipo') == 'som' and v.get('id') == i), i)
 
 
+def entradas(cenas: list[dict], registro=None) -> list[tuple[str | None, bool]]:
+    """A transição de entrada de cada cena: a escolhida (`enriquecimento.entrada`) ou, sem escolha (null), a automática
+    (`biblioteca.transicoes_automaticas`: as favoritas do par, alternando, sem três efeitos seguidos). Cada item é
+    (código ou None = corte seco, se é a automática). A 1ª cena não tem entrada."""
+    if not cenas:
+        return []
+    cortes = [(efetiva(cenas[i - 1])['disposicao'], efetiva(cenas[i])['disposicao'], (cenas[i].get('enriquecimento') or {}).get('entrada'))
+              for i in range(1, len(cenas))]
+    vale = biblioteca.transicoes_automaticas(cortes, registro)
+    return [(None, False)] + [(v, c[2] is None) for v, c in zip(vale, cortes)]
+
+
 def entrada_da(cenas: list[dict], i: int, registro=None) -> tuple[str | None, bool]:
-    """A transição de entrada da cena `i` (0…): a escolhida (`enriquecimento.entrada`) ou, sem escolha (null), a do par
-    (a disposição da anterior → a desta; `biblioteca.transicao_do_par`). Devolve (código ou None = corte seco, se veio do
-    par). A 1ª cena não tem entrada."""
-    e = (cenas[i].get('enriquecimento') or {}).get('entrada')
-    if e or i == 0:
-        return (None if e in (None, _seco(registro)) else e), False
-    return biblioteca.transicao_do_par(efetiva(cenas[i - 1])['disposicao'], efetiva(cenas[i])['disposicao'], registro), True
+    """A transição de entrada da cena `i` (0…), como em `entradas`."""
+    return entradas(cenas, registro)[i]
+
+
+def autor_da_entrada(cena: dict) -> str | None:
+    """Quem escolheu a transição de entrada (None: ninguém, vale a automática). As de antes de `entrada_autor` são de
+    quem mexeu na cena por último."""
+    enr = cena.get('enriquecimento') or {}
+    return None if enr.get('entrada') is None else enr.get('entrada_autor') or cena.get('autor')
 
 
 def _seco(registro) -> str | None:
@@ -197,8 +214,8 @@ def cena_inteira(p: Projeto, n: int) -> str:
     enc, enr = cena['encaixe'], cena['enriquecimento']
     out.append(f'encaixe: preset {enc.get("preset") or "padrão"}' + (f' · ajustes {json.dumps(enc["ajustes"], ensure_ascii=False)}' if enc.get('ajustes') else ''))
     sons = ', '.join(f'{s["som"]} em {s["palavra"]}' for s in enr.get('sons', [])) or '—'
-    ent, do_par = entrada_da(p['cenas']['cenas'], n - 1, p.registro)
-    out.append(f'enriquecimento: entrada {ent or "corte seco"}{" (padrão do par)" if do_par else ""} · sons: {sons}')
+    ent, auto = entrada_da(p['cenas']['cenas'], n - 1, p.registro)
+    out.append(f'enriquecimento: entrada {ent or "corte seco"}{" (automática)" if auto else f" (escolhida: {autor_da_entrada(cena)})"} · sons: {sons}')
     out.append(f'autor: {cena["autor"]}')
     return '\n'.join(out)
 
@@ -323,9 +340,17 @@ def _cmd_cena(p: Projeto, n: int, args: list[str], autor: str) -> str:
         cena['encaixe']['preset'] = None if resto[0] in ('padrao', '-') else _codigo(resto[0], 'preset', p.registro)
     elif cmd == 'entrada':
         falta('a transição')
-        # null = a do par (a favorita de Transições para disposição anterior → esta); o corte seco escolhido é o código dele
-        cena['enriquecimento']['entrada'] = (None if resto[0] == 'padrao' else _seco(p.registro) or None if resto[0] in ('-', 'corte-seco')
-                                             else _codigo(resto[0], 'transicao', p.registro))
+        # null = a automática (as favoritas do par; `biblioteca.transicoes_automaticas`); o corte seco escolhido é o código dele
+        enr = cena['enriquecimento']
+        antes = enr.get('entrada')
+        enr['entrada'] = (None if resto[0] in ('padrao', 'auto') else _seco(p.registro) or None if resto[0] in ('-', 'corte-seco')
+                          else _codigo(resto[0], 'transicao', p.registro))
+        if enr['entrada'] is None:
+            enr.pop('entrada_autor', None)
+        else:
+            enr['entrada_autor'] = autor
+        if enr['entrada'] != antes:
+            enr.pop('entrada_som', None)  # o som escolhido era o da transição de antes
     elif cmd == 'som':
         # o som é do preset (um momento: entrada, troca, saida, mergulho, zoom) e da transição de entrada (`transicao`):
         # a cena escolhe entre as opções de cada momento, ou silencia (`-`), ou volta ao padrão (`padrao`)
@@ -422,6 +447,50 @@ def _cmd_cena(p: Projeto, n: int, args: list[str], autor: str) -> str:
         raise Recusa(f'Não conheço `cena N {cmd}`. Os comandos de uma cena:\n' + '\n'.join(x for x in AJUDA.splitlines() if 'cena N' in x))
     cena['autor'] = autor
     return nota  # a linha da cena sai depois de gravar (ver `executar`); a nota vai junto
+
+
+def _transicoes(p: Projeto, resto: list[str], a_pedido: bool) -> str:
+    """`transicoes`: a lista dos cortes. `transicoes auto [refazer]`: grava a automática nas cenas sem escolha (com
+    `refazer`, também nas que o Claude escolheu). A escolha do criador fica, a não ser com --a-pedido; a cena ajustada
+    à mão pelo criador também (o validador recusaria)."""
+    cenas = p['cenas']['cenas']
+    disps = disposicoes(p['projeto']['formato'], p.cat)
+    nome = lambda c: disps.get(efetiva(c)['disposicao'], {}).get('nome', efetiva(c)['disposicao'])  # noqa: E731
+    if resto not in ([], ['auto'], ['auto', 'refazer']):
+        raise Recusa('`transicoes` · `transicoes auto [refazer]`')
+    nota = ''
+    if resto:
+        refazer = resto[1:] == ['refazer']
+        alvo, pulas = [], []
+        for i, c in enumerate(cenas[1:], 1):
+            quem = autor_da_entrada(c)
+            pode = quem is None or (refazer and (quem == 'claude' or a_pedido))
+            if pode and c.get('autor') == 'criador' and not a_pedido:
+                pulas.append(i + 1)
+            elif pode:
+                alvo.append(i)
+        # a automática com as escolhidas que ficam: as que vão ser refeitas entram como sem escolha
+        provisorio = copy.deepcopy(cenas)
+        for i in alvo:
+            provisorio[i]['enriquecimento']['entrada'] = None
+        vale = entradas(provisorio, p.registro)
+        for i in alvo:
+            enr = cenas[i]['enriquecimento']
+            if enr.get('entrada') != (vale[i][0] or _seco(p.registro)):
+                enr.pop('entrada_som', None)
+            enr['entrada'] = vale[i][0] or _seco(p.registro)
+            enr['entrada_autor'] = 'claude'
+        nota = f'{len(alvo)} corte(s) com a automática gravada' + (f'; ficaram as cenas do criador {", ".join(map(str, pulas))} (--a-pedido para mexer)' if pulas else '') + '.\n'
+    tempos = p.tempo().das_cenas(cenas)
+    linhas = []
+    for n, ((ent, auto), c) in enumerate(zip(entradas(cenas, p.registro), cenas), 1):
+        if n == 1:
+            continue
+        info = _registro_de(ent, 'transicoes', p.registro) if ent else {}
+        quem = 'automática' if auto else f'escolhida: {autor_da_entrada(c)}'
+        linhas.append(f'#{n} {_t(tempos[n - 1][0])} {nome(cenas[n - 2])} → {nome(c)}: {ent or "corte seco"}'
+                      + (f' · {info.get("nome")}' if info.get('nome') else '') + f' ({quem})' + (f' · som {c["enriquecimento"]["entrada_som"] or "mudo"}' if 'entrada_som' in c['enriquecimento'] else ''))
+    return nota + ('\n'.join(linhas) or 'Sem cortes: o projeto tem uma cena só.')
 
 
 def _aplicar_cenas(p: Projeto, arquivo: str, autor: str) -> None:
@@ -599,6 +668,11 @@ def executar(pasta: Path, args: list[str], autor: str = 'claude', a_pedido: bool
             return r
         p.gravar(comando, autor, a_pedido)
         return linha_da_cena(p, n) + r
+    if cmd == 'transicoes':
+        r = _transicoes(p, resto, a_pedido)
+        if resto:
+            p.gravar(comando, autor, a_pedido)
+        return r
     if cmd in ('velocidade', 'enquadramento', 'fundo', 'look', 'audio'):
         r = _do_projeto(p, cmd, resto)
         p.gravar(comando, autor, a_pedido)

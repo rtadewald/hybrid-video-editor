@@ -20,26 +20,29 @@ import './editor.css'
 //   enquadramento. Sem linha do tempo horizontal.
 // · Direção: a linha vertical das cenas | o vídeo | a cena (disposição, insert, o que aparece) e os comentários.
 // · Inserts (o desenho do Rodrigo): o vídeo | o painel da cena (Opções · Encaixe · Comentários); a linha do tempo.
-// · Transições: as entradas da cena | o vídeo | os comentários; a linha do tempo com as entradas.
+// · Transições: o corte (a transição dele, as favoritas do par e as outras, o som) | o vídeo | os comentários; a linha
+//   do tempo com a transição de cada corte.
 // · Áudio: a voz e a trilha | o vídeo | o mixer e os comentários; a linha do tempo com a voz, os sons e a trilha.
 // · Legenda: a legenda | o vídeo | os comentários; a linha do tempo com os blocos.
 // Tudo o que o criador muda vira um comando do motor (o mesmo `ed` do Claude, com autor "criador"). Laranja = onde se
 // está (a etapa, a cena, a palavra, a agulha); verde = o que está escolhido ou feito.
 const ETAPAS = [
   ['pre', 'Pré-processamento', 'corte'], ['direcao', 'Direção', 'cenas-v'], ['inserts', 'Inserts', 'camadas'],
-  ['audio', 'Áudio', 'musica'], ['legenda', 'Legenda', 'legenda'],
+  ['transicoes', 'Transições', 'transicoes'], ['audio', 'Áudio', 'musica'], ['legenda', 'Legenda', 'legenda'],
 ] as const
 type Etapa = (typeof ETAPAS)[number][0]
-// (a etapa Transições virou a Entrada, na aba Encaixe do Inserts, em 21/12/2026)
-const ANTIGAS: Record<string, Etapa> = { transcricao: 'pre', cortes: 'pre', ajuste: 'pre', transicoes: 'inserts' }
+// (a etapa Transições saiu para o pé do Inserts em 21/12/2026 e voltou no mesmo dia, como a do 18: o corte e a
+// transição dele, com a automática das favoritas do par)
+const ANTIGAS: Record<string, Etapa> = { transcricao: 'pre', cortes: 'pre', ajuste: 'pre' }
 const QUADRO = 1 / 30
 // o tempo como no 19: m:ss,d
 const decimos = (s: number) => { const d = Math.floor(Math.max(0, s) * 10 + 1e-6); return `${Math.floor(d / 600)}:${String(Math.floor(d / 10) % 60).padStart(2, '0')},${d % 10}` }
-const BASE = [['Espaço', 'tocar'], ['C', 'comentar / geral'], ['I O', 'trecho'], ['F', 'tela cheia'], ['⌘Z', 'desfazer'], ['⌘+ ⌘−', 'zoom'], ['⌘1…⌘5', 'etapas']]
+const BASE = [['Espaço', 'tocar'], ['C', 'comentar / geral'], ['I O', 'trecho'], ['F', 'tela cheia'], ['⌘Z', 'desfazer'], ['⌘+ ⌘−', 'zoom'], ['⌘1…⌘6', 'etapas']]
 const ATALHOS: Record<Etapa, string[][]> = {
   pre: [['Espaço', 'tocar'], ['↑ ↓', 'palavra'], ['⇧ ↑ ↓', 'frase'], ['← →', '0,5 s'], ['⇧ ← →', '5 s'], ['E', 'ouvir a emenda'], ['Esc', 'sair do corte'], ['⌘ roda', 'zoom']],
   direcao: [...BASE, ['← →', 'quadro'], ['⇧ ← →', 'cena'], ['S', 'dividir'], ['⌫', 'juntar'], ['R', 'repetir a cena']],
   inserts: [...BASE, ['← →', 'quadro'], ['⇧ ← →', 'cena'], ['R', 'repetir a cena']],
+  transicoes: [...BASE, ['← →', 'quadro'], ['⇧ ← →', 'corte'], ['R', 'ver o corte']],
   audio: [...BASE, ['← →', 'quadro'], ['⇧ ← →', 'cena'], ['R', 'repetir a cena']],
   legenda: [...BASE, ['← →', 'quadro'], ['⇧ ← →', 'cena'], ['R', 'repetir a cena']],
 }
@@ -50,11 +53,16 @@ const DIAGRAMA: Record<string, string> = {
 const VINHETAS: [string, string][] = [['nenhuma', 'Nenhuma'], ['leve', 'Leve'], ['media', 'Média'], ['forte', 'Forte']]
 const LIMPEZAS: [string, string][] = [['sem', 'Sem'], ['leve', 'Leve'], ['media', 'Média'], ['forte', 'Forte']]
 const CANAIS: [string, string][] = [['ator', 'Ator'], ['presets', 'Sons'], ['transicoes', 'Transições'], ['fundo', 'Trilha']]
+const NOME_MOMENTO: Record<string, string> = { entrada: 'Entrada', troca: 'Troca', saida: 'Saída', mergulho: 'Mergulho', zoom: 'Zoom' }
 type Disposicao = { id: string; nome: string; aceita: string[] }
 type Catalogo = { formatos: Record<string, { disposicoes: Disposicao[] }> }
 type Midia = { codigo: string; nome: string; miniatura?: string | null; descricao?: string; tags?: string[]; tipo?: string }
 type Item = { codigo: string; nome: string }
-type Transicao = Item & { descricao?: string; url?: string; som?: { som: string | null; opcoes?: string[] } | null; efeito?: { tipo: string } }
+type Transicao = Item & { id?: string; descricao?: string; url?: string; som?: { som: string | null; opcoes?: string[] } | null; efeito?: { tipo: string } }
+/** A ordem e as favoritas de cada grupo de par (`/api/transicoes/pares`: `familia:de>para` → os ids, as N primeiras são as favoritas). */
+type OrdemTransicoes = { ordem: Record<string, { ids: string[]; favoritas: number }> }
+const GRUPO: Record<string, string> = { ator: 'Full ator', dividida: 'Tela dividida', cheia: 'Tela cheia' }
+const nomeGrupoPar = (k?: string) => { const [de, para] = (k ?? '').replace(/^familia:/, '').split('>'); return de && para ? `${GRUPO[de] ?? de} → ${GRUPO[para] ?? para}` : '' }
 type Trilha = { codigo: string; id: string; nome: string; clima?: string; bpm?: number; duracao?: number; url: string }
 type Lut = { id: string; nome: string }
 type Exportacao = { estado: 'parada' | 'rodando' | 'pronta' | 'erro'; progresso?: number; arquivo?: string; erro?: string }
@@ -206,6 +214,7 @@ export default function Editor({ slug, ativo = true }: { slug?: string | null; a
   const banco = useApi<Midia[]>('banco').dados
   const presets = useApi<Item[]>('presets').dados
   const transicoes = useApi<Transicao[]>('transicoes').dados
+  const paresTra = useApi<OrdemTransicoes>('transicoes/pares').dados
   const motions = useApi<BibliotecaPrevia['motions']>('motions').dados
   const sonsBib = useApi<BibliotecaPrevia['sons']>('sons').dados
   // a biblioteca da prévia num objeto estável: um objeto novo a cada render (12x/s tocando) fazia a prévia remontar o
@@ -308,6 +317,14 @@ export default function Editor({ slug, ativo = true }: { slug?: string | null; a
   const duracao = d?.duracao ?? 0
   const cenas = d?.cenas ?? []
   const atual: Cena | undefined = cenas.find((c) => t >= c.ini && t < c.fim) ?? cenas[cenas.length - 1]
+  // a etapa Transições (do 18): o corte selecionado é sempre o próximo a partir da agulha (a cena que entra nele);
+  // tocando, fica o que estava (o R toca o corte e passa dele)
+  const corteFixo = useRef<number | null>(null)
+  const corteSel: Cena | undefined = (() => {
+    const fixo = tocando ? cenas.find((c) => c.n === corteFixo.current) : undefined
+    return fixo ?? cenas.find((c) => c.n > 1 && c.ini >= t - 0.05) ?? (cenas.length > 1 ? cenas[cenas.length - 1] : undefined)
+  })()
+  corteFixo.current = corteSel?.n ?? null
   // o seletor do banco fecha quando a cena muda (a escolha é sempre para a cena que está na tela)
   if (atual?.n !== cenaDoBanco) { setCenaDoBanco(atual?.n); if (doBanco != null) setDoBanco(null) }
   const travado = !!d?.trava
@@ -385,6 +402,7 @@ export default function Editor({ slug, ativo = true }: { slug?: string | null; a
       ir(alvo ? alvo.t! : lado < 0 ? 0 : t)
     },
     repetir: () => {
+      if (etapa === 'transicoes') { if (corteSel) tocarTrecho(Math.max(0, corteSel.ini - 1.5), Math.min(duracao, corteSel.ini + 1.5)); return }
       if (!atual) return
       tocarTrecho(atual.ini, atual.fim - 0.03)
     },
@@ -415,7 +433,7 @@ export default function Editor({ slug, ativo = true }: { slug?: string | null; a
       setTocando(false); setNova({ preso: true, geral: false, t: a, fim: b - a < 0.05 ? null : b }); setEntrada(null); setTimeout(() => campo.current?.focus())
     },
     // o zoom da linha do tempo horizontal (⌘+ ⌘− ⌘0 e a pinça do trackpad): f > 1 aproxima, 0 ajusta à largura
-    // ⌘1…⌘5: as etapas, na ordem das abas
+    // ⌘1…⌘6: as etapas, na ordem das abas
     etapa: (i = 0) => { if (ETAPAS[i]) setEtapa(ETAPAS[i][0]) },
     zoom: (f = 0) => setZoom((z) => (f === 0 ? ajustado : Math.min(200, Math.max(ajustado, (z ?? Math.max(ajustado, 8)) * f)))),
   }
@@ -938,8 +956,8 @@ export default function Editor({ slug, ativo = true }: { slug?: string | null; a
       const cheio = cheiaMidia && (otimista[`c${atual.n}`] ? otimista[`c${atual.n}`] === 'cheio' : ehTelaCheia(atual as unknown as CenaApi))
       const pad = atual.encaixe_linha?.padrao ?? ''
       const porCod = new Map(((presets ?? []) as unknown as Preset[]).map((x) => [x.codigo, x]))
-      // os sons da cena (do 18, pelo momento): o som da transição de entrada e os de cada momento do preset (entrada,
-      // troca, saída…); cada linha escolhe o padrão, uma das opções ou o mudo (`cena N som <momento> SOM-…|-|padrao`)
+      // os sons do preset da cena (do 18, pelo momento: entrada, troca, saída…); cada linha escolhe o padrão, uma das
+      // opções ou o mudo (`cena N som <momento> SOM-…|-|padrao`). O som da transição de entrada é da etapa Transições
       const idSom = (x?: string | null) => (x ? somBib.find((s) => s.codigo === x || s.id === x)?.id ?? x : null)
       const codSom = (id: string) => somBib.find((s) => s.id === id)?.codigo ?? id
       const nomeDe = (id: string | null) => (id ? somBib.find((s) => s.id === id)?.nome ?? id : 'Mudo')
@@ -947,23 +965,17 @@ export default function Editor({ slug, ativo = true }: { slug?: string | null; a
       type LinhaSom = { momento: string; som: string | null; opcoes: string[]; escolha: string | null | undefined; tem: boolean }
       const recSons = (cheio ? [] : ((porCod.get(atual.encaixe.preset ?? pad)?.receita as { sons?: { momento: string; som: string | null; opcoes?: string[] }[] } | undefined)?.sons ?? []))
       const escolhas = ((atual.encaixe.ajustes as { sons?: Record<string, string | null> }).sons ?? {})
-      const enr = atual.enriquecimento as { entrada_som?: string | null }
-      const traSom = (transicoes ?? []).find((x) => x.codigo === atual.efetiva?.entrada)?.som
-      const linhasSom: LinhaSom[] = [
-        ...(traSom ? [{ momento: 'transicao', som: traSom.som, opcoes: traSom.opcoes ?? [], escolha: enr.entrada_som, tem: 'entrada_som' in enr }] : []),
-        ...recSons.map((x) => ({ momento: x.momento, som: x.som, opcoes: x.opcoes ?? [], escolha: escolhas[x.momento], tem: x.momento in escolhas })),
-      ]
-      const NOME_MOMENTO: Record<string, string> = { transicao: 'Transição', entrada: 'Entrada', troca: 'Troca', saida: 'Saída', mergulho: 'Mergulho', zoom: 'Zoom' }
+      const linhasSom: LinhaSom[] = recSons.map((x) => ({ momento: x.momento, som: x.som, opcoes: x.opcoes ?? [], escolha: escolhas[x.momento], tem: x.momento in escolhas }))
       const chipSom = (l: LinhaSom, id: string | null, ativo: boolean, valor: string, rotulo: string) => (
         <span key={valor} className={`som-chip${ativo ? ' ativo' : ''}`}>
           {id && <button title="Ouvir" onClick={() => setAmostra(urlDe(id))}><Icone nome="tocar" /></button>}
           <button className="sc-rot" disabled={travado || ativo} onClick={() => cmd(['cena', atual.n, 'som', l.momento, valor])}>{rotulo}</button>
         </span>
       )
-      const blocoSons = (
+      // só quando há o que escolher: sem sons no preset, o pé some e o preset fica com a altura
+      const blocoSons = (linhasSom.length > 0 || atual.enriquecimento.sons.length > 0) && (
         <div className="bloco sons-cena">
-          <label className="rotulo cg-titulo">Sons</label>
-          {!linhasSom.length && <p className="sub">{cheio ? 'A mídia em tela cheia não tem preset.' : 'Nem o preset nem a transição de entrada têm sons.'}</p>}
+          <label className="rotulo cg-titulo">Sons do preset</label>
           {linhasSom.map((l) => {
             const opcoes = [...new Set(l.opcoes.map(idSom).filter((x): x is string => !!x && x !== idSom(l.som)))]
             const esc = l.tem ? idSom(l.escolha) : undefined
@@ -1246,34 +1258,9 @@ export default function Editor({ slug, ativo = true }: { slug?: string | null; a
         return null
       })()
 
-      // ---- a entrada da cena (a transição a partir da anterior): passar o mouse toca a prévia
-      const ant = cenas[atual.n - 2]
-      // sem escolha (null), vale a do par: a 1ª favorita de Transições para a disposição anterior → esta (o servidor resolve
-      // em `efetiva.entrada`; sem favorita, corte seco)
-      const entrada = atual.enriquecimento.entrada ?? 'padrao'
-      const doPar = (transicoes ?? []).find((x) => x.codigo === atual.efetiva?.entrada)
-      const blocoEntrada = ant && (
-        <div className="bloco entrada-cena">
-          <label className="rotulo cg-titulo">Entrada <button className="mini-tocar" title="Ver o corte" onClick={() => tocarTrecho(atual.ini - 1.5, atual.ini + 1.5)}><Icone nome="tocar" /></button></label>
-          <div className="entradas-faixa" style={{ gridTemplateColumns: `repeat(${(transicoes?.length ?? 0) + 1}, minmax(0, 62px))` }}>
-            {[{ codigo: 'padrao', nome: `Do par: ${entrada === 'padrao' ? doPar?.nome ?? 'Corte seco' : 'padrão'}`, descricao: 'A favorita de Transições para este par (a disposição da cena anterior → a desta); sem favorita, corte seco.', url: entrada === 'padrao' ? doPar?.url : undefined, som: entrada === 'padrao' ? doPar?.som : undefined } as Transicao, ...(transicoes ?? [])].map((x) => (
-              <button key={x.codigo} className={`ent${entrada === x.codigo ? ' ativo' : ''}`} disabled={travado} title={`${x.nome}${x.som ? ' · com som' : ''}${x.descricao ? `\n${x.descricao}` : ''}`}
-                onClick={() => entrada !== x.codigo && cmd(['cena', atual.n, 'entrada', x.codigo])}>
-                <span className="ent-mini">
-                  {x.url
-                    ? <video src={x.url} muted loop playsInline preload="metadata" onMouseEnter={(e) => { e.currentTarget.play().catch(() => {}) }} onMouseLeave={(e) => { e.currentTarget.pause(); e.currentTarget.currentTime = 0 }} />
-                    : <span className="corte-seco" />}
-                  {x.som && <i className="ent-som">♪</i>}
-                </span>
-                <span className="ent-nome">{x.nome}</span>
-              </button>
-            ))}
-          </div>
-        </div>
-      )
-
       // tudo numa tela, em três faixas: em cima a cena e a direção dela; no meio a mídia, o encaixe e o que o caso pede (os
-      // presets da mídia, o motion e os textos dele, o pedido de mídia, ou o ator); embaixo a entrada e os sons
+      // presets da mídia, o motion e os textos dele, o pedido de mídia, ou o ator); embaixo os sons do preset, se há (a
+      // transição de entrada é da etapa Transições)
       return (
         <div className={`cena-grade caso-${caso}`} key={`${atual.n}-${caso}`}>
           <header className="cg-cab">
@@ -1301,10 +1288,7 @@ export default function Editor({ slug, ativo = true }: { slug?: string | null; a
             {caso === 'ator' && porInsert}
             {caso !== 'midia' && emVolta}
           </div>
-          <footer className="cg-pe">
-            {blocoEntrada}
-            {blocoSons}
-          </footer>
+          {blocoSons && <footer className="cg-pe">{blocoSons}</footer>}
         </div>
       )
     })()
@@ -1332,7 +1316,129 @@ export default function Editor({ slug, ativo = true }: { slug?: string | null; a
     )
   }
 
-  // TRANSIÇÕES: as entradas da cena | o vídeo | os comentários; a linha do tempo com as entradas
+  // TRANSIÇÕES (como a do 18): o corte selecionado (o próximo a partir da agulha) com a transição que vale nele — a
+  // automática (as favoritas do par alternando, nunca três efeitos seguidos: motor/biblioteca.py transicoes_automaticas)
+  // ou a escolhida —, as favoritas do par e as outras, e o som dela | o vídeo | os comentários; a linha do tempo com a
+  // transição de cada corte
+  if (etapa === 'transicoes') {
+    const todas = transicoes ?? []
+    const porCod = new Map(todas.map((x) => [x.codigo, x]))
+    const nomeTra = (cod?: string | null) => (cod ? porCod.get(cod)?.nome ?? cod : 'Corte seco')
+    // com algo: efeito visual ou som (o corte seco puro não aparece na linha)
+    const marcada = (cod?: string | null) => { const x = cod ? porCod.get(cod) : undefined; return !!x && (x.efeito?.tipo !== 'seco' || !!x.som?.som) }
+    const cortesV = cenas.slice(1)
+    const comAlgo = cortesV.filter((c) => marcada(c.efetiva?.entrada)).length
+    const escolhidas = cortesV.filter((c) => c.efetiva && !c.efetiva.entrada_do_par).length
+    const QUEM: Record<string, string> = { criador: 'por você', claude: 'pelo Claude' }
+    const fTransicoes: Faixa = ['Transições', cortesV.map((c) => {
+      const ent = c.efetiva?.entrada
+      const auto = !!c.efetiva?.entrada_do_par
+      return (
+        <span key={c.n} className={`entrada${marcada(ent) ? ' com' : ''}${auto ? ' auto' : ' escolhida'}${c.n === corteSel?.n ? ' ativo' : ''}`} style={{ left: pct(c.ini) }}
+          title={`${tempo(c.ini, true)} · ${nomeTra(ent)}${auto ? ' (automática)' : ` (escolhida ${QUEM[c.efetiva?.entrada_autor ?? ''] ?? ''})`}`}
+          onClick={(e) => { e.stopPropagation(); setTocando(false); ir(Math.max(0, c.ini - 0.4)) }}>
+          {marcada(ent) && (Math.min(c.fim - c.ini, c.ini - (cenas[c.n - 2]?.ini ?? 0)) * pps > 70) ? nomeTra(ent) : ''}
+        </span>
+      )
+    }), 'f-entradas']
+
+    const c = corteSel
+    const ant = c ? cenas[c.n - 2] : undefined
+    const ef = c?.efetiva
+    const auto = !!ef?.entrada_do_par
+    const seco = todas.find((x) => x.id === 'corte-seco')?.codigo
+    const vale = ef?.entrada ?? seco ?? null
+    const ord = paresTra?.ordem[ef?.entrada_familia ?? '']
+    const favIds = (ord?.ids ?? []).slice(0, ord?.favoritas ?? 0)
+    const favs = favIds.map((i) => todas.find((x) => x.id === i)).filter((x): x is Transicao => !!x)
+    const outras = todas.filter((x) => !favIds.includes(x.id ?? ''))
+    const cartao = (x: Transicao) => {
+      const usada = x.codigo === vale
+      return (
+        <button key={x.codigo} className={`cartao${usada ? ' ativo' : ''}`} disabled={travado} title={x.descricao ?? ''}
+          onClick={() => c && !(usada && !auto) && cmd(['cena', c.n, 'entrada', x.codigo])}>
+          <span className="cartao-mini">
+            {x.url
+              ? <video src={x.url} muted loop playsInline preload="metadata" onMouseEnter={(e) => { e.currentTarget.play().catch(() => {}) }} onMouseLeave={(e) => { e.currentTarget.pause(); e.currentTarget.currentTime = 0 }} />
+              : <span className="corte-seco" />}
+            {usada && <i className={`tr-selo${auto ? ' auto' : ''}`}>{auto ? 'automática' : 'escolhida'}</i>}
+          </span>
+          <span className="cartao-nome">{usada && <Icone nome="check" />}{x.nome}{x.som?.som && <small> · som</small>}</span>
+        </button>
+      )
+    }
+    // o som da transição que vale (do 18, pelo momento): o padrão, uma das opções ou o mudo (`cena N som transicao …`)
+    const somBib = (sonsBib ?? []) as unknown as { codigo: string; id: string; nome: string; url?: string }[]
+    const idSom = (x?: string | null) => (x ? somBib.find((s) => s.codigo === x || s.id === x)?.id ?? x : null)
+    const nomeSomId = (id: string | null) => (id ? somBib.find((s) => s.id === id)?.nome ?? id : 'Mudo')
+    const tra = vale ? porCod.get(vale) : undefined
+    const enr = (c?.enriquecimento ?? {}) as { entrada_som?: string | null }
+    const temEscolha = 'entrada_som' in enr
+    const escSom = temEscolha ? idSom(enr.entrada_som) : undefined
+    const chip = (id: string | null, ativo: boolean, valor: string, rotulo: string) => (
+      <span key={valor} className={`som-chip${ativo ? ' ativo' : ''}`}>
+        {id && <button title="Ouvir" onClick={() => setAmostra(somBib.find((s) => s.id === id)?.url ?? null)}><Icone nome="tocar" /></button>}
+        <button className="sc-rot" disabled={travado || ativo} onClick={() => c && cmd(['cena', c.n, 'som', 'transicao', valor])}>{rotulo}</button>
+      </span>
+    )
+    const blocoSom = tra?.som?.som && (() => {
+      const padrao = idSom(tra.som!.som)
+      const opcoes = [...new Set((tra.som!.opcoes ?? []).map(idSom).filter((x): x is string => !!x && x !== padrao))]
+      return (
+        <section className="sons-cena">
+          <h3>Som da transição</h3>
+          <div className="sons-lista">
+            {chip(padrao, !temEscolha, 'padrao', `Padrão · ${nomeSomId(padrao)}`)}
+            {opcoes.map((id) => chip(id, escSom === id, somBib.find((s) => s.id === id)?.codigo ?? id, nomeSomId(id)))}
+            {chip(null, temEscolha && escSom == null, '-', 'Mudo')}
+          </div>
+        </section>
+      )
+    })()
+
+    return (
+      <div className="editor e-lado e-transicoes">
+        {topo}
+        <section className="painel lado largo" data-surge>
+          <header className="cena-topo">
+            <h2 className="titulo-cena">{c ? `Corte ${c.n - 1}` : 'Transições'}<small> / {cortesV.length}</small></h2>
+            <span className="meta">{comAlgo} com efeito ou som · {escolhidas} escolhida{escolhidas === 1 ? '' : 's'}</span>
+            <span className="setas">
+              <button title="Corte anterior (⇧←)" onClick={() => vivo.current.passo(-1, true)}><Icone nome="seta" className="esq" /></button>
+              <button title="Próximo corte (⇧→)" onClick={() => vivo.current.passo(1, true)}><Icone nome="seta" className="dir" /></button>
+            </span>
+          </header>
+          {!c || !ant ? <p className="sub">Este vídeo tem uma cena só: não há corte entre cenas.</p> : <>
+            <section className="tr-corte">
+              <p className="tr-par"><b>{nomeDisp(ant.efetiva?.disposicao ?? ant.disposicao)}</b> → <b>{nomeDisp(ef?.disposicao ?? c.disposicao)}</b><small>{tempo(c.ini, true)} · {nomeGrupoPar(ef?.entrada_familia)}</small></p>
+              <p className="tr-vale">
+                <span className={`tr-origem${auto ? ' auto' : ''}`}>{auto ? 'Automática' : `Escolhida ${QUEM[ef?.entrada_autor ?? ''] ?? ''}`}</span>
+                {nomeTra(ef?.entrada)}
+              </p>
+              <div className="botoes">
+                <button className="btn-claro" onClick={() => vivo.current.repetir()}><Icone nome="tocar" />Ver o corte <kbd>R</kbd></button>
+                {!auto && <button className="btn-claro" disabled={travado} onClick={() => cmd(['cena', c.n, 'entrada', 'auto'])}>Voltar à automática</button>}
+              </div>
+              <p className="sub">A automática: as favoritas do par alternando (a 1ª primeiro), nunca três efeitos seguidos nem o mesmo som em dois cortes seguidos. As favoritas se marcam em <a href="#transicoes">Transições</a>.</p>
+            </section>
+            {blocoSom}
+            <section>
+              <h3>Favoritas do par</h3>
+              {favs.length ? <div className="cartoes">{favs.map(cartao)}</div> : <p className="sub">Nenhuma favorita neste par: a automática é o corte seco.</p>}
+            </section>
+            <section>
+              <h3>Outras</h3>
+              <div className="cartoes">{outras.map(cartao)}</div>
+            </section>
+          </>}
+        </section>
+        {video}
+        <aside className="painel lado" data-surge>{comentarios}</aside>
+        {linhaDoTempo([fComs, fCenas, fTransicoes, fFala()])}
+      </div>
+    )
+  }
+
   // ÁUDIO: a voz e a trilha | o vídeo | o mixer e os comentários
   if (etapa === 'audio') {
     const au = pr.audio ?? {}

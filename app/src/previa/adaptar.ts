@@ -3,7 +3,7 @@
  *  já diz tudo: a disposição (onde ficam o insert e o ator), a opção escolhida (as mídias, ou o motion e os campos), o
  *  preset do encaixe (ou o padrão da tabela), os ajustes do criador e os sons. Daqui sai a `Montagem`: as cenas prontas
  *  para desenhar, a sequência dos clipes, a legenda e os sons. Puro: nada de DOM nem de rede. */
-import type { BibliotecaPrevia, CenaApi, MidiaApi, PresetApi, ProjetoApi } from './tipos'
+import type { BibliotecaPrevia, CenaApi, EfeitoTransicao, MidiaApi, PresetApi, ProjetoApi } from './tipos'
 import type { AjusteAtor, ModoAtor } from './ator'
 import type { Divisao } from './divisao'
 import type { AjusteEncaixe, FormatoMotion, MidiaPrevia } from './desenho'
@@ -81,6 +81,8 @@ export type Montagem = {
   sons: SomNoTempo[]
   catalogo: Catalogo
   ganhoPresets: number
+  /** Os cortes com efeito visual (luz, brilho, zoom): o instante do corte na saída e o efeito da transição que vale. */
+  efeitos: { t: number; efeito: EfeitoTransicao }[]
 }
 
 const db = (x: number | undefined) => Math.pow(10, (x ?? 0) / 20)
@@ -313,11 +315,13 @@ export function adaptar(dados: ProjetoApi, bib: BibliotecaPrevia): Montagem {
   })
   // o som da transição de entrada, com o golpe no corte (a escolha da cena: `enriquecimento.entrada_som`)
   const transicoes = new Map((bib.transicoes ?? []).flatMap((x) => [[x.codigo ?? x.id, x], [x.id, x]] as const))
+  const efeitos: Montagem['efeitos'] = []
   apis.forEach((api, i) => {
-    // a transição que vale: a escolhida ou, sem escolha, a favorita do par (o servidor resolve: `efetiva.entrada`)
+    // a transição que vale: a escolhida ou, sem escolha, a automática (o servidor resolve: `efetiva.entrada`)
     const ent = api.efetiva?.entrada !== undefined ? api.efetiva.entrada : api.enriquecimento?.entrada
     const tr = ent ? transicoes.get(ent) : null
     const c = cenas[i]
+    if (i > 0 && c && tr?.efeito && tr.efeito.tipo !== 'seco') efeitos.push({ t: c.ini, efeito: tr.efeito })
     if (!tr?.som || !c) return
     const enr = api.enriquecimento as { entrada_som?: string | null }
     const som = idDe('entrada_som' in enr ? enr.entrada_som : tr.som.som)
@@ -346,7 +350,41 @@ export function adaptar(dados: ProjetoApi, bib: BibliotecaPrevia): Montagem {
     sons,
     catalogo,
     ganhoPresets,
+    efeitos,
   }
+}
+
+// ---------------------------------------------------------------- o efeito das transições no quadro (do 18)
+
+/** O vídeo da luz colorida (do 18: 540×960, 30 fps, VP9 com transparência, 0,433 s; começa `antes` s antes do corte). */
+export const LUZ = { src: '/midia/biblioteca/transicoes/luz.webm', duracao: 0.433 }
+const suave = (u: number) => { const x = Math.min(Math.max(u, 0), 1); return x * x * (3 - 2 * x) }
+/** O envelope de um efeito em volta do corte (o do 18, `transicoes.envelope`): sobe até o corte em `antes` s e desce em
+ *  `depois` s (smoothstep). */
+function envelope(e: EfeitoTransicao, tCorte: number, t: number): number {
+  const antes = e.antes ?? 0, depois = e.depois ?? 0
+  if (t < tCorte) return antes > 0 ? suave((t - (tCorte - antes)) / antes) : 0
+  return depois > 0 ? 1 - suave((t - tCorte) / depois) : 0
+}
+/** O que as transições fazem no instante `t` (o `efeitoNoTempo` do 18, a mesma curva da exportação de lá): a escala e o
+ *  desfoque (0–1) do zoom, o branco do brilho e a luz (o instante dentro do vídeo dela). */
+export type EfeitoNoTempo = { escala: number; desfoque: number; branco: number; luz: number | null }
+export function efeitoNoTempo(efeitos: Montagem['efeitos'], t: number): EfeitoNoTempo {
+  const r: EfeitoNoTempo = { escala: 1, desfoque: 0, branco: 0, luz: null }
+  for (const { t: tc, efeito: e } of efeitos) {
+    const antes = e.antes ?? 0, depois = e.depois ?? 0, forca = e.forca ?? 1
+    if (t < tc - antes - 0.01 || t > tc + Math.max(depois, e.tipo === 'luz' ? LUZ.duracao : 0) + 0.01) continue
+    const k = envelope(e, tc, t)
+    if (e.tipo === 'zoom') {
+      r.escala += 0.22 * forca * k
+      r.desfoque = Math.max(r.desfoque, Math.min(forca * k, 1))
+    } else if (e.tipo === 'brilho') r.branco = Math.max(r.branco, 0.85 * forca * k)
+    else if (e.tipo === 'luz') {
+      const rel = t - (tc - antes)
+      if (rel >= 0 && rel <= LUZ.duracao) r.luz = rel
+    }
+  }
+  return r
 }
 
 /** Os sons de um motion a partir das marcas da página dele (o momento e o instante) e dos sons que o preset declara. */

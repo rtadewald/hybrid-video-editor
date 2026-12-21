@@ -567,16 +567,7 @@ button.link{font-size:inherit;color:var(--acento);text-decoration:underline;text
 /* a direção numa janela */
 .modal.janela-direcao{width:min(980px,calc(92 * var(--vw)));height:min(calc(84 * var(--vh)),900px);max-height:none}
 .janela-direcao .rd-lista{padding-bottom:40px}
-/* a entrada da cena (a transição), no pé da aba Encaixe: uma faixa de miniaturas pequenas */
-.entrada-cena .rotulo{display:flex;align-items:baseline;gap:6px}
-.entradas-faixa{display:grid;grid-auto-flow:column;grid-auto-columns:70px;gap:8px;overflow-x:auto;padding-bottom:4px;scrollbar-width:thin}
-.ent{display:flex;flex-direction:column;gap:5px;font-size:11px;color:var(--cinza);text-align:center}
-.ent-mini{position:relative;display:block;aspect-ratio:9/16;border-radius:10px;overflow:hidden;background:#161616;border:1.5px solid transparent;transition:border-color .2s}
-.ent-mini video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
-.ent.ativo .ent-mini{border-color:var(--acento)}
-.ent.ativo{color:var(--tinta)}
-.ent-nome{line-height:1.2;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
-.ent-nome small{opacity:.7}
+/* o ponto da transição de entrada na faixa das cenas */
 .f-cenas .seg.com-entrada::before{content:"";position:absolute;left:-3px;top:50%;width:6px;height:6px;margin-top:-3px;border-radius:3px;background:var(--acento);box-shadow:0 0 0 2px var(--painel)}
 /* Inserts, arranjo "embaixo": o atual (a linha do tempo embaixo do vídeo e da cena) sem a coluna dos comentários (gaveta) */
 .editor.e-inserts.embaixo{grid-template-columns:var(--w-video) minmax(0,1fr)}
@@ -637,14 +628,6 @@ button.link{font-size:inherit;color:var(--acento);text-decoration:underline;text
 .cc-quadro i{position:absolute;inset:34% 16%;border-radius:8px;background:linear-gradient(135deg,var(--acento),#f0b48a);transition:inset .6s cubic-bezier(.22,1,.36,1),border-radius .6s}
 .cartao-cheio:hover .cc-quadro i,.cartao-cheio.ativo .cc-quadro i{inset:0;border-radius:0}
 .linha-ctl .zerar{background:var(--painel)}
-.entradas-faixa{grid-auto-columns:62px}
-.ent-mini{transition:border-color .25s,transform .4s cubic-bezier(.22,1,.36,1)}
-.ent:hover .ent-mini{transform:translateY(-3px)}
-.ent-som{position:absolute;right:4px;top:4px;width:16px;height:16px;border-radius:8px;background:rgba(0,0,0,.55);color:#fff;font-size:9px;line-height:16px;text-align:center;font-style:normal}
-.entrada-cena .rotulo{display:flex;align-items:center;gap:6px}
-.mini-tocar{width:22px;height:22px;border-radius:11px;display:grid;place-items:center;background:var(--linha);color:var(--cinza);transition:color .2s,transform .2s}
-.mini-tocar:hover{color:var(--acento);transform:scale(1.1)}
-.mini-tocar .ic{width:9px;height:9px}
 .sons-cena{position:relative}
 .sons-cena .escolher-som{position:absolute;left:0;right:0;bottom:calc(100% + 8px);z-index:30;max-height:320px;background:var(--painel);backdrop-filter:blur(30px);box-shadow:0 20px 50px rgba(0,0,0,.3);animation:cg-entra .35s cubic-bezier(.22,1,.36,1)}
 .lado-ator{position:relative;display:grid;grid-template-columns:repeat(3,1fr);height:58px;border-radius:12px;background:var(--linha);overflow:hidden}
@@ -684,7 +667,8 @@ button.link{font-size:inherit;color:var(--acento);text-decoration:underline;text
 .ator-acoes{display:flex;gap:10px;align-items:center}
 .ator-acoes .btn-claro{display:inline-flex;align-items:center;gap:6px}
 .ator-acoes .ic{width:12px;height:12px}
-/* as três faixas da cena: o cabeçalho (a cena e a direção dela), o meio (a mídia | o encaixe | o caso), o pé (entrada e sons) */
+/* as três faixas da cena: o cabeçalho (a cena e a direção dela), o meio (a mídia | o encaixe | o caso), o pé (os sons do
+   preset, só quando há: a transição de entrada é da etapa Transições) */
 .cena-grade{flex:1;min-height:0;display:grid;grid-template-columns:minmax(240px,.75fr) minmax(0,1.9fr);grid-template-rows:auto auto minmax(0,1fr) auto;grid-template-areas:"cab cab" "encaixe midia" "encaixe caso" "pe pe";column-gap:22px;row-gap:18px}
 .cena-grade.caso-ator{grid-template-columns:minmax(240px,.75fr) minmax(0,1.9fr);grid-template-areas:"cab cab" "encaixe caso" "pe pe"}
 .cg-cab{grid-area:cab;display:flex;align-items:center;gap:16px;min-width:0}
@@ -701,7 +685,7 @@ button.link{font-size:inherit;color:var(--acento);text-decoration:underline;text
 .cg-encaixe{grid-area:encaixe;padding:0 22px 0 0;border-right:1px solid rgba(127,127,127,.13)}
 .caso-ator .cg-encaixe{padding-left:0;border-left:0}
 .cg-insert{grid-area:caso}
-.cg-pe{grid-area:pe;display:grid;grid-template-columns:minmax(0,1fr) minmax(200px,.42fr);gap:28px;align-items:end;padding-top:14px;border-top:1px solid rgba(127,127,127,.13)}
+.cg-pe{grid-area:pe;display:grid;grid-template-columns:minmax(0,1fr);gap:28px;align-items:end;padding-top:12px;border-top:1px solid rgba(127,127,127,.13)}
 .cg-pe .sons-cena{align-self:stretch}
 /* a direção da cena, em linha: [Disposição: o que aparece] e a fala */
 .dir-cena{flex:1;min-width:0;display:grid;grid-template-columns:auto minmax(0,1fr);column-gap:6px;row-gap:2px;align-items:baseline}
@@ -726,7 +710,6 @@ button.link{font-size:inherit;color:var(--acento);text-decoration:underline;text
 .dir-texto b{margin-left:1px}
 /* o caso cresce com a altura do painel: os cartões de preset e a prévia do motion */
 .cg-insert{container-type:size}
-.entrada-cena .rotulo{justify-content:flex-start}
 /* o ajuste do insert, na coluna do encaixe: o zoom inteiro e as posições lado a lado */
 .linha-ctl{flex:none;display:grid;grid-template-columns:1fr 1fr 28px;gap:10px 14px;align-items:end;padding:12px 14px;border-radius:16px;background:var(--linha);animation:cg-entra .5s cubic-bezier(.22,1,.36,1)}
 .linha-ctl .lc-titulo{grid-column:1/-1;font-size:11px;letter-spacing:.4px;text-transform:uppercase;color:var(--cinza);margin-bottom:-4px}
@@ -740,12 +723,10 @@ button.link{font-size:inherit;color:var(--acento);text-decoration:underline;text
 .cg-insert .bloco-presets{flex:1;min-height:0;display:flex;flex-direction:column}
 .cg-insert .grade-cabe{flex:1;min-height:0;align-content:start;justify-content:start;overflow-x:hidden;overflow-y:auto;scrollbar-width:thin}
 .cg-insert .grade-cabe .preset b,.cartao-cheio b{font-size:11px}
-/* painel baixo (tela pequena, ou o layout embaixo): a entrada encolhe (o nome no título) e a fala sai do cabeçalho */
+/* painel baixo (tela pequena, ou o layout embaixo): a fala sai do cabeçalho */
 .cena-grade{container:cena/size}
 .cg-encaixe{scrollbar-width:thin}
 @container cena (max-height:600px){
-  .entradas-faixa{grid-auto-columns:38px}
-  .ent-nome{display:none}
   .dir-fala{display:none}
   .cg-pe{padding-top:10px}
   .cena-grade{row-gap:12px}
@@ -762,10 +743,6 @@ button.link{font-size:inherit;color:var(--acento);text-decoration:underline;text
   .cg-pe{grid-template-columns:minmax(0,1fr)}
   .cg-cab .dir-cena{display:none}
 }
-/* a faixa de entradas cabe na largura (os cartões encolhem) */
-.entradas-faixa{grid-auto-flow:row;overflow:visible}
-.entradas-faixa .ent{min-width:0}
-.ent-nome{overflow:hidden;text-overflow:ellipsis}
 /* o motion: a prévia não passa de 40% da largura da área */
 .mc-previa{height:min(330px,calc(100cqh - 10px),70cqw)}
 /* só o ator: os jeitos de pôr um insert, grandes e animados */

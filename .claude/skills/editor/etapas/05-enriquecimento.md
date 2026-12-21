@@ -43,12 +43,19 @@ low and only now and then. The presets already bring their own sounds: don't dou
 
 ## Entrances (transitions)
 
-`ed <slug> cena N entrada TRA-…|-|padrao` (`-` = corte seco; `padrao` = none chosen: the pair's default, the 1st favorite in
-Transições for the previous disposition's group → this one's, e.g. Full ator → Tela dividida = `TRA-02`; the list:
-`/api/transicoes`, the pairs: `/api/transicoes/pares`). A scene with no choice already gets the pair's default. Use them to give weight to a moment
-(the turning point) or a sound on a cut that enters silent (`TRA-02` corte com câmera, `TRA-07` corte com clique);
-three effects in a row tire: keep the middle one dry. ⏳ not in the 24 yet: the entrances are saved but the preview and
-the export don't draw or play them (spec §8.5); tell the creator at delivery that they aren't visible yet.
+`ed <slug> cena N entrada TRA-…|-|auto` (`-` = corte seco; `auto` = none chosen: the automatic one; the list:
+`/api/transicoes`, the pairs: `/api/transicoes/pares`). A scene with no choice already gets the **automatic** transition
+(`motor/biblioteca.py` `transicoes_automaticas`, the 18's algorithm without the dice): the favorites of the cut's group
+pair in Transições (Full ator / Tela dividida / Tela cheia, previous disposition → this one), the pair's automatic cuts
+alternating between them (1st, 2nd, 1st…); never three visual effects (luz, brilho, zoom) in a row (the third becomes the
+pair's dry favorite or the corte seco); never the same transition with sound on two cuts in a row. A choice (anyone's)
+counts in that sequence but never changes. `ed <slug> transicoes` lists every cut with its transition and who chose it
+(or "automática"). `ed <slug> transicoes auto` writes the automatic one into the cuts nobody chose (author claude;
+`refazer` also redoes Claude's own; the creator's only with `--a-pedido`) — only to freeze them; usually leave them
+automatic. Choose by hand only to give weight to a moment (the turning point) or to silence a cut; the sound of the
+transition: `cena N som transicao SOM-…|-|padrao`. The creator does the same in the Editor's stage **04 Transições**
+(the cut under the needle, the pair's favorites and the others, the sound, R plays the cut). The preview and the export
+draw the effects (luz colorida, brilho branco, zoom com desfoque, the 18's curves) and play the sounds.
 
 ## Decoration
 

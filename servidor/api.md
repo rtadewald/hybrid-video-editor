@@ -30,7 +30,7 @@ chama os mesmos comandos do `ed` (`motor/comandos.py`) e avisa a interface das m
  "clipes": [{"fonte": "f1", "inicio": 0.0, "fim": 2.49, "ini": 0.0, "fim_saida": 2.49}],
  "fontes": {"f1": {"proxy": "/midia/projetos/skydive/midia/proxy/f1.mp4", "original": "/midia/…/midia/bruto.mp4", "rosto": "/midia/…/rosto/f1.json", "largura": 1080, "altura": 1920, "duracao": 37.4}},
  "palavras": [{"id": "w00000", "texto": "E", "ini": 0.1, "fim": 0.2}],
- "cenas": [{"n": 1, …a cena de cenas.json…, "efetiva": {…projeto.efetiva(cena)…}, "ini": 0.0, "fim": 4.1,
+ "cenas": [{"n": 1, …a cena de cenas.json…, "efetiva": {…projeto.efetiva(cena)…, "entrada": TRA-… ou null (corte seco), "entrada_do_par": true se é a automática, "entrada_familia", "entrada_autor"}, "ini": 0.0, "fim": 4.1,
             "fala": "…", "opcoes_info": [{"midias": [{codigo, nome, tipo, formato, duracao, largura, altura, recorte, exportacao, miniatura, url}], "motion": {codigo, nome, previa}|null}],
             "encaixe_linha": {"padrao": "PRE-07", "permitidos": ["PRE-07", …]} | null}],
  "versoes": [1, 2], "historico": 42, "trava": null}
@@ -64,7 +64,7 @@ chama os mesmos comandos do `ed` (`motor/comandos.py`) e avisa a interface das m
 | `GET /api/banco/<código>/tira` | `{url}`: a tira de 24 quadros do vídeo (o fundo da linha do tempo dos trechos), feita uma vez em `tira.jpg` |
 | `GET /api/presets` | `[{codigo, id, nome, descricao, formato, receita, aprovado, previa, fontes, formatos, referencia}]` (`referencia`: o trecho no vídeo da referência, `{url, inicio, fim}`, quando ela está no 24) |
 | `PATCH /api/presets/<PRE-…>` | `{nome?, aprovado?, sons?}` (os sons por momento da receita); devolve o preset |
-| `GET /api/transicoes/pares` | `{pares, ordem, familias, refs}`: os pares de situações das referências (do 18), as favoritas por grupo (`familia:<ator|dividida|cheia>><…>`; a 1ª é o padrão do par), o grupo de cada disposição e as referências com vídeo aqui |
+| `GET /api/transicoes/pares` | `{pares, ordem, familias, refs}`: os pares de situações das referências (do 18), as favoritas por grupo (`familia:<ator|dividida|cheia>><…>`; os cortes sem escolha alternam entre elas: `biblioteca.transicoes_automaticas`), o grupo de cada disposição e as referências com vídeo aqui |
 | `PUT /api/transicoes/ordem/<familia:de>para>` | `{ids, favoritas}` (até 2) |
 | `GET /api/motions` | `[{codigo, id, nome, descricao, previa, campos, html}]` |
 | `GET /api/transicoes` · `/api/sons` · `/api/trilhas` · `/api/luts` | `[{codigo, id, nome, …, url}]` (as LUTs não têm código: `codigo: null`) |

@@ -109,10 +109,73 @@ FAMILIA = {'full-ator': 'ator', 'dividida-50-50': 'dividida', 'dividida-70-30': 
 
 
 def transicao_do_par(de: str, para: str, registro: dict | None = None) -> str | None:
-    """O código da transição que um corte de `de` para `para` (as disposições) recebe sem escolha: a 1ª favorita do grupo
-    (`familia:<de>><para>` em `transicoes/ordem.json`); sem favorita, o corte seco (None)."""
-    o = (ler_json(BIBLIOTECA / 'transicoes' / 'ordem.json', {}) or {}).get(f'familia:{FAMILIA.get(de, "ator")}>{FAMILIA.get(para, "ator")}')
-    tid = o['ids'][0] if o and o.get('favoritas', 0) > 0 and o.get('ids') else None
+    """O código da 1ª favorita do grupo do par (`familia:<de>><para>` em `transicoes/ordem.json`); sem favorita, o corte
+    seco (None). É o 1º corte de um par nas transições automáticas (`transicoes_automaticas`)."""
+    return transicoes_automaticas([(de, para, None)], registro)[0]
+
+
+# ---------------------------------------------------------------- as transições automáticas (do 18: transicoes.variar)
+
+def familia_do_par(de: str, para: str) -> str:
+    """A chave do grupo de um corte em `transicoes/ordem.json`: `familia:<grupo de onde sai>><grupo para onde vai>`."""
+    return f'familia:{FAMILIA.get(de, "ator")}>{FAMILIA.get(para, "ator")}'
+
+
+def _ordem_das_transicoes() -> dict:
+    """A ordem e as favoritas de cada par (`transicoes/ordem.json`, da página Transições)."""
+    return ler_json(BIBLIOTECA / 'transicoes' / 'ordem.json', {}) or {}
+
+
+def _transicoes_da_biblioteca() -> dict[str, dict]:
+    """id → o JSON de cada transição (o efeito e o som), para saber quais têm efeito visual."""
+    out = {}
+    for f in (BIBLIOTECA / 'transicoes').glob('*.json'):
+        d = ler_json(f, {}) or {}
+        if 'efeito' in d:
+            out[f.stem] = d
+    return out
+
+
+def transicoes_automaticas(cortes: list[tuple[str, str, str | None]], registro: dict | None = None,
+                           ordem: dict | None = None, info: dict[str, dict] | None = None) -> list[str | None]:
+    """A transição de cada corte do vídeo, em ordem: a escolhida (o 3º item do corte, um código TRA-…) ou, sem escolha
+    (None), a automática. Cada corte é (disposição de onde sai, disposição para onde vai, escolha). Devolve o código ou
+    None (corte seco).
+
+    O algoritmo é o do 18 (`transicoes.variar` e o padrão do par), sem sorteio, para a prévia e o MP4 saírem iguais:
+    - **o par manda**: as favoritas do grupo do corte (Full ator, Tela dividida, Tela cheia; `familia:de>para` em
+      `transicoes/ordem.json`), que a página Transições ordena pela frequência nas referências (a 1ª é a mais comum no
+      par; a 2ª, a mais comum com efeito ou som) e o criador ajusta pela estrela;
+    - **meio a meio**: os cortes automáticos do mesmo par alternam entre as favoritas (o 1º leva a 1ª, o 2º a 2ª…; o
+      "Variar favoritas" do 18, que sorteava);
+    - **nunca três efeitos seguidos** (do 18): depois de dois cortes com efeito visual (luz, brilho, zoom), o terceiro
+      vira a 1ª favorita seca do par, ou o corte seco; a escolha de alguém conta na sequência, mas nunca muda;
+    - **não repetir o mesmo som** em dois cortes seguidos: se a do par é a mesma transição com som do corte anterior,
+      vai a outra favorita (novo no 24: as favoritas de grupos diferentes podiam coincidir, a câmera duas vezes)."""
     registro = codigos() if registro is None else registro
-    cod = next((k for k, v in registro.items() if v.get('tipo') == 'transicao' and v.get('id') == tid), None)
-    return None if not cod or tid == 'corte-seco' else cod
+    ordem = _ordem_das_transicoes() if ordem is None else ordem
+    info = _transicoes_da_biblioteca() if info is None else info
+    cod_de = {v['id']: k for k, v in registro.items() if v.get('tipo') == 'transicao'}
+    id_de = {k: v['id'] for k, v in registro.items() if v.get('tipo') == 'transicao'}
+    efeito = lambda tid: ((info.get(tid) or {}).get('efeito') or {}).get('tipo', 'seco') != 'seco'  # noqa: E731
+    com_som = lambda tid: bool((info.get(tid) or {}).get('som'))  # noqa: E731
+    vezes: dict[str, int] = {}
+    seguidos, anterior, out = 0, None, []
+    for de, para, escolha in cortes:
+        if escolha:
+            tid = id_de.get(escolha, escolha)
+        else:
+            k = familia_do_par(de, para)
+            o = ordem.get(k) or {}
+            favs = [x for x in (o.get('ids') or [])[:o.get('favoritas', 0)] if x in cod_de]
+            n = vezes.get(k, 0)
+            vezes[k] = n + 1
+            tid = favs[n % len(favs)] if favs else 'corte-seco'
+            if tid == anterior and com_som(tid) and len(favs) > 1:
+                tid = favs[(n + 1) % len(favs)]
+            if seguidos >= 2 and efeito(tid):
+                tid = next((x for x in favs if not efeito(x)), 'corte-seco')
+        seguidos = seguidos + 1 if efeito(tid) else 0
+        anterior = tid
+        out.append(None if tid == 'corte-seco' else (escolha if escolha and escolha in id_de else cod_de.get(tid)))
+    return out
