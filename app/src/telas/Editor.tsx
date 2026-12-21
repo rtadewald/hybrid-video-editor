@@ -471,7 +471,6 @@ export default function Editor({ slug }: { slug?: string | null }) {
   )
 
   // o controle do vídeo: nas etapas com a linha do tempo horizontal ele fica em cima dela, de ponta a ponta (como no 19)
-  const temLinha = !['pre', 'direcao'].includes(etapa)
   // o controle do vídeo, como no 19: « cena · ‹ quadro · tocar · quadro › · cena », o tempo com décimos e a velocidade.
   // Nas etapas com a linha do tempo horizontal ele divide a barra dela com os atalhos e o zoom (uma linha só)
   const transporte = <>
@@ -484,13 +483,7 @@ export default function Editor({ slug }: { slug?: string | null }) {
     <button className="passo" title="Próxima cena (⇧→)" onClick={() => vivo.current.passo(1, true)}><Icone nome="cena-prox" /></button>
     <span className="relogio">{decimos(t)} <small>/ {decimos(duracao)}</small></span>
   </>
-  const velocidade = <>
-    <span className="vels">
-      {[0.5, 1, 1.5, 2].map((v) => <button key={v} className={vel === v ? 'ativa' : ''} title={`Velocidade ${String(v).replace('.', ',')}×`} onClick={() => setVel(v)}>{String(v).replace('.', ',')}×</button>)}
-    </span>
-  </>
   const telaCheia = <button className="icone-btn sem-fundo btn-cheia" title="Tela cheia (F)" onClick={() => vivo.current.telaCheia()}><Icone nome="cheia" /></button>
-  const controleVideo = <div className="controle">{transporte}{velocidade}{telaCheia}</div>
   const video = (
     <section className={`p-video${cheia ? ' cheia' : ''}`} data-surge>
       <div className="quadro" ref={quadro}>
@@ -502,9 +495,14 @@ export default function Editor({ slug }: { slug?: string | null }) {
         <button className={`sobre-tocar${tocando ? ' tocando' : ''}`} aria-label={tocando ? 'Pausar' : 'Tocar'} title="Tocar (Espaço)" onClick={() => vivo.current.alternar()}>
           {tocando ? <span className="pausa"><i /><i /></span> : <Icone nome="tocar" />}
         </button>
-        <button className="sobre-cheia" title={cheia ? 'Sair da tela cheia (Esc)' : 'Tela cheia (F)'} onClick={() => vivo.current.telaCheia()}><Icone nome="cheia" /></button>
       </div>
-      {!temLinha && controleVideo}
+      {/* a barra do vídeo, logo abaixo dele: o transporte, a velocidade (clique alterna) e a tela cheia */}
+      {!cheia && <div className="controle compacto">
+        {transporte}
+        <span className="estica" />
+        <button className="vel-ciclo" title="Velocidade (clique alterna)" onClick={() => setVel([0.5, 1, 1.5, 2][([0.5, 1, 1.5, 2].indexOf(vel) + 1) % 4])}>{String(vel).replace('.', ',')}×</button>
+        {telaCheia}
+      </div>}
       {pj.erro && <p className="aviso" onClick={pj.limparErro}>{pj.erro}</p>}
     </section>
   )
@@ -608,10 +606,6 @@ export default function Editor({ slug }: { slug?: string | null }) {
   // a linha do tempo horizontal (Inserts, Transições, Áudio, Legenda): os atalhos em cima e as faixas da etapa
   const linhaDoTempo = (faixas: Faixa[]) => (
     <section className="painel p-tempo" data-surge style={{ '--n': faixas.length } as React.CSSProperties}>
-      <div className="linha-barra">
-        <span className="transporte">{transporte}{velocidade}{telaCheia}</span>
-        <span className="estica" />
-        <button className="btn-atalhos" title="Ver os atalhos" onClick={() => setVerAtalhos(true)}>Atalhos</button>
         {verAtalhos && createPortal(
           <div className="janela-fundo" onMouseDown={() => setVerAtalhos(false)}>
             <div className="janela-atalhos painel" onMouseDown={(e) => e.stopPropagation()}>
@@ -619,13 +613,15 @@ export default function Editor({ slug }: { slug?: string | null }) {
               <ul>{ATALHOS[etapa].map(([k, a]) => <li key={k}><span>{a}</span><kbd>{k}</kbd></li>)}</ul>
             </div>
           </div>, document.body)}
-        <div className="zoom-tempo">
-          <button title="Menos zoom" onClick={() => setZoom(Math.max(ajustado, pps / 1.6))}>−</button>
-          <button title="Ajustar à largura" className={pps <= ajustado + 1e-6 ? 'ativo' : ''} onClick={() => setZoom(ajustado)}>Inteira</button>
-          <button title="Mais zoom" onClick={() => setZoom(Math.min(200, pps * 1.6))}>+</button>
-        </div>
-      </div>
-      <div className="rotulos">{faixas.map(([f]) => <span key={f}>{f}</span>)}</div>
+      <div className="rotulos">
+        {/* no canto, acima dos rótulos: o zoom (−, ajustar, +) e os atalhos */}
+        <span className="canto-tempo">
+          <button title="Menos zoom (⌘−)" onClick={() => setZoom(Math.max(ajustado, pps / 1.6))}>−</button>
+          <button title="Ajustar à largura (⌘0)" className={pps <= ajustado + 1e-6 ? 'ativo' : ''} onClick={() => setZoom(ajustado)}>⇔</button>
+          <button title="Mais zoom (⌘+)" onClick={() => setZoom(Math.min(200, pps * 1.6))}>+</button>
+          <button title="Atalhos" onClick={() => setVerAtalhos(true)}>?</button>
+        </span>
+{faixas.map(([f]) => <span key={f}>{f}</span>)}</div>
       <div className="pista-rolo" ref={refRolo}>
       <div className="pista" onClick={buscar} style={{ width: largura }}>
         <div className="regua">{marcas.map((m) => <span key={m} style={{ left: pct(m) }}>{tempo(m)}</span>)}<span className="fim">{tempo(duracao)}</span></div>
@@ -837,7 +833,7 @@ export default function Editor({ slug }: { slug?: string | null }) {
         {topo}
         {video}
         <section className="painel p-cena" data-surge>
-          {tituloCena() ?? <header className="cena-topo"><h2 className="titulo-cena">Inserts</h2><span className="meta">sem cenas ainda</span></header>}
+          {!atual && <header className="cena-topo"><h2 className="titulo-cena">Inserts</h2><span className="meta">sem cenas ainda</span></header>}
           <div className="colunas duas">
             {colunas.map(([rot, corpo]) => <div key={rot} className="coluna"><h3>{rot}</h3><div className="coluna-corpo">{corpo}</div></div>)}
           </div>
