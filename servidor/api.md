@@ -54,6 +54,10 @@ chama os mesmos comandos do `ed` (`motor/comandos.py`) e avisa a interface das m
 | `GET /api/catalogo` | o `motor/catalogo.json` |
 | `GET /api/encaixe` / `PUT /api/encaixe` | a tabela de encaixe (`biblioteca/encaixe.json`, ver `motor/encaixe.py`): `{criterio, linhas: [{disposicao, formato_midia, quantas, permitidos, padrao}]}`; o PUT manda a tabela inteira (`{linhas}`), conferida (422 com o que está errado) |
 | `GET /api/banco` | `[{codigo, id, nome, descricao, tipo, formato, duracao, largura, altura, tags, miniatura, url, pai, estado, usado_em, criado_em}]` (`estado`: o do item.json, hoje só `aprovado`, senão `usado` se aparece em alguma cena, senão `null`; `usado_em`: `[{projeto, cena}]`; trecho: `pai` e a `url` com `#t=ini,fim`) |
+| `POST /api/banco/apagar` | `{codigos: [BAN-…]}` → `{apagados, recusados: [{codigo, motivo}]}`: para a Lixeira (o código fica no registro, para restaurar); recusa a que alguma cena usa; um vídeo leva os trechos junto |
+| `POST /api/banco/<código>/trechos` | `{inicio, fim, nome?}` (s do vídeo; mínimo 0,2 s) → um trecho novo, com as tags do pai e o próximo código (`BAN-074.15`) |
+| `PATCH /api/banco/<código>` | `{nome?, inicio?, fim?}`: o nome de uma mídia; num trecho, o intervalo (refaz a miniatura) |
+| `GET /api/banco/<código>/tira` | `{url}`: a tira de 24 quadros do vídeo (o fundo da linha do tempo dos trechos), feita uma vez em `tira.jpg` |
 | `GET /api/presets` | `[{codigo, id, nome, descricao, formato, receita, aprovado, previa}]` |
 | `GET /api/motions` | `[{codigo, id, nome, descricao, previa, campos, html}]` |
 | `GET /api/transicoes` · `/api/sons` · `/api/trilhas` · `/api/luts` | `[{codigo, id, nome, …, url}]` (as LUTs não têm código: `codigo: null`) |

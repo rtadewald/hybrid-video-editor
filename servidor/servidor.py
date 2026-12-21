@@ -660,6 +660,115 @@ def para_lixeira(caminho: Path, tipo: str, nome: str) -> dict:
     return meta
 
 
+def apagar_do_banco(corpo: dict) -> dict:
+    """Manda mídias do banco para a lixeira (`{codigos: [BAN-…]}`). Recusa a que alguma cena usa; um vídeo pai leva os
+    trechos junto (eles tocam o arquivo dele), e é recusado se algum trecho estiver em uso. O código fica no registro,
+    para o Restaurar da Lixeira trazê-la de volta com o mesmo código."""
+    codigos = corpo.get('codigos')
+    if not isinstance(codigos, list) or not codigos:
+        raise Recusa('Mande {"codigos": ["BAN-…", …]}.')
+    reg, usos, pasta = biblioteca.codigos(), usos_do_banco(), BIBLIOTECA / 'banco'
+    por_id = {v['id']: k for k, v in reg.items() if v.get('tipo') in ('midia', 'trecho')}
+    filhos: dict[str, list[str]] = {}
+    for d in pasta.iterdir():
+        pai = (ler_json(d / 'item.json', {}) or {}).get('pai') if (d / 'item.json').is_file() else None
+        if pai:
+            filhos.setdefault(pai, []).append(d.name)
+    apagados, recusados = [], []
+    for c in dict.fromkeys(codigos):
+        r = reg.get(c)
+        if not r or r.get('tipo') not in ('midia', 'trecho') or not (pasta / r['id'] / 'item.json').is_file():
+            recusados.append({'codigo': c, 'motivo': 'não está no banco'})
+            continue
+        junto = [r['id'], *filhos.get(r['id'], [])]
+        em_uso = [f'{por_id.get(i, i)} em {u["projeto"]} (cena {u["cena"]})' for i in junto for u in usos.get(por_id.get(i, ''), [])]
+        if em_uso:
+            recusados.append({'codigo': c, 'motivo': 'em uso: ' + ', '.join(em_uso[:3])})
+            continue
+        for i in junto:
+            if (pasta / i).is_dir():
+                nome = (ler_json(pasta / i / 'item.json', {}) or {}).get('nome') or i
+                para_lixeira(pasta / i, 'midia', f'{por_id.get(i, i)} · {nome}')
+                apagados.append(por_id.get(i, i))
+    return {'apagados': apagados, 'recusados': recusados}
+
+
+# os trechos de um vídeo do banco (do 18/19: banco.criar_trecho / editar_trecho / tira): sem arquivo próprio, tocam o
+# original do pai entre `inicio` e `fim`; cada um ganha o código do pai com um sufixo (BAN-074.15)
+MIN_TRECHO = 0.2
+
+
+def _item_do_banco(codigo: str) -> tuple[str, dict]:
+    r = biblioteca.codigos().get(codigo)
+    m = ler_json(BIBLIOTECA / 'banco' / r['id'] / 'item.json') if r and r.get('tipo') in ('midia', 'trecho') else None
+    if not m:
+        raise Erro(f'{codigo} não está no banco', 404)
+    return r['id'], m
+
+
+def _miniatura_trecho(tid: str, pai: dict, ini: float, fim: float) -> None:
+    ffmpeg('-ss', f'{(ini + fim) / 2:.3f}', '-i', str(BIBLIOTECA / 'banco' / pai['id'] / (pai.get('proxy') or pai['arquivo'])),
+           '-frames:v', '1', '-vf', 'scale=-2:360', '-q:v', '4', str(BIBLIOTECA / 'banco' / tid / 'miniatura.jpg'))
+
+
+def _intervalo(pai: dict, corpo: dict, atual: dict | None = None) -> tuple[float, float]:
+    ini = round(max(float(corpo.get('inicio', (atual or {}).get('inicio', 0))), 0.0), 3)
+    fim = round(min(float(corpo.get('fim', (atual or {}).get('fim', 0))), float(pai.get('duracao') or 0)), 3)
+    if fim - ini < MIN_TRECHO:
+        raise Recusa(f'Trecho curto demais (mínimo {MIN_TRECHO} s; o vídeo tem {pai.get("duracao")} s).')
+    return ini, fim
+
+
+def criar_trecho(codigo: str, corpo: dict) -> dict:
+    """`{inicio, fim, nome?}` (s do vídeo): um trecho novo do vídeo `codigo`, com as tags do pai e o próximo código."""
+    pid, pai = _item_do_banco(codigo)
+    if pai.get('pai') or pai.get('tipo') != 'video':
+        raise Recusa('Só um vídeo original do banco tem trechos.')
+    ini, fim = _intervalo(pai, corpo)
+    reg = dict(biblioteca.codigos())
+    sub = max([int(k.rsplit('.', 1)[1]) for k in reg if k.startswith(codigo + '.') and k.rsplit('.', 1)[1].isdigit()] or [0]) + 1
+    tid = uuid.uuid4().hex[:10]
+    nome = str(corpo.get('nome') or '').strip()[:200] or f'{pai.get("nome") or codigo} · trecho {sub}'
+    gravar_json(BIBLIOTECA / 'banco' / tid / 'item.json', {'id': tid, 'pai': pid, 'inicio': ini, 'fim': fim, 'nome': nome,
+                                                           'tags': pai.get('tags') or [], 'criado_em': datetime.now().isoformat(timespec='seconds')})
+    _miniatura_trecho(tid, pai, ini, fim)
+    reg[f'{codigo}.{sub}'] = {'tipo': 'trecho', 'id': tid, 'pai': pid}
+    gravar_json(BIBLIOTECA / 'codigos.json', reg)
+    biblioteca.codigos.cache_clear()
+    return {'codigo': f'{codigo}.{sub}', 'id': tid, 'nome': nome, 'inicio': ini, 'fim': fim}
+
+
+def editar_midia(codigo: str, corpo: dict) -> dict:
+    """`{nome?, inicio?, fim?}`: o nome de uma mídia; num trecho, também o intervalo (e a miniatura, no meio dele)."""
+    i, m = _item_do_banco(codigo)
+    if 'nome' in corpo:
+        nome = str(corpo.get('nome') or '').strip()[:200]
+        if not nome:
+            raise Recusa('O nome não pode ficar vazio.')
+        m['nome'] = nome
+    if 'inicio' in corpo or 'fim' in corpo:
+        if not m.get('pai'):
+            raise Recusa('Só um trecho tem início e fim.')
+        pai = ler_json(BIBLIOTECA / 'banco' / m['pai'] / 'item.json', {}) or {}
+        m['inicio'], m['fim'] = _intervalo(pai, corpo, m)
+        _miniatura_trecho(i, pai, m['inicio'], m['fim'])
+    gravar_json(BIBLIOTECA / 'banco' / i / 'item.json', m)
+    return {'codigo': codigo, 'id': i, 'nome': m.get('nome'), 'inicio': m.get('inicio'), 'fim': m.get('fim')}
+
+
+def tira_do_banco(codigo: str) -> dict:
+    """A tira de quadros de um vídeo (24 quadros numa linha), o fundo da linha do tempo dos trechos; feita uma vez."""
+    i, m = _item_do_banco(codigo)
+    if m.get('tipo') != 'video' or m.get('pai'):
+        raise Recusa('Só um vídeo original tem a tira de quadros.')
+    alvo = BIBLIOTECA / 'banco' / i / 'tira.jpg'
+    if not alvo.exists():
+        dur = max(float(m.get('duracao') or 1.0), 0.1)
+        ffmpeg('-i', str(BIBLIOTECA / 'banco' / i / (m.get('proxy') or m['arquivo'])), '-vf', f'fps={24 / dur:.6f},scale=-2:90,tile=24x1',
+               '-frames:v', '1', '-q:v', '5', str(alvo))
+    return {'url': url(alvo)}
+
+
 def lixeira() -> list[dict]:
     return sorted((ler_json(f) for f in LIXEIRA.glob('*.json')), key=lambda x: x.get('apagado_em', ''), reverse=True)
 
@@ -805,6 +914,10 @@ rota('GET', '/api/catalogo')(lambda h: catalogo())
 rota('GET', '/api/encaixe')(lambda h: encaixe.tabela())
 rota('PUT', '/api/encaixe')(lambda h: gravar_encaixe(h.corpo()))
 rota('GET', '/api/banco')(lambda h: banco())
+rota('POST', '/api/banco/apagar')(lambda h: apagar_do_banco(h.corpo()))
+rota('PATCH', f'/api/banco/{S}')(lambda h, c: editar_midia(c, h.corpo()))
+rota('POST', f'/api/banco/{S}/trechos')(lambda h, c: criar_trecho(c, h.corpo()))
+rota('GET', f'/api/banco/{S}/tira')(lambda h, c: tira_do_banco(c))
 rota('GET', '/api/presets')(lambda h: presets())
 rota('GET', '/api/motions')(lambda h: motions())
 rota('GET', '/api/transicoes')(lambda h: transicoes())
