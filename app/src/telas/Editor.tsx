@@ -63,6 +63,76 @@ type Faixa = [string, React.ReactNode, string?]
 type AjusteVivo = { n: number; ajustes: Record<string, unknown> }
 type CfgSlider = { min: number; max: number; passo?: number; de: number; gravar: (v: number) => void; mostrar?: (v: number) => string; vivo?: (v: number) => AjusteVivo }
 
+/** O ajuste arrastado, fora do estado do Editor: só a prévia o ouve. Arrastar redesenhava o Editor inteiro a cada passo
+ *  (numa VSL de 500 cenas, ~60 ms cada); agora mexe só o controle e, no máximo uma vez por quadro, a prévia. */
+type CanalVivo = ReturnType<typeof canalVivo>
+function canalVivo() {
+  let atual: AjusteVivo | null = null
+  let prox: AjusteVivo | null = null
+  let pedido = false
+  const ouvintes = new Set<(x: AjusteVivo | null) => void>()
+  const avisar = () => ouvintes.forEach((f) => f(atual))
+  return {
+    atual: () => atual,
+    /** arrastando: vale no próximo quadro */
+    por(x: AjusteVivo) { prox = x; if (pedido) return; pedido = true; requestAnimationFrame(() => { pedido = false; atual = prox; avisar() }) },
+    /** agora (soltar, desfazer) */
+    agora(x: AjusteVivo | null) { prox = x; atual = x; avisar() },
+    ouvir(f: (x: AjusteVivo | null) => void) { ouvintes.add(f); return () => { ouvintes.delete(f) } },
+  }
+}
+
+/** A prévia com o ajuste arrastado já aplicado na cena (só ela muda; o resto do projeto é o mesmo objeto). */
+function PreviaViva({ canal, dados, ...resto }: { canal: CanalVivo } & React.ComponentProps<typeof Previa>) {
+  const [aj, setAj] = useState(canal.atual)
+  useEffect(() => canal.ouvir(setAj), [canal])
+  const d = useMemo(() => {
+    if (!aj) return dados
+    const cenas = dados.cenas.map((c) => {
+      if (c.n !== aj.n) return c
+      const enc = (c.encaixe ?? {}) as { ajustes?: Record<string, unknown> }
+      return { ...c, encaixe: { ...enc, ajustes: { ...(enc.ajustes ?? {}), ...aj.ajustes } } }
+    })
+    return { ...dados, cenas } as typeof dados
+  }, [dados, aj])
+  return <Previa dados={d} {...resto} />
+}
+
+/** Um slider que mexe solto e grava ao soltar (um comando só). Solto, o valor novo fica (no controle e na prévia) até o
+ *  projeto voltar com ele: uma leitura que chega antes da do comando não o desfaz (era o "vai, volta e depois de 1 s
+ *  avança"); recusado (erro na tela) ou sem volta em 5 s, vale o gravado. */
+function Deslizador({ rotulo, c, pontas, desligado, erro, canal }: { rotulo: string; c: CfgSlider; pontas?: [string, string]; desligado?: boolean; erro?: string | null; canal: CanalVivo }) {
+  const [arr, setArr] = useState<{ v: number; solto?: boolean } | null>(null)
+  const igual = (a: number, b: number) => Math.abs(a - b) <= (c.max - c.min) / 400
+  useEffect(() => {
+    if (arr?.solto && igual(c.de, arr.v)) { setArr(null); canal.agora(null) }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [c.de, arr])
+  useEffect(() => {
+    if (erro) setArr((a) => { if (a?.solto) { canal.agora(null); return null } return a })
+  }, [erro, canal])
+  const v = arr ? arr.v : c.de
+  const gravar = () => {
+    if (!arr || arr.solto) return
+    if (igual(arr.v, c.de)) { setArr(null); canal.agora(null); return }
+    setArr({ v: arr.v, solto: true })
+    const vivo = c.vivo?.(arr.v) ?? null
+    canal.agora(vivo)
+    c.gravar(arr.v)
+    window.setTimeout(() => { setArr((a) => (a?.solto ? null : a)); if (vivo && canal.atual() === vivo) canal.agora(null) }, 5000)
+  }
+  return (
+    <div className="bloco">
+      <label className="rotulo">{rotulo}{c.mostrar && <b>{c.mostrar(v)}</b>}</label>
+      <input type="range" className="slider" min={c.min} max={c.max} step={c.passo ?? 0.005} value={v} disabled={desligado}
+        style={{ '--p': `${((v - c.min) / (c.max - c.min)) * 100}%` } as React.CSSProperties}
+        onChange={(e) => { const x = Number(e.target.value); setArr({ v: x }); if (c.vivo) canal.por(c.vivo(x)) }}
+        onPointerUp={gravar} onKeyUp={gravar} onBlur={gravar} />
+      {pontas && <div className="pontas"><small>{pontas[0]}</small><small>{pontas[1]}</small></div>}
+    </div>
+  )
+}
+
 const num = (x: number, casas = 2) => x.toFixed(casas).replace('.', ',')
 
 // Os dois controles do ator, conforme a disposição (os mesmos números que a prévia lê em `encaixe.ajustes.ator`): na
@@ -196,10 +266,8 @@ export default function Editor({ slug, ativo = true }: { slug?: string | null; a
   const [verDirecao, setVerDirecao] = useState(false)
   useEffect(() => {
     setOtimista({})
-    setArrasto((a) => (a?.solto ? null : a))
-    setAjVivo((x) => (x && !arrastando.current ? null : x))
   }, [pj.dados, pj.lido])
-  const arrastando = useRef(false)
+  const [canal] = useState(canalVivo)
   useEffect(() => {
     if (!verAtalhos) return
     const esc = (e: KeyboardEvent) => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); setVerAtalhos(false) } }
@@ -212,7 +280,6 @@ export default function Editor({ slug, ativo = true }: { slug?: string | null; a
   // o valor arrastado (e, solto, gravado) vale no controle e na prévia até o projeto voltar com ele: antes o controle
   // voltava ao valor velho e a prévia só mudava ~0,5 s depois de soltar
   const [arrasto, setArrasto] = useState<{ chave: string; v: number; solto?: boolean } | null>(null)
-  const [ajVivo, setAjVivo] = useState<AjusteVivo | null>(null)
   const [sel, setSel] = useState<Selecao>(null)
   const [cortando, setCortando] = useState(false)
   const [roteiro, setRoteiro] = useState(false)
@@ -233,16 +300,6 @@ export default function Editor({ slug, ativo = true }: { slug?: string | null; a
   }, [texto, nova, slug])
 
   const d = pj.dados
-  // a prévia com o ajuste arrastado já aplicado na cena (só ela muda; o resto do projeto é o mesmo objeto)
-  const dPrevia = useMemo(() => {
-    if (!d || !ajVivo) return d
-    const cenas = d.cenas.map((c) => {
-      if (c.n !== ajVivo.n) return c
-      const enc = (c.encaixe ?? {}) as { ajustes?: Record<string, unknown> }
-      return { ...c, encaixe: { ...enc, ajustes: { ...(enc.ajustes ?? {}), ...ajVivo.ajustes } } }
-    })
-    return { ...d, cenas } as typeof d
-  }, [d, ajVivo])
   const duracao = d?.duracao ?? 0
   const cenas = d?.cenas ?? []
   const atual: Cena | undefined = cenas.find((c) => t >= c.ini && t < c.fim) ?? cenas[cenas.length - 1]
@@ -537,25 +594,9 @@ export default function Editor({ slug, ativo = true }: { slug?: string | null; a
       </div>
     </div>
   )
-  // um slider que mexe solto e grava ao soltar (um comando só)
-  const deslizar = (chave: string, rotulo: string, c: CfgSlider, pontas?: [string, string], desligado = false) => {
-    const v = arrasto?.chave === chave ? arrasto.v : c.de
-    const gravar = () => {
-      arrastando.current = false
-      if (arrasto?.chave !== chave || arrasto.solto) return
-      if (Math.abs(arrasto.v - c.de) > 1e-6) { setArrasto({ ...arrasto, solto: true }); c.gravar(arrasto.v) } else { setArrasto(null); setAjVivo(null) }
-    }
-    return (
-      <div className="bloco">
-        <label className="rotulo">{rotulo}{c.mostrar && <b>{c.mostrar(v)}</b>}</label>
-        <input type="range" className="slider" min={c.min} max={c.max} step={c.passo ?? 0.005} value={v} disabled={travado || desligado}
-          style={{ '--p': `${((v - c.min) / (c.max - c.min)) * 100}%` } as React.CSSProperties}
-          onChange={(e) => { const x = Number(e.target.value); arrastando.current = true; setArrasto({ chave, v: x }); if (c.vivo) setAjVivo(c.vivo(x)) }}
-          onPointerUp={gravar} onKeyUp={gravar} onBlur={gravar} />
-        {pontas && <div className="pontas"><small>{pontas[0]}</small><small>{pontas[1]}</small></div>}
-      </div>
-    )
-  }
+  // um slider que mexe solto e grava ao soltar (o componente Deslizador, com o estado dele)
+  const deslizar = (chave: string, rotulo: string, c: CfgSlider, pontas?: [string, string], desligado = false) =>
+    <Deslizador key={chave} rotulo={rotulo} c={c} pontas={pontas} desligado={travado || desligado} erro={pj.erro} canal={canal} />
   const sliderAtor = (chave: string, rotulo: string, cfg: { min: number; max: number; de: (a: Ator) => number; para: (v: number) => Ator }, ator: Ator, n: number, pontas?: [string, string]) =>
     deslizar(chave, rotulo, { min: cfg.min, max: cfg.max, de: cfg.de(ator), gravar: (v) => cmd(['cena', n, 'ajuste', 'ator', JSON.stringify({ ...ator, ...cfg.para(v) })]), vivo: (v) => ({ n, ajustes: { ator: { ...ator, ...cfg.para(v) } } }) }, pontas)
 
@@ -580,7 +621,7 @@ export default function Editor({ slug, ativo = true }: { slug?: string | null; a
         {/* a imagem 9:16 e o que vai por cima dela (o play no meio e a barra do player embaixo, dentro da imagem) */}
         <div className="palco-video">
         {bibPrevia
-          ? <Previa dados={dPrevia as unknown as ProjetoApi} biblioteca={bibPrevia}
+          ? <PreviaViva canal={canal} dados={d as unknown as ProjetoApi} biblioteca={bibPrevia}
               t={t} tocando={tocando} velocidade={vel} onTempo={aoTempo} onFim={() => setTocando(false)} />
           : <div className="quadro-vazio">Carregando a prévia…</div>}
         {/* em cima do vídeo: o play no meio (some tocando, volta ao passar o mouse) e a tela cheia no canto */}

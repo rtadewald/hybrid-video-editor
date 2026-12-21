@@ -175,6 +175,18 @@ export function adaptar(dados: ProjetoApi, bib: BibliotecaPrevia): Montagem {
   }
 
   const palavras = [...dados.palavras].sort((a, b) => a.ini - b.ini)
+  // a primeira palavra que começa em `t` ou depois (busca binária: as palavras de cada cena e as cenas da legenda saíam
+  // de varreduras inteiras, 500 cenas × 7 mil palavras a cada montagem, e a montagem se refaz a cada passo de um arrasto)
+  const desde = <T extends { ini: number }>(xs: T[], t: number) => {
+    let a = 0, b = xs.length
+    while (a < b) { const m = (a + b) >> 1; if (xs[m].ini < t) a = m + 1; else b = m }
+    return a
+  }
+  const falaEntre = (ini: number, fim: number) => {
+    const r = []
+    for (let k = desde(palavras, ini - 0.01); k < palavras.length && palavras[k].ini < fim; k++) r.push(palavras[k])
+    return r
+  }
   const inicioDa = new Map(palavras.map((w) => [w.id, w.ini]))
   const comRecorte = Object.values(dados.fontes ?? {}).some((f) => f.recorte)
   const cenas: CenaMontada[] = dados.cenas
@@ -202,11 +214,15 @@ export function adaptar(dados: ProjetoApi, bib: BibliotecaPrevia): Montagem {
         ajusteAtor: d.modo
           ? { ...(ator ?? {}), modo: d.modo === 'canto' && comRecorte ? 'recortado' : d.modo, cabeca: d.modo === 'caixa' && comRecorte && (ator?.cabeca ?? true) }
           : ator && { ...ator, cabeca: false },
-        fala: palavras.filter((w) => w.ini >= ini - 0.01 && w.ini < fim).map((w) => ({ texto: w.texto, ini: +(w.ini - ini).toFixed(3), fim: +(w.fim - ini).toFixed(3) })),
+        fala: falaEntre(ini, fim).map((w) => ({ texto: w.texto, ini: +(w.ini - ini).toFixed(3), fim: +(w.fim - ini).toFixed(3) })),
       }
     })
     .sort((a, b) => a.ini - b.ini)
-  const cenaEm = (t: number) => cenas.find((c) => t >= c.ini && t < c.fim) ?? (t >= duracao && cenas.length ? cenas[cenas.length - 1] : null)
+  const cenaEm = (t: number) => {
+    const k = desde(cenas, t + 1e-9) - 1 // a última que começa até `t`
+    const c = k >= 0 && t < cenas[k].fim ? cenas[k] : cenas.find((x) => t >= x.ini && t < x.fim)
+    return c ?? (t >= duracao && cenas.length ? cenas[cenas.length - 1] : null)
+  }
 
   const ligada = pj.legenda?.ligada ?? true
   const legenda = ligada ? blocosDaLegenda(palavras, pj.legenda?.modo ?? 'palavra', dados.legenda?.ajustes ?? {}, (t) => cenaEm(t)?.disposicao ?? 'full-ator') : []
