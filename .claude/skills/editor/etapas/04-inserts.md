@@ -60,6 +60,19 @@ write into the 19's library. Until they exist, use only what is already in the 2
 needs new material, choose the best existing alternative (or a motion), and list at delivery what you would record,
 capture or download, with the URL.
 
+## The name of a bank item
+
+Other agents find media by its `nome`, so the name says what the media is, not where it came from. Every item is born
+with one when it enters the bank (a capture, a download, a recording, a trecho, a crop), and step 10 checks it again:
+
+- **type + subject**, in PT-BR, up to ~60 characters. The type: BRoll (a camera filming a screen or a person), Gravação
+  de tela, Print, Motion / Motion 3D, Foto, Imagem, Vídeo (someone else's: an interview, an official film), Aula. The
+  subject: the product, tool, project or person, and what it shows. E.g. `BRoll da interface 3D do LangClean`,
+  `Print do Instagram da Asimov Academy (467K seguidores)`, `Motion 3D: notebook envia pedido aos servidores`.
+- **No origin**: not the video, lead or scene it was made for (`FIA 18`, `lead 3 · p39`), no version, fps, resolution,
+  crop or orientation (`em pé`, `9:16`: the `formato` field says it), no long sentences. All that goes in `descricao`.
+- A trecho (`pai`) keeps its parent's subject and differs by what it shows.
+
 ## Media that doesn't fit
 
 The `ed` refuses media with no line in the tabela de encaixe (disposição + formato + how many) and says where it fits.

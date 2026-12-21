@@ -51,5 +51,6 @@ The goal is a skill that is **better and shorter** for the next video, not a pil
 4. Show him, in one message (the list in the body, never before a question box): each specific error (what went wrong,
    the cause, the general rule) and where it goes. Save only what he approves.
 
-Also: improve the description and the tag of the bank items this video used (`biblioteca/banco/<id>/item.json`: what
-appears and what it illustrated; one tag from the existing ones), so they can be found again.
+Also: improve the bank items this video used or made and that stay (`biblioteca/banco/<id>/item.json`), so they can be
+found again: the name (type + subject, no origin: the rule in `04-inserts.md`, "The name of a bank item"), the
+description (what appears and what it illustrated) and one tag from the existing ones.
