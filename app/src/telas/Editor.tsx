@@ -138,6 +138,7 @@ export default function Editor({ slug }: { slug?: string | null }) {
   const sobreGaveta = useRef(false)
   // o clique no encaixe aparece na hora: o valor escolhido vale até o projeto recarregar (numa VSL longa, ~0,5 s)
   const [otimista, setOtimista] = useState<Record<string, string>>({})
+  const [escolherSom, setEscolherSom] = useState(false)
   useEffect(() => { setOtimista({}) }, [pj.dados])
   useEffect(() => {
     if (!verAtalhos) return
@@ -776,8 +777,53 @@ export default function Editor({ slug }: { slug?: string | null }) {
     const colunas: [string, React.ReactNode][] = (() => {
       if (!atual) return []
       // a disposição troca daqui também (não só na Direção): numa cena só com o ator, escolher uma com insert abre as opções
+      // os sons de apoio da cena (além dos que o preset já toca): ouvir, tirar e pôr um na palavra da agulha
+      const somBib = (sonsBib ?? []) as unknown as { codigo: string; nome: string; familia?: string; url?: string }[]
+      const urlSom = Object.fromEntries(somBib.map((x) => [x.codigo, x.url]))
+      const textoDe = Object.fromEntries(d.palavras.map((w) => [w.id, w.texto]))
+      const naCena = agora && agora.ini >= atual.ini - 0.01 && agora.ini < atual.fim
+      const ondeSom = naCena ? agora!.id : atual.palavras[0]
+      const doPreset = (() => {
+        const pad = atual.encaixe_linha?.padrao ?? ''
+        const cod = atual.encaixe.preset ?? pad
+        const r = ((presets ?? []) as unknown as Preset[]).find((x) => x.codigo === cod)?.receita
+        return [...new Set(((r as { sons?: { momento: string }[] } | undefined)?.sons ?? []).map((x) => x.momento))]
+      })()
+      const familias = [...new Set(somBib.map((x) => x.familia || 'Outros'))]
+      const blocoSons = (
+        <div className="bloco sons-cena">
+          <label className="rotulo">Sons</label>
+          {doPreset.length > 0 && <p className="sub">O preset já toca os seus ({doPreset.join(', ')}).</p>}
+          <div className="sons-lista">
+            {atual.enriquecimento.sons.map((x, k) => (
+              <span key={k} className="som-chip">
+                <button title="Ouvir" onClick={() => setAmostra(urlSom[x.som] ?? null)}><Icone nome="tocar" /></button>
+                <span>{nomeSom[x.som] ?? x.som} <small>em «{textoDe[x.palavra] ?? x.palavra}»</small></span>
+                <button title="Tirar" disabled={travado} onClick={() => cmd(['cena', atual.n, 'som', `-${k + 1}`])}><Icone nome="fechar" /></button>
+              </span>
+            ))}
+            <button className={`btn-claro mais-som${escolherSom ? ' ativo' : ''}`} disabled={travado} onClick={() => setEscolherSom(!escolherSom)}>+ Som</button>
+          </div>
+          {escolherSom && (
+            <div className="escolher-som">
+              <p className="sub">Entra em «{textoDe[ondeSom] ?? ondeSom}» ({naCena ? 'a palavra da agulha' : 'o começo da cena; leve a agulha para outra palavra'}). ▶ ouve; o nome põe.</p>
+              {familias.map((f) => (
+                <div key={f} className="familia-som">
+                  <h4>{f}</h4>
+                  <div>{somBib.filter((x) => (x.familia || 'Outros') === f).map((x) => (
+                    <span key={x.codigo} className="som-op">
+                      <button title="Ouvir" onClick={() => setAmostra(x.url ?? null)}><Icone nome="tocar" /></button>
+                      <button onClick={() => { cmd(['cena', atual.n, 'som', `+${x.codigo}`, ondeSom]); setEscolherSom(false) }}>{x.nome}</button>
+                    </span>
+                  ))}</div>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      )
       const pilulaDisp = pilulas('', Object.values(disps).map((x) => [x.id, x.nome]), otimista[`d${atual.n}`] ?? atual.disposicao, (v) => { setOtimista((o) => ({ ...o, [`d${atual.n}`]: v })); cmd(['cena', atual.n, 'disposicao', v]) })
-      if (!disps[atual.efetiva?.disposicao ?? atual.disposicao]?.aceita?.length) return [['Opções', <p className="sub">Esta cena é só o ator. Escolha ao lado uma disposição com insert e depois a mídia (do banco ou pelo Claude).</p>], ['Encaixe', pilulaDisp]]
+      if (!disps[atual.efetiva?.disposicao ?? atual.disposicao]?.aceita?.length) return [['Opções', <p className="sub">Esta cena é só o ator. Escolha ao lado uma disposição com insert e depois a mídia (do banco ou pelo Claude).</p>], ['Encaixe', <>{pilulaDisp}{blocoSons}</>]]
       const ctl = controlesDoAtor(atual.disposicao)
       const ator = ((atual.encaixe.ajustes ?? {}).ator ?? {}) as Ator
       const cheiaMidia = (otimista[`d${atual.n}`] ?? atual.disposicao) === 'insert-tela-cheia' && !(atual.opcoes?.[atual.escolhida] as { motion?: string } | undefined)?.motion && (atual.opcoes_info?.[atual.escolhida]?.midias?.length ?? 0) > 0
@@ -842,6 +888,7 @@ export default function Editor({ slug }: { slug?: string | null }) {
           {ctl && sliderAtor(`pos-${atual.n}`, 'Posição do ator', ctl.pos, ator, atual.n, ['Mais baixo', 'Mais alto'])}
           {ctl && sliderAtor(`tam-${atual.n}`, 'Tamanho do ator', ctl.tam, ator, atual.n, ['Menor', 'Maior'])}
           {ctl && Object.keys(ator).length > 0 && <button className="btn-claro" disabled={travado} onClick={() => cmd(['cena', atual.n, 'ajuste', 'ator', '-'])}>Voltar ao enquadramento automático</button>}
+          {blocoSons}
         </>],
       ]
     })()

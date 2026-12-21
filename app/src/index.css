@@ -532,3 +532,17 @@ select.vel{appearance:none;-webkit-appearance:none;border:0;cursor:pointer;text-
 .balao-com{top:44px}
 .gaveta-com{background:var(--painel);backdrop-filter:blur(40px) saturate(1.2)}
 .gaveta-com::before{content:"";position:absolute;inset:0;z-index:-1;border-radius:inherit;background:var(--painel)}
+/* Inserts: os sons de apoio da cena */
+.sons-lista{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.som-chip{display:inline-flex;align-items:center;gap:6px;height:30px;padding:0 4px;border-radius:15px;background:var(--linha);font-size:12px}
+.som-chip small{color:var(--cinza)}
+.som-chip button,.som-op button:first-child{width:22px;height:22px;border-radius:11px;display:grid;place-items:center;color:var(--cinza)}
+.som-chip button:hover,.som-op button:first-child:hover{background:var(--painel);color:var(--tinta)}
+.som-chip .ic,.som-op .ic{width:11px;height:11px}
+.mais-som{height:30px;padding:0 12px}
+.mais-som.ativo{background:var(--tinta);color:#fff}
+.escolher-som{display:flex;flex-direction:column;gap:10px;max-height:300px;overflow:auto;padding:12px;border-radius:14px;background:var(--linha)}
+.familia-som h4{font-size:11px;font-weight:500;color:var(--cinza);text-transform:uppercase;letter-spacing:.4px;margin:0 0 6px}
+.familia-som>div{display:flex;flex-wrap:wrap;gap:4px}
+.som-op{display:inline-flex;align-items:center;gap:2px;height:28px;padding:0 8px 0 3px;border-radius:14px;background:var(--painel);font-size:12px}
+.som-op button:last-child:hover{color:var(--acento)}
