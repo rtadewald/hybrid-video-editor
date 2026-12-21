@@ -190,7 +190,7 @@ Calibragem · Lixeira.**
   C comenta · F tela cheia · ⌘Z desfaz · ⌘B recolhe a lateral · E ouve a próxima emenda · S divide e ⌫ junta (Direção)
   · Esc fecha o menu ou sai do corte. Num campo de texto as teclas são do campo; num slider, as setas são dele.
 - ⏳ Ainda não: a LUT e os faders de sons/transições na prévia, ducking da trilha, trocar limpeza/timbre pelo app, bordas
-  dos cortes em ms, sorteio de transições, juntar/separar blocos da legenda.
+  dos cortes em ms, juntar/separar blocos da legenda.
 
 ⏳ A UX do Editor ainda não está ideal (Rodrigo, 17/12): o que vale é o **design system**; a tela será refinada no uso.
 
@@ -217,6 +217,11 @@ Calibragem · Lixeira.**
   é o vídeo de teste do 24 e serve de gabarito para comparar. Na conversão, a tela dividida do 19 vira a 50/50 (a 70/30
   foi recusada), a caixa e o recorte embaixo viram `caixa` e `canto`, e o card de seguidor vira `comentario`.
 - ✅ A heurística melhora com o tempo, a cada vídeo aprovado.
+- ✅ **Transições pelo contexto, não pelo par** (Rodrigo, 21/12): o corte seco é o padrão de todo corte; as transições
+  especiais (com efeito ou som) entram onde o texto pede — fecha um ponto e abre outro, virada, revelação, item de
+  lista, entrada do CTA (os motivos, `biblioteca/transicoes/motivos.json`). O criador marca os cortes especiais dos
+  exemplos na Calibragem (o texto corrido com os cortes); a direção lê esses casos e marca as especiais com o motivo
+  (`ed cena N entrada TRA-… <motivo>`). As favoritas por par (a cadeia do 18) saíram do algoritmo.
 
 ## 6. Design
 

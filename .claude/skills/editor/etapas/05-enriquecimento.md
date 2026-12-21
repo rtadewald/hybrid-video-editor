@@ -43,19 +43,17 @@ low and only now and then. The presets already bring their own sounds: don't dou
 
 ## Entrances (transitions)
 
-`ed <slug> cena N entrada TRA-…|-|auto` (`-` = corte seco; `auto` = none chosen: the automatic one; the list:
-`/api/transicoes`, the pairs: `/api/transicoes/pares`). A scene with no choice already gets the **automatic** transition
-(`motor/biblioteca.py` `transicoes_automaticas`, the 18's algorithm without the dice): the favorites of the cut's group
-pair in Transições (Full ator / Tela dividida / Tela cheia, previous disposition → this one), the pair's automatic cuts
-alternating between them (1st, 2nd, 1st…); never three visual effects (luz, brilho, zoom) in a row (the third becomes the
-pair's dry favorite or the corte seco); never the same transition with sound on two cuts in a row. A choice (anyone's)
-counts in that sequence but never changes. `ed <slug> transicoes` lists every cut with its transition and who chose it
-(or "automática"). `ed <slug> transicoes auto` writes the automatic one into the cuts nobody chose (author claude;
-`refazer` also redoes Claude's own; the creator's only with `--a-pedido`) — only to freeze them; usually leave them
-automatic. Choose by hand only to give weight to a moment (the turning point) or to silence a cut; the sound of the
-transition: `cena N som transicao SOM-…|-|padrao`. The creator does the same in the Editor's stage **04 Transições**
-(the cut under the needle, the pair's favorites and the others, the sound, R plays the cut). The preview and the export
-draw the effects (luz colorida, brilho branco, zoom com desfoque, the 18's curves) and play the sounds.
+The **corte seco is the default of every cut** (since 2026-12-21; the pair of dispositions no longer decides). A special
+transition (an effect or a sound: `/api/transicoes`) goes only where the **text** asks for it, with a reason from
+`biblioteca/transicoes/motivos.json` (fecha-ponto: a point closes and another opens · virada: the turn, the "mas" ·
+revelacao: the reveal, the result · lista: a list item · cta: the CTA comes in). The creator's marked cuts of the examples
+are the taste: read them before choosing (⏳ the Calibragem's Transições view and its summary file are being built; until
+then, the `entrada` of the examples' scenes). Never two specials in a row; few per video.
+
+`ed <slug> cena N entrada TRA-… <motivo>` (a special, with its reason) · `entrada -` (corte seco) · `entrada auto` (no
+choice: also the corte seco). `ed <slug> transicoes` lists every cut. The sound of the transition: `cena N som transicao
+SOM-…|-|padrao`. The creator does the same in the Editor's stage **04 Transições** (R plays the cut). The preview and the
+export draw the effects and play the sounds.
 
 ## Decoration
 

@@ -27,7 +27,8 @@ ed <slug> cena N motion MOT-… [campo=valor …] [recorte=<palco>[@cx,cy]|-]   
 ed <slug> cena N opcao +BAN-…|+MOT-… [aparece="…" disposicao=… campo=valor]   uma alternativa
 ed <slug> cena N opcao K | opcao -K        escolhe a opção K | tira a opção K
 ed <slug> cena N preset PRE-…|padrao       um dos permitidos da tabela de encaixe (biblioteca/encaixe.json)
-ed <slug> cena N entrada TRA-…|-|auto      a transição de entrada (- = corte seco; auto = a automática: as favoritas do par)
+ed <slug> cena N entrada TRA-…|-|auto [motivo]  a transição de entrada (- e auto = corte seco, o padrão); uma especial leva
+                                           o motivo (fecha-ponto, virada, revelacao, lista, cta: biblioteca/transicoes/motivos.json)
 ed <slug> transicoes                       os cortes com a transição de cada um (a escolhida, de quem, ou a automática)
 ed <slug> transicoes auto [refazer]        grava a automática onde ninguém escolheu (refazer: refaz também as do Claude;
                                            as do criador só com --a-pedido)
@@ -220,7 +221,8 @@ def cena_inteira(p: Projeto, n: int) -> str:
     out.append(f'encaixe: preset {enc.get("preset") or "padrão"}' + (f' · ajustes {json.dumps(enc["ajustes"], ensure_ascii=False)}' if enc.get('ajustes') else ''))
     sons = ', '.join(f'{s["som"]} em {s["palavra"]}' for s in enr.get('sons', [])) or '—'
     ent, auto = entrada_da(p['cenas']['cenas'], n - 1, p.registro)
-    out.append(f'enriquecimento: entrada {ent or "corte seco"}{" (automática)" if auto else f" (escolhida: {autor_da_entrada(cena)})"} · sons: {sons}')
+    motivo = (cena.get('enriquecimento') or {}).get('entrada_motivo')
+    out.append(f'enriquecimento: entrada {ent or "corte seco"}{f" · motivo {motivo}" if motivo else ""}{" (automática)" if auto else f" (escolhida: {autor_da_entrada(cena)})"} · sons: {sons}')
     out.append(f'autor: {cena["autor"]}')
     return '\n'.join(out)
 
@@ -392,11 +394,19 @@ def _cmd_cena_corpo(p: Projeto, n: int, cena: dict, cmd: str, resto: list[str], 
             aj['cheio'] = False
     elif cmd == 'entrada':
         falta('a transição')
-        # null = a automática (as favoritas do par; `biblioteca.transicoes_automaticas`); o corte seco escolhido é o código dele
+        # null = a automática (o corte seco; `biblioteca.transicoes_automaticas`); o corte seco escolhido é o código dele.
+        # Uma especial leva o motivo (o contexto do texto que pede a transição), como os cortes marcados na Calibragem
         enr = cena['enriquecimento']
         antes = enr.get('entrada')
         enr['entrada'] = (None if resto[0] in ('padrao', 'auto') else _seco(p.registro) or None if resto[0] in ('-', 'corte-seco')
                           else _codigo(resto[0], 'transicao', p.registro))
+        if len(resto) > 1 and enr['entrada'] not in (None, _seco(p.registro)):
+            ids = [m['id'] for m in biblioteca.motivos()]
+            if resto[1] not in ids:
+                raise Recusa(f'O motivo é um de: {", ".join(ids)}.')
+            enr['entrada_motivo'] = resto[1]
+        elif enr['entrada'] != antes or enr['entrada'] in (None, _seco(p.registro)):
+            enr.pop('entrada_motivo', None)
         if enr['entrada'] is None:
             enr.pop('entrada_autor', None)
         else:
@@ -540,7 +550,7 @@ def _transicoes(p: Projeto, resto: list[str], a_pedido: bool) -> str:
         info = _registro_de(ent, 'transicoes', p.registro) if ent else {}
         quem = 'automática' if auto else f'escolhida: {autor_da_entrada(c)}'
         linhas.append(f'#{n} {_t(tempos[n - 1][0])} {nome(cenas[n - 2])} → {nome(c)}: {ent or "corte seco"}'
-                      + (f' · {info.get("nome")}' if info.get('nome') else '') + f' ({quem})' + (f' · som {c["enriquecimento"]["entrada_som"] or "mudo"}' if 'entrada_som' in c['enriquecimento'] else ''))
+                      + (f' · {info.get("nome")}' if info.get('nome') else '') + (f' · motivo {c["enriquecimento"]["entrada_motivo"]}' if c['enriquecimento'].get('entrada_motivo') else '') + f' ({quem})' + (f' · som {c["enriquecimento"]["entrada_som"] or "mudo"}' if 'entrada_som' in c['enriquecimento'] else ''))
     return nota + ('\n'.join(linhas) or 'Sem cortes: o projeto tem uma cena só.')
 
 

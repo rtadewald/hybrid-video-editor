@@ -236,36 +236,12 @@ def _auto(cortes, ordem):
     return transicoes_automaticas(cortes, REG_TRA, ordem, INFO_TRA)
 
 
-def test_automatica_alterna_as_favoritas_do_grupo():
-    ordem = {'familia:ator>dividida': {'ids': ['clique', 'seco', 'luz'], 'favoritas': 2},
-             'familia:dividida>ator': {'ids': ['corte-seco', 'zoom'], 'favoritas': 1}}
-    cortes = [('full-ator', 'dividida-50-50', None), ('dividida-50-50', 'full-ator', None),
-              ('full-ator', 'canto', None), ('caixa', 'full-ator', None), ('full-ator', 'dividida-70-30', None)]
-    # ator→dividida: a 1ª, a 2ª, a 1ª de novo (canto e caixa são do grupo dividida); dividida→ator: só a 1ª favorita,
-    # o corte seco (None)
-    assert _auto(cortes, ordem) == ['TRA-02', None, 'TRA-01', None, 'TRA-02']
-    # sem ordem para o grupo: corte seco
-    assert _auto([('insert-tela-cheia', 'insert-tela-cheia', None)], ordem) == [None]
-
-
-def test_automatica_nunca_tres_efeitos_seguidos_e_a_escolha_fica():
-    ordem = {'familia:ator>cheia': {'ids': ['luz', 'zoom', 'seco'], 'favoritas': 2},
-             'familia:cheia>ator': {'ids': ['zoom', 'seco'], 'favoritas': 2}}
-    cortes = [('full-ator', 'insert-tela-cheia', None), ('insert-tela-cheia', 'full-ator', None),
-              ('full-ator', 'insert-tela-cheia', None), ('insert-tela-cheia', 'full-ator', 'TRA-03')]
-    # luz, zoom (dois efeitos), o 3º seria zoom: vira o corte seco (nenhuma favorita seca no par ator→cheia); a escolha
-    # (luz) fica, mesmo depois de efeitos
-    assert _auto(cortes, ordem) == ['TRA-03', 'TRA-04', None, 'TRA-03']
-    # uma escolha com efeito conta na sequência: depois de dois, a automática seca
-    cortes = [('full-ator', 'insert-tela-cheia', 'TRA-04'), ('insert-tela-cheia', 'full-ator', 'TRA-03'), ('full-ator', 'insert-tela-cheia', None)]
-    assert _auto(cortes, ordem) == ['TRA-04', 'TRA-03', None]
-
-
-def test_automatica_nao_repete_o_mesmo_som_seguido():
-    ordem = {'familia:ator>dividida': {'ids': ['clique', 'seco'], 'favoritas': 2},
-             'familia:dividida>dividida': {'ids': ['clique', 'seco'], 'favoritas': 2}}
-    cortes = [('full-ator', 'dividida-50-50', None), ('dividida-50-50', 'dividida-70-30', None)]
-    assert _auto(cortes, ordem) == ['TRA-02', 'TRA-01']
+def test_automatica_e_o_corte_seco_e_a_escolha_fica():
+    ordem = {'familia:ator>dividida': {'ids': ['clique', 'seco', 'luz'], 'favoritas': 2}}
+    cortes = [('full-ator', 'dividida-50-50', None), ('dividida-50-50', 'full-ator', 'TRA-03'),
+              ('full-ator', 'canto', 'TRA-05'), ('caixa', 'full-ator', None)]
+    # o par não decide mais (21/12): sem escolha, o corte seco; a especial escolhida fica; o corte seco escolhido é None
+    assert _auto(cortes, ordem) == [None, 'TRA-03', None, None]
 
 
 def test_ed_transicoes_auto_so_preenche_o_que_ninguem_escolheu(ed, pasta, monkeypatch):
@@ -278,18 +254,25 @@ def test_ed_transicoes_auto_so_preenche_o_que_ninguem_escolheu(ed, pasta, monkey
     def rodar(*args, autor='claude', a_pedido=False):
         return executar(pasta, list(args), autor, a_pedido, reg)
     lista = rodar('transicoes')
-    assert '#2' in lista and 'TRA-02 (automática)' in lista and 'TRA-03 (automática)' in lista
+    assert '#2' in lista and 'corte seco (automática)' in lista
     assert all(c['enriquecimento']['entrada'] is None for c in cenas(pasta))
     # o criador escolhe a da cena 3: o auto grava só a da 2, e não mexe na do criador nem com refazer
     rodar('cena', '3', 'entrada', 'TRA-04', autor='criador')
     assert cenas(pasta)[2]['enriquecimento']['entrada_autor'] == 'criador'
     assert rodar('transicoes', 'auto').startswith('1 corte(s)')
     c = cenas(pasta)
-    assert c[1]['enriquecimento']['entrada'] == 'TRA-02' and c[1]['enriquecimento']['entrada_autor'] == 'claude'
+    assert c[1]['enriquecimento']['entrada'] == 'TRA-05' and c[1]['enriquecimento']['entrada_autor'] == 'claude'  # o seco gravado
     assert c[2]['enriquecimento']['entrada'] == 'TRA-04'
     rodar('transicoes', 'auto', 'refazer')
     assert cenas(pasta)[2]['enriquecimento']['entrada'] == 'TRA-04'
     assert '(escolhida: criador)' in rodar('transicoes')
+    # uma especial com o motivo; o motivo errado é recusado; o seco tira o motivo
+    rodar('cena', '2', 'entrada', 'TRA-03', 'virada')
+    assert cenas(pasta)[1]['enriquecimento']['entrada_motivo'] == 'virada' and 'motivo virada' in rodar('transicoes')
+    with pytest.raises(Recusa):
+        rodar('cena', '2', 'entrada', 'TRA-03', 'qualquer')
+    rodar('cena', '2', 'entrada', '-')
+    assert 'entrada_motivo' not in cenas(pasta)[1]['enriquecimento']
     # auto volta à automática
     rodar('cena', '2', 'entrada', 'auto')
     assert cenas(pasta)[1]['enriquecimento']['entrada'] is None and 'entrada_autor' not in cenas(pasta)[1]['enriquecimento']

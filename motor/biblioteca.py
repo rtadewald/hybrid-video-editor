@@ -114,7 +114,20 @@ def transicao_do_par(de: str, para: str, registro: dict | None = None) -> str | 
     return transicoes_automaticas([(de, para, None)], registro)[0]
 
 
-# ---------------------------------------------------------------- as transições automáticas (do 18: transicoes.variar)
+# ---------------------------------------------------------------- os motivos das transições especiais
+
+# o porquê de uma transição especial, numa lista curta (a aba Transições da Calibragem e o `ed cena N entrada TRA-… <motivo>`)
+MOTIVOS_PADRAO = [{'id': 'fecha-ponto', 'nome': 'Fecha um ponto e abre outro'}, {'id': 'virada', 'nome': 'Virada ou “mas”'},
+                  {'id': 'revelacao', 'nome': 'Revelação ou resultado'}, {'id': 'lista', 'nome': 'Item de lista'},
+                  {'id': 'cta', 'nome': 'Entrada do CTA'}]
+
+
+def motivos() -> list[dict]:
+    """Os motivos (`transicoes/motivos.json`; sem o arquivo, os de partida)."""
+    return ler_json(BIBLIOTECA / 'transicoes' / 'motivos.json', None) or MOTIVOS_PADRAO
+
+
+# ---------------------------------------------------------------- as transições automáticas
 
 def familia_do_par(de: str, para: str) -> str:
     """A chave do grupo de um corte em `transicoes/ordem.json`: `familia:<grupo de onde sai>><grupo para onde vai>`."""
@@ -139,43 +152,11 @@ def _transicoes_da_biblioteca() -> dict[str, dict]:
 def transicoes_automaticas(cortes: list[tuple[str, str, str | None]], registro: dict | None = None,
                            ordem: dict | None = None, info: dict[str, dict] | None = None) -> list[str | None]:
     """A transição de cada corte do vídeo, em ordem: a escolhida (o 3º item do corte, um código TRA-…) ou, sem escolha
-    (None), a automática. Cada corte é (disposição de onde sai, disposição para onde vai, escolha). Devolve o código ou
-    None (corte seco).
+    (None), o corte seco (None). Cada corte é (disposição de onde sai, disposição para onde vai, escolha).
 
-    O algoritmo é o do 18 (`transicoes.variar` e o padrão do par), sem sorteio, para a prévia e o MP4 saírem iguais:
-    - **o par manda**: as favoritas do grupo do corte (Full ator, Tela dividida, Tela cheia; `familia:de>para` em
-      `transicoes/ordem.json`), que a página Transições ordena pela frequência nas referências (a 1ª é a mais comum no
-      par; a 2ª, a mais comum com efeito ou som) e o criador ajusta pela estrela;
-    - **meio a meio**: os cortes automáticos do mesmo par alternam entre as favoritas (o 1º leva a 1ª, o 2º a 2ª…; o
-      "Variar favoritas" do 18, que sorteava);
-    - **nunca três efeitos seguidos** (do 18): depois de dois cortes com efeito visual (luz, brilho, zoom), o terceiro
-      vira a 1ª favorita seca do par, ou o corte seco; a escolha de alguém conta na sequência, mas nunca muda;
-    - **não repetir o mesmo som** em dois cortes seguidos: se a do par é a mesma transição com som do corte anterior,
-      vai a outra favorita (novo no 24: as favoritas de grupos diferentes podiam coincidir, a câmera duas vezes)."""
+    Desde 21/12 (Rodrigo) o par não decide mais: o seco é o padrão de todo corte, e as transições especiais (com efeito
+    ou som) são escolhidas pelo contexto do texto (fecha um ponto, virada, revelação, lista, CTA), aprendido nos cortes
+    marcados na Calibragem (`transicoes_md`, ferramentas/calibragem.py). `ordem` e `info` ficam pela assinatura."""
     registro = codigos() if registro is None else registro
-    ordem = _ordem_das_transicoes() if ordem is None else ordem
-    info = _transicoes_da_biblioteca() if info is None else info
-    cod_de = {v['id']: k for k, v in registro.items() if v.get('tipo') == 'transicao'}
     id_de = {k: v['id'] for k, v in registro.items() if v.get('tipo') == 'transicao'}
-    efeito = lambda tid: ((info.get(tid) or {}).get('efeito') or {}).get('tipo', 'seco') != 'seco'  # noqa: E731
-    com_som = lambda tid: bool((info.get(tid) or {}).get('som'))  # noqa: E731
-    vezes: dict[str, int] = {}
-    seguidos, anterior, out = 0, None, []
-    for de, para, escolha in cortes:
-        if escolha:
-            tid = id_de.get(escolha, escolha)
-        else:
-            k = familia_do_par(de, para)
-            o = ordem.get(k) or {}
-            favs = [x for x in (o.get('ids') or [])[:o.get('favoritas', 0)] if x in cod_de]
-            n = vezes.get(k, 0)
-            vezes[k] = n + 1
-            tid = favs[n % len(favs)] if favs else 'corte-seco'
-            if tid == anterior and com_som(tid) and len(favs) > 1:
-                tid = favs[(n + 1) % len(favs)]
-            if seguidos >= 2 and efeito(tid):
-                tid = next((x for x in favs if not efeito(x)), 'corte-seco')
-        seguidos = seguidos + 1 if efeito(tid) else 0
-        anterior = tid
-        out.append(None if tid == 'corte-seco' else (escolha if escolha and escolha in id_de else cod_de.get(tid)))
-    return out
+    return [None if not escolha or id_de.get(escolha) == 'corte-seco' else escolha for _, _, escolha in cortes]
