@@ -784,6 +784,7 @@ export default function Editor({ slug }: { slug?: string | null }) {
       const naCena = agora && agora.ini >= atual.ini - 0.01 && agora.ini < atual.fim
       const ondeSom = naCena ? agora!.id : atual.palavras[0]
       const doPreset = (() => {
+        if (['insert-tela-cheia', 'canto', 'caixa'].includes(atual.disposicao) && ehTelaCheia(atual as unknown as CenaApi)) return []
         const pad = atual.encaixe_linha?.padrao ?? ''
         const cod = atual.encaixe.preset ?? pad
         const r = ((presets ?? []) as unknown as Preset[]).find((x) => x.codigo === cod)?.receita
@@ -826,7 +827,7 @@ export default function Editor({ slug }: { slug?: string | null }) {
       if (!disps[atual.efetiva?.disposicao ?? atual.disposicao]?.aceita?.length) return [['Opções', <p className="sub">Esta cena é só o ator. Escolha ao lado uma disposição com insert e depois a mídia (do banco ou pelo Claude).</p>], ['Encaixe', <>{pilulaDisp}{blocoSons}</>]]
       const ctl = controlesDoAtor(atual.disposicao)
       const ator = ((atual.encaixe.ajustes ?? {}).ator ?? {}) as Ator
-      const cheiaMidia = (otimista[`d${atual.n}`] ?? atual.disposicao) === 'insert-tela-cheia' && !(atual.opcoes?.[atual.escolhida] as { motion?: string } | undefined)?.motion && (atual.opcoes_info?.[atual.escolhida]?.midias?.length ?? 0) > 0
+      const cheiaMidia = ['insert-tela-cheia', 'canto', 'caixa'].includes(otimista[`d${atual.n}`] ?? atual.disposicao) && !(atual.opcoes?.[atual.escolhida] as { motion?: string } | undefined)?.motion && (atual.opcoes_info?.[atual.escolhida]?.midias?.length ?? 0) > 0
       const cheio = otimista[`c${atual.n}`] ? otimista[`c${atual.n}`] === 'cheio' : ehTelaCheia(atual as unknown as CenaApi)
       const permitidos = atual.encaixe_linha?.permitidos ?? []
       const presetV = atual.encaixe.preset ?? 'padrao'
@@ -863,7 +864,7 @@ export default function Editor({ slug }: { slug?: string | null }) {
         </>],
         ['Encaixe', <>
           {pilulaDisp}
-          {/* o Insert tela cheia com mídia: em card (o preset) ou cheio (a mídia no quadro todo); sem escolha, a em pé vai cheia */}
+          {/* o insert no quadro todo (tela cheia, Caixa, Canto) com mídia: em card (o preset) ou cheio (a mídia no quadro todo); sem escolha, a em pé vai cheia */}
           {cheiaMidia && pilulas('', [['card', 'Card'], ['cheio', 'Tela cheia']], cheio ? 'cheio' : 'card', (v) => { setOtimista((o) => ({ ...o, [`c${atual.n}`]: v })); cmd(['cena', atual.n, 'ajuste', 'cheio', v === 'cheio' ? 'true' : 'false']) })}
           {permitidos.length > 0 && !(cheiaMidia && cheio) && (() => {
             // os presets com a prévia (a ref parada; o mock anima ao passar o mouse), como na página Presets
