@@ -5,6 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
+    "servir": "vite build --logLevel warn && (vite build --watch --logLevel warn & vite preview --port 5240 --strictPort)",
     "build": "tsc -b && vite build",
     "lint": "oxlint",
     "preview": "vite preview"

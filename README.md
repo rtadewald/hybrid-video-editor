@@ -119,7 +119,7 @@ ELEVENLABS_API_KEY=...
 ```bash
 uv run servidor/servidor.py          # a API, em http://localhost:8724
 npm --prefix app install
-npm --prefix app run dev             # o app, em http://localhost:5240
+npm --prefix app run servir          # o app, em http://localhost:5240 (o build, refeito ao salvar)
 ```
 
 Comandos do dia a dia:

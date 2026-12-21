@@ -109,7 +109,7 @@ function GradeQueCabe({ n, children, max = 170, nome = 44, className = 'presets-
 function controlesDoAtor(disp: string) {
   if (disp.startsWith('dividida')) return {
     pos: { min: -0.15, max: 0.15, de: (a: Ator) => -(a.dy ?? 0), para: (v: number) => ({ dy: +(-v).toFixed(3) }) },
-    tam: { min: 0.7, max: 1.6, de: (a: Ator) => a.zoom ?? 1, para: (v: number) => ({ zoom: +v.toFixed(3) }) },
+    tam: { min: 1, max: 1.6, de: (a: Ator) => Math.max(a.zoom ?? 1, 1), para: (v: number) => ({ zoom: +v.toFixed(3) }) },
   }
   if (disp === 'canto' || disp === 'caixa') {
     const padrao = disp === 'canto' ? { y: 1 - 0.34 / 2 - 0.035, escala: 0.34 } : { y: 0.82, escala: 0.41 }

@@ -7,7 +7,9 @@ Responda em PT-BR, direto. Separe o que existe do que é plano.
 
 ## Como rodar
 
-- Interface: `npm --prefix app run dev` → http://localhost:5240 (React + Vite + TypeScript; `npm --prefix app run build` checa os tipos).
+- Interface: `npm --prefix app run servir` → http://localhost:5240, o build de produção refeito a cada arquivo salvo
+  (recarregue a página para ver; ~5× mais leve que o dev). `npm --prefix app run dev` (com HMR) só para mexer na
+  interface; `npm --prefix app run build` checa os tipos.
 - Servidor local (a API que a interface lê, contrato em `servidor/api.md`): `uv run servidor/servidor.py` → http://localhost:8724/api/projetos
   (a interface em dev faz proxy de `/api` e `/midia` para ele).
 - Exportação 4K: `uv run servidor/exportar.py <slug>` (ou o botão Exportar do app), com o app e o servidor de pé: fotografa

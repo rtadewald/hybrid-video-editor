@@ -14,7 +14,7 @@ the creator watches (http://localhost:5240). The editorial decisions are yours; 
 comes from the preset, and only the creator adjusts it by hand. The why is in `spec.md` (§2 flow, §3 the two layers,
 §5 the heuristic); the project format in `motor/projeto.md`; the API in `servidor/api.md`.
 
-Before starting: the server (`uv run servidor/servidor.py`, :8724) and the app (`npm --prefix app run dev`, :5240) up.
+Before starting: the server (`uv run servidor/servidor.py`, :8724) and the app (`npm --prefix app run servir`, :5240) up.
 Every command runs from the 24's root; `ed` below = `uv run ferramentas/ed.py`, and `ed ajuda` lists all commands. Read a step's file when you
 are about to do that step.
 

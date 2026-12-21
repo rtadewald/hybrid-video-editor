@@ -75,8 +75,8 @@ function enquadrarLado(f: number, r: Rosto | null): { s: number; tx: number; ty:
   return { s, tx, ty: limite(ty, 1 - s, 0) }
 }
 
-/** A tela dividida antes do deslocamento manual: a escala (o automático vezes o zoom, de 1 — cobrir a área — a 1,6×; o
- *  zoom pode ficar abaixo de 1 para voltar de um automático ampliado) e onde o canto do ator fica sem `dx`/`dy`. */
+/** A tela dividida antes do deslocamento manual: a escala (o automático vezes o zoom, de 1 — cobrir a área — a 1,6×;
+ *  abaixo de 1 o ator não cobriria a largura) e onde o canto do ator fica sem `dx`/`dy`. */
 function metadeSemDeslocamento(d: Divisao, aj: AjusteAtor | null | undefined, rosto: Rosto | null) {
   const auto = QUADRO.deitado ? enquadrarLado(d.f, rosto) : enquadrar(d.f, rosto)
   const s = limite(auto.s * (aj?.zoom ?? 1), 1, REGRA.zoomMax)

@@ -9,7 +9,7 @@ ffmpeg junta tudo em `projetos/<slug>/final/<slug>.mp4`. O progresso vai para `e
 
     uv run servidor/exportar.py <slug> [--fps 30] [--escala 2] [--abas 4]
 
-Precisa do app (`npm --prefix app run dev`, :5240) e do servidor (:8724) de pé. Usa o Google Chrome instalado.
+Precisa do app (`npm --prefix app run servir`, :5240) e do servidor (:8724) de pé. Usa o Google Chrome instalado.
 """
 import argparse
 import asyncio
