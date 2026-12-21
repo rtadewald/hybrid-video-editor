@@ -21,7 +21,6 @@
 .cod{font-size:10.5px;font-weight:500;color:var(--cinza);letter-spacing:.3px;font-variant-numeric:tabular-nums;white-space:nowrap}
 .tag.clara{border-color:rgba(0,0,0,.12);color:#3b3b3e;background:rgba(255,255,255,.6)}
 .tag.escura{border-color:var(--tinta);background:var(--tinta);color:#fff}
-.tag.laranja-tx{border-color:rgba(240,83,28,.35);color:var(--acento);background:rgba(240,83,28,.06)}
 
 /* Projetos: a capa 9:16 com o estado por cima */
 .projeto .capa{position:relative;overflow:hidden}
@@ -91,7 +90,6 @@
 .palco i{position:absolute;border-radius:3px;background:#9a9aa0;box-shadow:0 2px 6px rgba(0,0,0,.12)}
 .palco i:nth-child(2n){background:#6f6f75}
 .palco i:nth-child(3n){background:#b8b8bd}
-.p-presets .grupo .filtro small{all:unset;font-size:11px;color:var(--suave)}
 .barra-salvar{display:flex;align-items:center;justify-content:flex-end;gap:12px;font-size:12px;color:var(--cinza)}
 .barra-salvar .erro{color:var(--acento)}
 
@@ -105,12 +103,6 @@
 .tabela .num{width:24px;height:24px;font-size:11px}
 .tabela .fala{min-width:220px;color:var(--tinta)}
 .tabela .tenue{color:var(--suave)}
-.tabela .trocado{color:var(--acento)}
-.bloco-tabela{padding:10px 14px 14px;overflow:auto}
-.bloco-tabela > header{display:flex;align-items:baseline;justify-content:space-between;gap:12px;padding:6px 2px 6px}
-.lista-exemplos .filtro{height:auto;min-height:38px;padding:8px 16px;flex-direction:column;align-items:flex-start;gap:2px}
-.lista-exemplos .filtro small{all:unset;font-size:11px;color:var(--suave)}
-.lista-exemplos .filtro.ativo small{color:rgba(255,255,255,.6)}
 
 @media (max-width:1400px){.biblioteca.com-lado{grid-template-columns:220px minmax(0,1fr) 300px}}
 button.item{text-align:left}
@@ -151,13 +143,9 @@ button.item{text-align:left}
 .ex-trecho h3,.ex-roteiro h3{margin:0;font-size:15px}
 .ex-roteiro header small{color:var(--cinza)}
 .ex-trecho .quando{margin-left:auto;font-size:11.5px;color:var(--cinza);font-variant-numeric:tabular-nums}
-.ex-chips{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
-.chip-disp{padding:3px 10px;border-radius:999px;font-size:12px;font-weight:500;background:var(--d-full);border:1px solid rgba(20,20,20,.08)}
 .ex-campos{display:grid;grid-template-columns:auto 1fr;gap:8px 14px;margin:0;font-size:13px;line-height:1.45}
 .ex-campos dt{color:var(--cinza);font-size:11.5px;padding-top:2px}
 .ex-campos dd{margin:0}
-.fala-ex{border-left:2px solid var(--acento);padding-left:10px;font-weight:500}
-.ex-quadro{width:100%;max-width:200px;border-radius:12px;align-self:flex-start}
 .ex-roteiro .md{display:flex;flex-direction:column;gap:4px;padding:0 12px}
 .md-bloco{margin:0 -12px;padding:10px 12px;border-radius:12px;border:1px solid transparent;font-size:12.5px;line-height:1.5;cursor:pointer;transition:background .2s,border-color .2s,box-shadow .2s}
 .md-bloco .md-dir{color:var(--tx-2,var(--cinza))}
@@ -169,7 +157,6 @@ button.item{text-align:left}
 .ex-roteiro header .rd-modo{margin-left:auto}
 .md-bloco p{margin:2px 0}
 .md-bloco i{font-style:normal;color:var(--cinza);font-size:11.5px}
-.md-titulo{display:block;margin-bottom:3px}
 .md-bloco.md-agora{background:color-mix(in srgb,var(--tinta) 5%,transparent);border-color:color-mix(in srgb,var(--tinta) 10%,transparent);box-shadow:inset 0 1px 0 color-mix(in srgb,var(--tinta) 7%,transparent),0 6px 18px rgba(0,0,0,.16)}
 .ex-linha{display:grid;grid-template-columns:76px minmax(0,1fr);gap:8px}
 .ex-rotulos{display:grid;grid-template-rows:18px 34px 22px 26px;gap:4px;font-size:11px;color:var(--cinza);align-items:center}
@@ -178,12 +165,10 @@ button.item{text-align:left}
 .ex-pista .regua{position:relative;font-size:10px;color:var(--cinza)}
 .ex-pista .regua span{position:absolute;top:2px;transform:translateX(2px);font-variant-numeric:tabular-nums}
 .ex-pista .faixa{position:relative}
-.ex-cena,.ex-el,.ex-palavra{position:absolute;top:0;bottom:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;border-radius:7px;font-size:11px;padding:0 6px;display:flex;align-items:center}
+.ex-cena,.ex-el{position:absolute;top:0;bottom:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;border-radius:7px;font-size:11px;padding:0 6px;display:flex;align-items:center}
 .ex-cena{background:var(--d-full);border:1px solid rgba(20,20,20,.08)}
 .ex-cena.ativo{outline:2px solid var(--acento);outline-offset:-1px}
 .ex-el{background:#e7ecff;color:#34418a;font-size:10.5px}
-.ex-palavra{padding:0 2px;border-radius:4px;color:var(--cinza);font-size:10.5px}
-.ex-palavra.agora{background:var(--tinta);color:#fff}
 .ex-pista .agulha{position:absolute;top:0;bottom:0;width:2px;background:var(--acento);pointer-events:none}
 .ex-cena.d-dividida-50-50,.ex-cena.d-dividida-70-30{color:var(--d-dividida-tx)}
 .ex-cena.d-caixa,.ex-cena.d-canto{color:var(--d-canto-tx)}

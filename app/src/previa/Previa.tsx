@@ -16,6 +16,26 @@ import { ESTILO } from './legenda'
 import { QUADRO } from './quadro'
 import './previa.css'
 
+
+// o rosto de uma cena, guardado por cena (a prévia redesenha 60 vezes por segundo, e cada vez amostrava o rosto da cena
+// inteira com medianas); a função `rostoEm` nova (outra fonte) começa outro cache
+const rostos = new WeakMap<object, WeakMap<object, unknown>>()
+function rostoGuardado<R>(rostoEm: (a: number, b: number) => R, cena: { ini: number; fim: number }): R {
+  let porCena = rostos.get(rostoEm)
+  if (!porCena) rostos.set(rostoEm, (porCena = new WeakMap()))
+  if (!porCena.has(cena)) porCena.set(cena, rostoEm(cena.ini, cena.fim))
+  return porCena.get(cena) as R
+}
+
+// o bloco da legenda no instante t, por busca binária (os blocos em ordem, sem sobrepor): um find em 13 mil blocos de uma
+// VSL a cada quadro
+function legendaEm<B extends { ini: number; fim: number }>(blocos: B[], t: number): B | undefined {
+  let a = 0, b = blocos.length
+  while (a < b) { const meio = (a + b) >> 1; if (t < blocos[meio].fim) b = meio; else a = meio + 1 }
+  const x = blocos[a]
+  return x && t >= x.ini ? x : undefined
+}
+
 export type PreviaProps = {
   /** O projeto como a API entrega (`GET /api/projetos/<slug>`). */
   dados: ProjetoApi
@@ -405,10 +425,10 @@ export function Previa({ dados, biblioteca, t: tPedido, tocando, velocidade = 1,
     }
   })
   // ---- o ator na disposição da cena
-  const rostoDaCena = cena && rostoEm ? rostoEm(cena.ini, cena.fim) : null
+  const rostoDaCena = cena && rostoEm ? rostoGuardado(rostoEm, cena) : null
   const abertoFonte = m.fontes[m.clipes[0]?.fonte ?? '']?.aberto ?? null
   const ator = cena ? estiloDoAtor(cena, rostoDaCena, m, lw, abertoFonte) : { mostrar: true, por_cima: false, recorte: undefined, quadro: { left: 0, top: 0, width: '100%', height: '100%' } }
-  const legenda = m.legenda.find((b) => t >= b.ini && t < b.fim)
+  const legenda = legendaEm(m.legenda, t)
 
   // ---- as transições entre cenas (do 18: EfeitoNoPalco): o quadro montado (o ator, os inserts, os motions) recebe a
   // escala e o desfoque do zoom; por cima, o véu branco do brilho e o vídeo da luz colorida; a legenda fica por cima de

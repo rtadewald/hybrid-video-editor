@@ -1,5 +1,5 @@
 import { ArvoreTags, casa, temTag, useTagLembrada, CapaMidia, TagsMidia, DetalheMidia, Onda, FORMATOS, noFormato, useFormatoLembrado, type MidiaBanco } from './Biblioteca'
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import Icone from '../Icone'
 import { useApi } from '../api'
@@ -267,15 +267,19 @@ export default function Editor({ slug, ativo = true }: { slug?: string | null; a
   const [zoom, setZoom] = useState<number | null>(null)
   const [largPista, setLargPista] = useState(0)
   const rolo = useRef<HTMLDivElement | null>(null)
-  const obs = useRef<ResizeObserver | null>(null)
-  const refRolo = (el: HTMLDivElement | null) => {
-    obs.current?.disconnect(); rolo.current = el
-    if (el) {
-      obs.current = new ResizeObserver(() => setLargPista(el.clientWidth)); obs.current.observe(el); setLargPista(el.clientWidth)
-      // a pinça do trackpad chega como roda com ctrl: vira zoom da linha, não da página
-      el.addEventListener('wheel', (e) => { if (!e.ctrlKey) return; e.preventDefault(); vivo.current.zoom(Math.exp(-e.deltaY * 0.01)) }, { passive: false })
-    }
-  }
+  // estável (useCallback): uma ref nova a cada render religava o observador e somava um ouvinte de roda por render (12
+  // por segundo tocando), e a pinça depois de um minuto multiplicava o zoom centenas de vezes
+  const refRolo = useCallback((el: HTMLDivElement | null) => {
+    rolo.current = el
+    if (!el) return
+    const ro = new ResizeObserver(() => setLargPista(el.clientWidth))
+    ro.observe(el)
+    setLargPista(el.clientWidth)
+    // a pinça do trackpad chega como roda com ctrl: vira zoom da linha, não da página
+    const roda = (e: WheelEvent) => { if (!e.ctrlKey) return; e.preventDefault(); vivo.current.zoom(Math.exp(-e.deltaY * 0.01)) }
+    el.addEventListener('wheel', roda, { passive: false })
+    return () => { ro.disconnect(); el.removeEventListener('wheel', roda); rolo.current = null }
+  }, [])
   const [etapa, setEtapaBruta] = useState<Etapa>(() => {
     const e = localStorage.getItem(`etapa.${slug}`) ?? ''
     return ETAPAS.some(([id]) => id === e) ? (e as Etapa) : ANTIGAS[e] ?? 'inserts'
@@ -309,8 +313,9 @@ export default function Editor({ slug, ativo = true }: { slug?: string | null; a
   const [pedidoTxt, setPedidoTxt] = useState<Record<number, string>>({})
   const [verMidia, setVerMidia] = useState<string | null>(null)
   const [verDirecao, setVerDirecao] = useState(false)
+  // a recarga limpa o otimista; sem nada nele, o mesmo objeto (um {} novo era um render a mais por recarga)
   useEffect(() => {
-    setOtimista({})
+    setOtimista((o) => (Object.keys(o).length ? {} : o))
   }, [pj.dados, pj.lido])
   const [canal] = useState(canalVivo)
   useEffect(() => {
@@ -367,6 +372,30 @@ export default function Editor({ slug, ativo = true }: { slug?: string | null; a
   const cortes = useMemo(() => cortesDoBruto(clipes, trans, duracaoBruto), [clipes, trans, duracaoBruto])
   const mapa = useMemo(() => mapas(clipes), [clipes])
   const agora = d?.palavras.length ? palavraEm(d.palavras, t) : null
+  // os derivados do projeto e da biblioteca, refeitos só quando eles mudam (o Editor redesenha ~12 vezes por segundo
+  // tocando), e as funções que vão para as listas longas (as 530 cenas, as 13 mil palavras) estáveis, para o memo delas valer
+  const disps = useMemo(() => Object.fromEntries((catalogo?.formatos[d?.projeto.formato ?? '9:16']?.disposicoes ?? []).map((x) => [x.id, x])), [catalogo, d?.projeto.formato])
+  const nomeSom = useMemo(() => Object.fromEntries(((sonsBib ?? []) as unknown as Item[]).map((x) => [x.codigo, x.nome])), [sonsBib])
+  // o nome de qualquer código da biblioteca (a direção completa mostra os nomes, não só os códigos)
+  const nomesBib = useMemo(() => new Map<string, string>(([banco, motions, presets, transicoes, sonsBib] as unknown as (Item[] | undefined)[]).flatMap((l) => (l ?? []).map((x): [string, string] => [x.codigo, x.nome]))), [banco, motions, presets, transicoes, sonsBib])
+  const nomeDe = useCallback((cod: string) => nomesBib.get(cod) ?? nomesBib.get(cod.split('.')[0]), [nomesBib])
+  const nomeDisp = useCallback((id?: string | null) => (id ? disps[id]?.nome ?? id : ''), [disps])
+  const iniDe = useMemo(() => Object.fromEntries((d?.palavras ?? []).map((w) => [w.id, w.ini])), [d?.palavras])
+  // os blocos da legenda (só na etapa Legenda), com a disposição de cada instante por busca binária nas cenas: refeitos a
+  // cada render, com um find nas cenas para cada bloco, custavam dezenas de ms por tique numa VSL
+  const blocosLeg = useMemo(() => {
+    if (!d || etapa !== 'legenda') return []
+    const cs = d.cenas
+    const dispEm = (s: number) => {
+      let a = 0, b = cs.length
+      while (a < b) { const m = (a + b) >> 1; if (s < cs[m].fim) b = m; else a = m + 1 }
+      const c = cs[a]
+      return c && s >= c.ini ? c.efetiva?.disposicao ?? c.disposicao : 'full-ator'
+    }
+    return blocosDaLegenda(d.palavras, d.projeto.legenda?.modo ?? 'palavra', d.legenda?.ajustes ?? {}, dispEm)
+  }, [d, etapa])
+  const irVivo = useRef<(s: number | null | undefined) => void>(() => {})
+  const irE = useCallback((s: number | null | undefined) => irVivo.current(s), [])
   const ajustado = largPista / (duracao || 1)
   const pps = zoom ?? Math.max(ajustado, 8) // pixels por segundo
   const largura = Math.max(largPista, duracao * pps)
@@ -409,6 +438,7 @@ export default function Editor({ slug, ativo = true }: { slug?: string | null; a
 
   function cmd(args: (string | number)[]) { setMenu(null); if (!travado) pj.comando(args) }
   function ir(s: number | null | undefined) { if (s != null) { ateFim.current = null; setT(Math.max(0, Math.min(duracao, s)) + 0.001) } }
+  irVivo.current = ir
   const tocarTrecho = (ini: number, fim: number) => { ateFim.current = fim; setT(Math.max(0, ini) + 0.001); setTocando(true) }
 
   // os atalhos leem sempre o estado desta renderização
@@ -552,21 +582,14 @@ export default function Editor({ slug, ativo = true }: { slug?: string | null; a
   if (!d) return <div className="editor-vazio painel" data-surge><h2>{pj.erro ? 'Não deu para abrir o projeto' : 'Abrindo…'}</h2>{pj.erro && <p className="sub">{pj.erro}</p>}</div>
 
   const pr = d.projeto
-  const disps = Object.fromEntries((catalogo?.formatos[pr.formato ?? '9:16']?.disposicoes ?? []).map((x) => [x.id, x]))
   const CONC = CONCEITOS.map((k) => (k.id === 'personalizado'
     ? { ...k, disps: Object.values(disps).filter((x) => (x as { personalizado?: boolean }).personalizado).map((x) => x.id) } : k))
-  const nomeSom = Object.fromEntries(((sonsBib ?? []) as unknown as Item[]).map((x) => [x.codigo, x.nome]))
-  // o nome de qualquer código da biblioteca (a direção completa mostra os nomes, não só os códigos)
-  const nomesBib = new Map<string, string>(([banco, motions, presets, transicoes, sonsBib] as unknown as (Item[] | undefined)[]).flatMap((l) => (l ?? []).map((x): [string, string] => [x.codigo, x.nome])))
-  const nomeDe = (cod: string) => nomesBib.get(cod) ?? nomesBib.get(cod.split('.')[0])
-  const iniDe = Object.fromEntries(d.palavras.map((w) => [w.id, w.ini]))
   const ajustesLeg = d.legenda?.ajustes ?? {}
   const pct = (s: number) => `${(s / (duracao || 1)) * 100}%`
   const passoRegua = [1, 2, 5, 10, 15, 30, 60, 120, 300, 600, 1200].find((x) => x * pps >= 64) ?? 1800
   const marcas = Array.from({ length: Math.floor(duracao / passoRegua) + 1 }, (_, i) => i * passoRegua).filter((m) => m < duracao - (40 / pps))
   const coms = [...d.comentarios].sort((a, b) => a.t - b.t)
   const resolvidos = coms.filter((c) => c.resolvido).length
-  const nomeDisp = (id?: string | null) => (id ? disps[id]?.nome ?? id : '')
   const sons = cenas.flatMap((c) => c.enriquecimento.sons.map((s) => ({ ...s, t: iniDe[s.palavra] })).filter((s) => s.t != null))
   const palavraNaCena = agora && atual && agora.ini >= atual.ini - 0.001 ? agora : null
 
@@ -833,9 +856,7 @@ export default function Editor({ slug, ativo = true }: { slug?: string | null; a
       <span className={`marco${c.resolvido ? ' feito' : ''}`} style={{ left: pct(c.t) }} title={c.texto}><Icone nome="comentario" /></span>
     </span>)}
   </>, 'f-coms']
-  const fCenas: Faixa = ['Cenas', cenas.map((c) => (
-    <span key={c.n} className={`seg d-${c.efetiva?.disposicao ?? c.disposicao}${c.n === atual?.n ? ' ativo' : ''}${(c.efetiva?.entrada !== undefined ? c.efetiva.entrada : c.enriquecimento.entrada) ? ' com-entrada' : ''}${disps[c.efetiva?.disposicao ?? c.disposicao]?.aceita?.length ? ' com-insert' : ''}`} style={{ left: pct(c.ini), width: `calc(${pct(c.fim - c.ini)} - 4px)` }} title={`Cena ${c.n}`}>{(c.fim - c.ini) * pps >= 8 + String(c.n).length * 7 ? c.n : ''}</span>
-  )), 'f-cenas']
+  const fCenas: Faixa = ['Cenas', <FaixaCenas cenas={cenas} atualN={atual?.n} duracao={duracao} pps={pps} disps={disps} />, 'f-cenas']
   // a fala como forma de onda (nos Inserts, em duas linhas, sem a faixa dos sons): os picos do bruto levados ao tempo da saída pelos clipes (uma coluna a cada ~2 px); sem
   // os picos ainda, as palavras como antes
   const fFala = (rotulo = 'Fala', dupla = false): Faixa => [rotulo, picos?.picos.length
@@ -896,7 +917,7 @@ export default function Editor({ slug, ativo = true }: { slug?: string | null; a
       <div className="editor e-pre">
         {topo}
         <LinhaBruto trans={trans} clipes={clipes} duracao={duracaoBruto} picos={picos} t={t} tocando={tocando} sel={sel} travado={travado}
-          onSel={setSel} onIr={ir} onCortar={(a, b) => { cmd(['cortes', 'tirar', a, b]); setCortando(false) }} onDevolver={devolver}
+          onSel={setSel} onIr={irE} onCortar={(a, b) => { cmd(['cortes', 'tirar', a, b]); setCortando(false) }} onDevolver={devolver}
           cortando={cortando} setCortando={setCortando} onRoteiro={() => setRoteiro(true)} />
         <div className="centro">
           {video}
@@ -926,7 +947,7 @@ export default function Editor({ slug, ativo = true }: { slug?: string | null; a
                 </>}
           </section>
         </aside>
-        {roteiro && <Roteiro trans={trans} onIr={ir} onFechar={() => setRoteiro(false)} />}
+        {roteiro && <Roteiro trans={trans} onIr={irE} onFechar={() => setRoteiro(false)} />}
       </div>
     )
   }
@@ -936,7 +957,7 @@ export default function Editor({ slug, ativo = true }: { slug?: string | null; a
     <div className="editor e-direcao">
       {topo}
       <LinhaCenas cenas={cenas} palavras={d.palavras} comentarios={coms} duracao={duracao} t={t} tocando={tocando} atual={atual}
-        nomeDisp={nomeDisp} travado={travado} onIr={ir}
+        nomeDisp={nomeDisp} travado={travado} onIr={irE}
         onInicio={(n, w) => cmd(['cena', n, 'inicio', w])} />
       <div className="centro">{video}</div>
       <aside className="painel lado" data-surge>
@@ -1392,7 +1413,7 @@ export default function Editor({ slug, ativo = true }: { slug?: string | null; a
         <section className="painel p-cena" data-surge>
           {painelCena}
         </section>
-        {verDirecao && <JanelaDirecao cenas={cenas} palavras={d.palavras} t={t} tocando={tocando} atual={atual} nomeDisp={nomeDisp} onIr={ir} nome={nomeDe} onFechar={() => setVerDirecao(false)} />}
+        {verDirecao && <JanelaDirecao cenas={cenas} palavras={d.palavras} t={t} tocando={tocando} atual={atual} nomeDisp={nomeDisp} onIr={irE} nome={nomeDe} onFechar={() => setVerDirecao(false)} />}
         {!comGaveta && <aside className="painel lado" data-surge>{comentarios}</aside>}
         {linhaDoTempo([fComs, fCenas, fFala('Fala', true), fTrilha])}
         {comGaveta && <>
@@ -1593,8 +1614,7 @@ export default function Editor({ slug, ativo = true }: { slug?: string | null; a
 
   // LEGENDA: a legenda | o vídeo | os comentários; a linha do tempo com os blocos
   const lg = pr.legenda ?? { ligada: true, modo: 'palavra' }
-  const cenaEm = (s: number) => cenas.find((c) => s >= c.ini && s < c.fim)
-  const blocos = blocosDaLegenda(d.palavras, lg.modo ?? 'palavra', ajustesLeg, (s) => cenaEm(s)?.efetiva?.disposicao ?? cenaEm(s)?.disposicao ?? 'full-ator')
+  const blocos = blocosLeg
   const blocoAgora = blocos.find((b) => t >= b.ini && t < b.fim)
   const mudadas = d.palavras.filter((w) => ajustesLeg[w.id])
   const fLegenda: Faixa = ['Legenda', blocos.map((b) => (
@@ -1644,20 +1664,6 @@ export default function Editor({ slug, ativo = true }: { slug?: string | null; a
   )
 }
 
-// O Marcar do banco (o @ do comentário), como no 19: as abas Banco e Motions, a busca e a grade; marca vários e devolve
-// os códigos. Esc ou Cancelar fecha sem marcar.
-type Marcavel = MidiaBanco
-function MarcarDoBanco({ banco, motions, onFim, titulo = 'Marcar do banco', acao = 'Marcar' }: { banco: Marcavel[]; motions: Marcavel[]; onFim: (cods: string[] | null) => void; titulo?: string; acao?: string }) {
-  const [aba, setAba] = useState<'banco' | 'motions'>(() => (localStorage.getItem('marcar.aba') === 'motions' ? 'motions' : 'banco'))
-  const [busca, setBusca] = useState('')
-  const [sel, setSel] = useState<string[]>([])
-  const [tagBanco, setTagBanco] = useTagLembrada('banco')
-  const [tagMotions, setTagMotions] = useTagLembrada('motions')
-  const [tag, setTag] = aba === 'banco' ? [tagBanco, setTagBanco] : [tagMotions, setTagMotions]
-  // aberta: a mídia aberta para assistir (o detalhe por cima); o Esc fecha ela primeiro, depois a janela
-  const [aberta, setAberta] = useState<string | null>(null)
-  const abertaRef = useRef(aberta)
-  abertaRef.current = aberta
 // A grade do Marcar em masonry: cada capa na proporção da mídia (9:16 alta, 16:9 baixa), e cada uma vai para a coluna
 // mais curta, na ordem da lista (assim a ordem segue a leitura, da esquerda para a direita).
 const N_COLUNAS = 5
@@ -1673,6 +1679,29 @@ function colunas(lista: Marcavel[]) {
   return cols
 }
 
+// A faixa das cenas na linha do tempo, num memo: só se redesenha quando a cena atual, o zoom ou o projeto mudam (as 530
+// cenas de uma VSL eram refeitas a cada tique do vídeo)
+const FaixaCenas = memo(function FaixaCenas({ cenas, atualN, duracao, pps, disps }: { cenas: Cena[]; atualN?: number; duracao: number; pps: number; disps: Record<string, { aceita?: unknown[] }> }) {
+  const pct = (s: number) => `${(s / (duracao || 1)) * 100}%`
+  return <>{cenas.map((c) => (
+    <span key={c.n} className={`seg d-${c.efetiva?.disposicao ?? c.disposicao}${c.n === atualN ? ' ativo' : ''}${(c.efetiva?.entrada !== undefined ? c.efetiva.entrada : c.enriquecimento.entrada) ? ' com-entrada' : ''}${disps[c.efetiva?.disposicao ?? c.disposicao]?.aceita?.length ? ' com-insert' : ''}`} style={{ left: pct(c.ini), width: `calc(${pct(c.fim - c.ini)} - 4px)` }} title={`Cena ${c.n}`}>{(c.fim - c.ini) * pps >= 8 + String(c.n).length * 7 ? c.n : ''}</span>
+  ))}</>
+})
+
+// O Marcar do banco (o @ do comentário), como no 19: as abas Banco e Motions, a busca e a grade; marca vários e devolve
+// os códigos. Esc ou Cancelar fecha sem marcar.
+type Marcavel = MidiaBanco
+function MarcarDoBanco({ banco, motions, onFim, titulo = 'Marcar do banco', acao = 'Marcar' }: { banco: Marcavel[]; motions: Marcavel[]; onFim: (cods: string[] | null) => void; titulo?: string; acao?: string }) {
+  const [aba, setAba] = useState<'banco' | 'motions'>(() => (localStorage.getItem('marcar.aba') === 'motions' ? 'motions' : 'banco'))
+  const [busca, setBusca] = useState('')
+  const [sel, setSel] = useState<string[]>([])
+  const [tagBanco, setTagBanco] = useTagLembrada('banco')
+  const [tagMotions, setTagMotions] = useTagLembrada('motions')
+  const [tag, setTag] = aba === 'banco' ? [tagBanco, setTagBanco] : [tagMotions, setTagMotions]
+  // aberta: a mídia aberta para assistir (o detalhe por cima); o Esc fecha ela primeiro, depois a janela
+  const [aberta, setAberta] = useState<string | null>(null)
+  const abertaRef = useRef(aberta)
+  abertaRef.current = aberta
   useEffect(() => {
     const esc = (e: KeyboardEvent) => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); if (abertaRef.current) setAberta(null); else onFim(null) } }
     addEventListener('keydown', esc, true)
@@ -1702,6 +1731,9 @@ function colunas(lista: Marcavel[]) {
           <div className="pilulas" title="O formato das mídias">
             {FORMATOS.map(([k, r, t]) => <button key={k} className={formato === k ? 'ativa' : ''} title={t} onClick={() => setFormato(k)}>{r}</button>)}
           </div>
+          <div className="pilulas" title="A ordem da grade">
+            {(['recentes', 'usados'] as const).map((k) => <button key={k} className={ordem === k ? 'ativa' : ''} onClick={() => { setOrdem(k); localStorage.setItem('marcar.ordem', k) }}>{k === 'recentes' ? 'Recentes' : 'Mais usados'}</button>)}
+          </div>
           <CampoBusca valor={busca} onValor={setBusca} placeholder="Buscar (nome, tag, código)…" onEnter={() => { if (sel.length) onFim(sel) }} />
           <span className="acoes">
             <button className="btn-claro" onClick={() => onFim(null)}>Cancelar</button>
@@ -1716,9 +1748,6 @@ function colunas(lista: Marcavel[]) {
               <CapaMidia m={m} estilo={{ aspectRatio: String(1 / altura(m)) }}>
                 {sel.includes(m.codigo) && <span className="check"><Icone nome="check" /></span>}
                 <span className="cm-abrir" role="button" title="Abrir: assistir e ver os detalhes (ou dois cliques)" onClick={(e) => { e.stopPropagation(); setAberta(m.codigo) }}><Icone nome="tocar" /></span>
-          <div className="pilulas" title="A ordem da grade">
-            {(['recentes', 'usados'] as const).map((k) => <button key={k} className={ordem === k ? 'ativa' : ''} onClick={() => { setOrdem(k); localStorage.setItem('marcar.ordem', k) }}>{k === 'recentes' ? 'Recentes' : 'Mais usados'}</button>)}
-          </div>
               </CapaMidia>
               <small>{m.nome ?? m.id}</small>
               <span className="linha-cod"><span className="cod">{m.codigo}</span><TagsMidia tags={m.tags} onTag={setTag} max={2} /></span>

@@ -30,10 +30,17 @@ export function cortesDoBruto(clipes: Clipe[], trans: PalavraBruta[], dur: numbe
     ant = Math.max(ant, c.fim)
   })
   if (dur - ant > 0.05) buracos.push([ant, dur])
-  return buracos.map(([ini, fim], k) => ({
-    n: k + 1, ini, fim,
-    palavras: trans.filter((w) => !w.fica && (w.inicio + w.fim) / 2 >= ini && (w.inicio + w.fim) / 2 <= fim),
-  }))
+  // as palavras de cada buraco por dois ponteiros (os buracos e as palavras em ordem): um filter por buraco eram
+  // 500 × 13 mil comparações numa VSL, a cada recarga
+  const meio = (w: PalavraBruta) => (w.inicio + w.fim) / 2
+  const ws = trans.every((w, i) => i === 0 || meio(trans[i - 1]) <= meio(w)) ? trans : [...trans].sort((a, b) => meio(a) - meio(b))
+  let j = 0
+  return buracos.map(([ini, fim], k) => {
+    while (j < ws.length && meio(ws[j]) < ini) j++
+    const palavras: PalavraBruta[] = []
+    for (let i = j; i < ws.length && meio(ws[i]) <= fim; i++) if (!ws[i].fica) palavras.push(ws[i])
+    return { n: k + 1, ini, fim, palavras }
+  })
 }
 
 /** Do bruto para o vídeo editado (num corte, o começo do trecho seguinte) e de volta. */
@@ -74,14 +81,21 @@ function trechos(cortes: Corte[], dur: number, px: number, abertos: Set<number>)
 }
 
 function medidas(tr: Trecho[]) {
+  // o 1º trecho com t < t1 (ou yy < y1), por busca binária: chamado para cada palavra a cada render, o find linear sobre
+  // ~1.000 trechos de uma VSL pesava
+  const achar = (k: 't1' | 'y1', v: number) => {
+    let a = 0, b = tr.length
+    while (a < b) { const meio = (a + b) >> 1; if (v < tr[meio][k]) b = meio; else a = meio + 1 }
+    return tr[a] ?? tr[tr.length - 1]
+  }
   const y = (t: number) => {
-    const s = tr.find((x) => t < x.t1) ?? tr[tr.length - 1]
+    const s = achar('t1', t)
     if (!s) return 0
     const f = Math.max(0, Math.min(1, (t - s.t0) / Math.max(s.t1 - s.t0, 1e-6)))
     return s.y0 + f * (s.y1 - s.y0)
   }
   const t = (yy: number) => {
-    const s = tr.find((x) => yy < x.y1) ?? tr[tr.length - 1]
+    const s = achar('y1', yy)
     if (!s) return 0
     const f = Math.max(0, Math.min(1, (yy - s.y0) / Math.max(s.y1 - s.y0, 1e-6)))
     return s.t0 + f * (s.t1 - s.t0)
@@ -112,6 +126,17 @@ export function LinhaBruto(p: PropsBruto) {
   const [vista, setVista] = useState({ topo: 0, alto: 600 })
   const tr = useMemo(() => trechos(cortes, duracao, px, abertos), [cortes, duracao, px, abertos])
   const m = useMemo(() => medidas(tr), [tr])
+  // as palavras que caem num corte fechado, de uma vez (cada uma testava todos os cortes, duas vezes por render)
+  const compactos = useMemo(() => {
+    const s = new Set<string>(), cs = cortes.filter((c) => !abertos.has(c.n)).sort((a, b) => a.ini - b.ini)
+    let k = 0
+    for (const w of trans) {
+      const meio = (w.inicio + w.fim) / 2
+      while (k < cs.length && cs[k].fim < meio) k++
+      if (k < cs.length && meio >= cs[k].ini) s.add(w.id)
+    }
+    return s
+  }, [cortes, abertos, trans])
   const tb = mapa.noBruto(p.t)
   const final = clipes.reduce((s, c) => s + (c.fim_saida - c.ini), 0)
 
@@ -234,7 +259,7 @@ export function LinhaBruto(p: PropsBruto) {
   const marcas: number[] = []
   for (let s = 0; s <= duracao; s += passo) marcas.push(+s.toFixed(3))
   const naVista = (y: number) => y > vista.topo - 200 && y < vista.topo + vista.alto + 200
-  const emCompacto = (w: PalavraBruta) => cortes.some((c) => !abertos.has(c.n) && (w.inicio + w.fim) / 2 >= c.ini && (w.inicio + w.fim) / 2 <= c.fim)
+  const emCompacto = (w: PalavraBruta) => compactos.has(w.id)
   const rotulos: { w: PalavraBruta; y: number }[] = []
   if (px >= 60) {
     let ultimo = -Infinity
@@ -474,7 +499,7 @@ export function JanelaDirecao(p: Pick<PropsCenas, 'cenas' | 'palavras' | 't' | '
           <button className="btn-claro" onClick={copiar}>{copiado ? 'Copiado ✓' : 'Copiar'}</button>
           <button className="icone-btn sem-fundo" title="Fechar (Esc)" onClick={onFechar}><Icone nome="fechar" /></button>
         </header>
-        <RoteiroCenas {...p} comentarios={[]} duracao={0} travado onInicio={() => {}} completo={completo} onIr={(t) => p.onIr(t)} />
+        <RoteiroCenas {...p} comentarios={[]} duracao={0} travado onInicio={() => {}} completo={completo} onIr={p.onIr} />
       </div>
     </div>
   )

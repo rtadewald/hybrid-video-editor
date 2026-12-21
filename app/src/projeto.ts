@@ -140,7 +140,9 @@ export function useVivo<T>(caminho: string | null, ms = 3000) {
     }).catch(() => vivo && setErro(true))
     ler()
     const i = setInterval(ler, ms)
-    const parar = ouvirEventos(ler)
+    // um caminho de projeto só relê com os eventos dele (antes, qualquer arquivo de qualquer projeto relia)
+    const doProjeto = /^projetos\/([^/]+)\//.exec(caminho)?.[1]
+    const parar = ouvirEventos((e) => { if (!doProjeto || decodeURIComponent(doProjeto) === e.slug) ler() })
     return () => { vivo = false; clearInterval(i); parar() }
   }, [caminho, ms])
   return { dados, erro }
