@@ -81,6 +81,10 @@ export function useProjeto(slug: string | null) {
   return {
     dados, erro, limparErro: () => setErro(null),
     comando: (args: (string | number)[]) => acao(() => pedir(`projetos/${s}/comando`, 'POST', { args: args.map(String) })),
+    // um comando que pode ser recusado sem virar erro na tela (tentar uma opção, depois a próxima): devolve o motivo ou null
+    tentar: (args: (string | number)[]) => pedir(`projetos/${s}/comando`, 'POST', { args: args.map(String) })
+      .then(() => { setErro(null); return null }, (e) => String((e as Error).message)).finally(carregar),
+    mostrarErro: setErro,
     desfazer: () => acao(() => pedir(`projetos/${s}/desfazer`, 'POST')),
     voltarVersao: (n: number) => acao(() => pedir(`projetos/${s}/versoes/${n}/voltar`, 'POST')),
     comentar: (c: { palavra: string; ate?: string; geral?: boolean; texto: string; midias: string[]; anexos: { nome: string; dados: string }[] }) => acao(() => pedir(`projetos/${s}/comentarios`, 'POST', c)),

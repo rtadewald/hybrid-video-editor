@@ -159,3 +159,85 @@ export function ArvoreTags({ itens, tag, onTag, total }: { itens: { tags?: strin
     </nav>
   )
 }
+
+// Uma mídia do banco, como a API devolve (a página Banco e o modal de seleção do Editor usam a mesma).
+export type Uso = string | { projeto?: string; slug?: string; nome?: string; cena?: number }
+export type MidiaBanco = {
+  codigo: string; id?: string; nome?: string; descricao?: string; tipo?: string; formato?: string; duracao?: number | null
+  largura?: number; altura?: number; tags?: string[]; miniatura?: string | null; url?: string | null; previa?: string | null
+  estado?: string | null; pai?: string | null; criado_em?: string | null; usado_em?: Uso[]
+}
+const SELOS: Record<string, [string, string]> = { usado: ['★ Usado', 'Entrou num vídeo aprovado'], aprovado: ['✓ Aprovado', 'Aprovado à mão, ou subido por você'], recusado: ['✗ Recusado', 'De fora do vídeo aprovado'] }
+export function Selo({ estado }: { estado?: string | null }) {
+  const s = estado && SELOS[estado.startsWith('recusad') ? 'recusado' : estado.startsWith('aprovad') ? 'aprovado' : estado]
+  return s ? <span className={`selo selo-${estado!.slice(0, 6)}`} title={s[1]}>{s[0]}</span> : null
+}
+
+// A capa de uma mídia: toca ao passar o mouse; o formato no canto de cima e o tempo no de baixo, por cima da imagem.
+// `children`: o que mais vai por cima (o ✓ de marcado, o botão de abrir).
+export function CapaMidia({ m, children }: { m: MidiaBanco; children?: ReactNode }) {
+  const video = m.url ?? m.previa
+  return (
+    <span className="capa capa-midia">
+      <Previa imagem={m.miniatura} video={video} className="cm-previa" />
+      {(m.formato || m.pai) && <span className="cm-chips">{m.formato && <i className="cm-chip">{m.formato}</i>}{m.pai && <i className="cm-chip" title="Um trecho de um vídeo maior do banco">trecho</i>}</span>}
+      {m.duracao ? <i className="cm-chip cm-tempo">{segundos(m.duracao)}</i> : null}
+      {children}
+    </span>
+  )
+}
+
+// As tags de uma mídia numa linha (as primeiras; o resto vira "+n"); clicar filtra por ela.
+export function TagsMidia({ tags, onTag, max = 3 }: { tags?: string[]; onTag?: (t: string) => void; max?: number }) {
+  if (!tags?.length) return null
+  return (
+    <span className="cm-tags">
+      {tags.slice(0, max).map((t) => <i key={t} className="cm-tag" title={`Filtrar por ${t}`} onClick={onTag ? (e) => { e.stopPropagation(); onTag(t) } : undefined}>{t.split('/').pop()}</i>)}
+      {tags.length > max && <i className="cm-tag mais" title={tags.slice(max).join(', ')}>+{tags.length - max}</i>}
+    </span>
+  )
+}
+
+// O detalhe de uma mídia (como no 18): o vídeo tocando à esquerda; à direita, os números (formato, duração, tamanho,
+// quando entrou, de onde é o trecho, quantos trechos tem, em quantos projetos está), o selo, a descrição, as tags e
+// onde foi usada. `todas`: o banco inteiro, para achar o vídeo pai e os trechos. `acao`: um botão de ação (no modal de
+// seleção, "Usar"/"Marcar").
+export function DetalheMidia({ m, todas, onFechar, onTag, acao }: { m: MidiaBanco; todas: MidiaBanco[]; onFechar: () => void; onTag?: (t: string) => void; acao?: ReactNode }) {
+  const pai = m.pai ? todas.find((x) => x.id === m.pai) : null
+  const trechos = m.id ? todas.filter((x) => x.pai === m.id).length : 0
+  const usos = m.usado_em ?? []
+  const quando = m.criado_em ? new Date(m.criado_em).toLocaleDateString('pt-BR', { day: '2-digit', month: 'short', year: 'numeric' }) : null
+  const url = m.url ?? m.previa
+  const dados: [string, ReactNode][] = [
+    ['Formato', [m.tipo === 'imagem' ? 'Imagem' : m.tipo === 'video' ? 'Vídeo' : null, m.formato].filter(Boolean).join(' · ') || '—'],
+    ['Duração', m.duracao ? segundos(m.duracao) : '—'],
+    ['Tamanho', m.largura ? `${m.largura}×${m.altura}` : '—'],
+    ['Entrou em', quando ?? '—'],
+    [pai ? 'Trecho de' : 'Trechos', pai ? <Cod c={pai.codigo} nome={pai.nome} /> : trechos || '—'],
+    ['Usada em', usos.length ? `${usos.length} cena${usos.length > 1 ? 's' : ''}` : '—'],
+  ]
+  return (
+    <Modal onFechar={onFechar} midia={ehVideo(url)
+      ? <video key={url!} src={url!} poster={m.miniatura ?? undefined} controls muted autoPlay loop playsInline />
+      : (url || m.miniatura) && <img src={url ?? m.miniatura!} alt="" />}>
+      <header>
+        <div><span className="dm-topo"><Cod c={m.codigo} nome={m.nome} /><Selo estado={m.estado} /></span><h2>{m.nome}</h2></div>
+        <button aria-label="Fechar" onClick={onFechar}><Icone nome="fechar" /></button>
+      </header>
+      <dl className="dm-dados">{dados.map(([r, v]) => <div key={r}><dt>{r}</dt><dd>{v}</dd></div>)}</dl>
+      {acao && <div className="dm-acao">{acao}</div>}
+      {m.descricao && <p className="dm-descricao">{m.descricao}</p>}
+      {(m.tags?.length ?? 0) > 0 && <div><small className="rotulo">Tags</small><div className="tags">{m.tags!.map((t) => <button key={t} className="tag clara" onClick={() => { onTag?.(t); onFechar() }}>{t}</button>)}</div></div>}
+      <div>
+        <small className="rotulo">Onde foi usada</small>
+        <div className="usos">
+          {usos.length === 0 ? <span className="tenue">Ainda em nenhum projeto.</span> : usos.map((u, i) => {
+            const slug = typeof u === 'string' ? u : u.projeto ?? u.slug
+            const nome = typeof u === 'string' ? u : [u.nome ?? slug, u.cena ? `cena ${u.cena}` : null].filter(Boolean).join(' · ')
+            return slug ? <a key={i} href={`#editor/${slug}`}>{nome}</a> : <span key={i}>{nome}</span>
+          })}
+        </div>
+      </div>
+    </Modal>
+  )
+}

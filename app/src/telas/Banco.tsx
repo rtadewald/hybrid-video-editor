@@ -1,12 +1,10 @@
 import { useMemo, useState } from 'react'
-import Icone from '../Icone'
 import { useApi } from '../api'
-import Biblioteca, { ArvoreTags, useTagLembrada, Aviso, Grupo, Previa, casa, ehVideo, segundos, useLote, Cod, Modal } from './Biblioteca'
+import Biblioteca, { ArvoreTags, useTagLembrada, Aviso, Grupo, casa, useLote, Cod, CapaMidia, TagsMidia, Selo, DetalheMidia, type MidiaBanco } from './Biblioteca'
 
 // Banco: as mídias dos inserts (centenas). Filtros por estado e pela árvore de tags ("ferramentas/claude" mora dentro
 // de "ferramentas"); busca por nome, descrição e código; o detalhe num modal ao clicar.
-type Uso = string | { projeto?: string; slug?: string; nome?: string; cena?: number }
-type Midia = { codigo: string; id: string; nome: string; descricao?: string; tipo?: string; formato?: string; duracao?: number | null; largura?: number; altura?: number; tags?: string[]; miniatura?: string | null; url?: string | null; estado?: string | null; usado_em?: Uso[] }
+type Midia = MidiaBanco & { id: string; nome: string }
 
 const ESTADOS = [['tudo', 'Tudo'], ['usados', 'Usados'], ['aprovados', 'Aprovados'], ['recusados', 'Recusados']] as const
 type Filtro = (typeof ESTADOS)[number][0]
@@ -29,36 +27,8 @@ export default function Banco() {
     <Grupo titulo="Estado" valor={estado} onValor={setEstado} opcoes={ESTADOS.map(([v, r]) => [v, r, todas.filter((m) => noEstado(m, v)).length])} />
   </>
 
-  // o detalhe abre num modal, como no 18/19: a mídia grande tocando à esquerda, os dados à direita (Esc ou fora fecha)
-  const modal = sel && (
-    <Modal onFechar={() => setAberta(null)} midia={ehVideo(sel.url)
-      ? <video src={sel.url!} poster={sel.miniatura ?? undefined} controls muted autoPlay loop playsInline />
-      : (sel.url || sel.miniatura) && <img src={sel.url ?? sel.miniatura!} alt="" />}>
-      <header>
-        <div><Cod c={sel.codigo} nome={sel.nome} /><h2>{sel.nome}</h2></div>
-        <button aria-label="Fechar" onClick={() => setAberta(null)}><Icone nome="fechar" /></button>
-      </header>
-      <dl className="fatos">
-        {sel.tipo && <><dt>Tipo</dt><dd>{sel.tipo}</dd></>}
-        {sel.formato && <><dt>Formato</dt><dd>{sel.formato}</dd></>}
-        {sel.duracao ? <><dt>Duração</dt><dd>{segundos(sel.duracao)}</dd></> : null}
-        {sel.largura ? <><dt>Tamanho</dt><dd>{sel.largura}×{sel.altura}</dd></> : null}
-        {sel.estado && <><dt>Estado</dt><dd>{sel.estado}</dd></>}
-      </dl>
-      {sel.descricao && <p>{sel.descricao}</p>}
-      {(sel.tags?.length ?? 0) > 0 && <div><small className="rotulo">Tags</small><div className="tags">{sel.tags!.map((t) => <button key={t} className="tag clara" onClick={() => setTag(t)}>{t}</button>)}</div></div>}
-      <div>
-        <small className="rotulo">Onde foi usada</small>
-        <div className="usos">
-          {(sel.usado_em ?? []).length === 0 ? <span className="tenue">Ainda em nenhum projeto.</span> : sel.usado_em!.map((u, i) => {
-            const slug = typeof u === 'string' ? u : u.projeto ?? u.slug
-            const nome = typeof u === 'string' ? u : [u.nome ?? slug, u.cena ? `cena ${u.cena}` : null].filter(Boolean).join(' · ')
-            return slug ? <a key={i} href={`#editor/${slug}`}>{nome}</a> : <span key={i}>{nome}</span>
-          })}
-        </div>
-      </div>
-    </Modal>
-  )
+  // o detalhe abre num modal, como no 18/19: a mídia grande tocando à esquerda, os números à direita (Esc ou fora fecha)
+  const modal = sel && <DetalheMidia m={sel} todas={todas} onFechar={() => setAberta(null)} onTag={setTag} />
 
   return (
     <Biblioteca titulo="Banco" sub={api.dados ? `${itens.length} mídias` : 'de inserts'} filtros={filtros} busca={busca} onBusca={setBusca}
@@ -68,9 +38,9 @@ export default function Banco() {
         <div className="grade paisagem" data-surge>
           {visiveis.map((m) => (
             <button key={m.codigo} className={`item${aberta === m.codigo ? ' ativo' : ''}`} onClick={() => setAberta(m.codigo)} title={m.descricao}>
-              <Previa imagem={m.miniatura} video={m.url} />
+              <CapaMidia m={m} />
               <b>{m.nome}</b>
-              <span className="linha-meta"><Cod c={m.codigo} nome={m.nome} /><small>{[m.formato, segundos(m.duracao)].filter(Boolean).join(' · ')}</small></span>
+              <span className="linha-meta"><Cod c={m.codigo} nome={m.nome} /><Selo estado={m.estado} /><TagsMidia tags={m.tags} onTag={setTag} max={2} /></span>
             </button>
           ))}
           {sentinela}

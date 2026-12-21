@@ -248,3 +248,37 @@ button.item{text-align:left}
 .seta-tag{font-style:normal;width:10px;flex:none;color:var(--suave);transition:transform .15s;display:inline-block}
 .seta-tag.aberta{transform:rotate(90deg)}
 .filtro-tag:not(:has(.seta-tag)) span{margin-left:16px}
+
+/* a capa de uma mídia do banco (a página Banco e o modal de seleção): o formato em cima, o tempo embaixo, por cima da imagem */
+.capa-midia{position:relative;display:block;overflow:hidden}
+.capa-midia .cm-previa{position:absolute;inset:0;width:100%;height:100%}
+.cm-chips{position:absolute;top:8px;left:8px;display:flex;gap:4px;pointer-events:none}
+.cm-chip{font-style:normal;padding:2px 7px;border-radius:8px;background:rgba(0,0,0,.58);backdrop-filter:blur(6px);color:#fff;font-size:11px;font-weight:500;line-height:1.4;font-variant-numeric:tabular-nums;white-space:nowrap}
+.cm-tempo{position:absolute;right:8px;bottom:8px;pointer-events:none}
+.cm-abrir{position:absolute;left:8px;bottom:8px;width:30px;height:30px;border-radius:15px;display:grid;place-items:center;background:rgba(255,255,255,.94);color:#111;box-shadow:0 2px 10px rgba(0,0,0,.25);opacity:0;transform:scale(.8);transition:opacity .15s,transform .15s;cursor:pointer}
+.cm-abrir .ic{width:12px;height:12px;margin-left:2px}
+button:hover > .capa-midia .cm-abrir{opacity:1;transform:none}
+.cm-abrir:hover{background:var(--acento);color:#fff}
+.cm-tags{display:inline-flex;gap:4px;min-width:0;overflow:hidden}
+.cm-tag{font-style:normal;flex:none;max-width:110px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:1px 7px;border-radius:7px;background:rgba(20,20,20,.06);color:var(--cinza);font-size:10.5px;line-height:1.5;cursor:pointer;transition:background .15s,color .15s}
+.cm-tag:hover{background:var(--tinta);color:#fff}
+.cm-tag.mais{cursor:default;background:none}
+.selo{flex:none;padding:1px 7px;border-radius:7px;font-size:10px;font-weight:600;line-height:1.6;white-space:nowrap}
+.selo-usado{background:#f6d64a;color:#1a1a1a}
+.selo-aprova{background:#a6e3bd;color:#103020}
+.selo-recusa{background:var(--acento);color:#fff}
+.item .linha-meta{overflow:hidden}
+.linha-cod{display:flex;align-items:center;gap:6px;min-width:0;overflow:hidden}
+.marcar-grade .capa-midia{aspect-ratio:16/10;border-radius:12px}
+.marcar-grade .marcado .capa-midia{box-shadow:0 0 0 2.5px var(--acento)}
+.marcar-grade .check{z-index:1}
+
+/* o detalhe da mídia (como no 18): os números em grade, a ação, a descrição */
+.janela-fundo ~ .modal-fundo{z-index:95}
+.dm-topo{display:flex;align-items:center;gap:8px}
+.dm-dados{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px 16px;margin:14px 0 4px;padding:14px 0;border-top:1px solid rgba(0,0,0,.08);border-bottom:1px solid rgba(0,0,0,.08)}
+.dm-dados dt{font-size:10px;letter-spacing:.08em;text-transform:uppercase;color:var(--cinza)}
+.dm-dados dd{margin:3px 0 0;font-weight:600;font-size:13px;font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dm-acao{display:flex;justify-content:flex-end;margin:10px 0 4px}
+.dm-descricao{font-size:12.5px;line-height:1.6}
+body > .modal-fundo{--vh:1vh;--vw:1vw}

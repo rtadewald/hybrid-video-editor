@@ -793,3 +793,10 @@ button.link{font-size:inherit;color:var(--acento);text-decoration:underline;text
 .pedir-midia{flex:0 1 auto;height:min(300px,45cqh)}
 .mc-campos textarea.campo{height:auto;min-height:4.2em;resize:none;line-height:1.4}
 .motion-cena{flex:none}
+/* os nomes das seções da cena (Mídia, Encaixe, Preset, Motion, Entrada, Sons…): um título só, o mesmo em todas */
+.cena-grade .cg-titulo{margin:0;font-size:11px;font-weight:600;letter-spacing:.7px;text-transform:uppercase;color:var(--tinta);opacity:.62}
+.cena-grade .cg-titulo small{font-weight:400;letter-spacing:0;text-transform:none;opacity:.8}
+.cg-insert .cg-titulo + *{margin-top:-4px}
+/* a coluna da mídia, larga o bastante para se ver o que é */
+.cena-grade{grid-template-columns:148px minmax(240px,.75fr) minmax(0,1.9fr)}
+@container painel (max-width:640px){.cena-grade{grid-template-columns:120px minmax(0,1fr)}.cg-midia .op-mini{width:120px}}
