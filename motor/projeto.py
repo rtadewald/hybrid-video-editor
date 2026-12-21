@@ -234,7 +234,8 @@ def validar_comentarios(d: dict, palavras: dict, cat: dict | None = None) -> lis
     e = []
     for c in lista:
         if not (isinstance(c, dict) and isinstance(c.get('id'), str) and c.get('palavra') in pos and isinstance(c.get('texto'), str)
-                and c.get('autor') in cat['autores'] and isinstance(c.get('resolvido', False), bool)):
+                and c.get('autor') in cat['autores'] and isinstance(c.get('resolvido', False), bool)
+                and (c.get('ate') is None or c['ate'] in pos) and isinstance(c.get('geral', False), bool)):
             e.append(f'comentarios.json: comentário malformado (id, palavra da transcrição, texto, autor): {str(c)[:120]}')
     return e
 

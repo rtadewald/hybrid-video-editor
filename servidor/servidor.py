@@ -183,7 +183,7 @@ def detalhe(slug: str) -> dict:
         cenas.append({'n': n, **k, 'efetiva': ef, 'ini': ini, 'fim': fim,
                       'fala': ' '.join(w['texto'] for w in ws[a:b + 1] if w['id'] in t_de), 'opcoes_info': info,
                       'encaixe_linha': {'padrao': linha['padrao'], 'permitidos': linha['permitidos']} if linha else None})
-    comentarios = [{**c, 't': t_da(c['palavra'])} for c in p['comentarios']['comentarios']]
+    comentarios = [{**c, 't': t_da(c['palavra']), **({'fim': t_da(c['ate'])} if c.get('ate') else {})} for c in p['comentarios']['comentarios']]
     fontes = {f['id']: {'proxy': url(pasta / f['proxy']) if f.get('proxy') else url(pasta / f['arquivo']),
                         'original': url(pasta / f['arquivo']) if f.get('arquivo') else None,
                         'rosto': url(pasta / f['rosto']) if f.get('rosto') else None,
@@ -228,8 +228,10 @@ def comentar(slug: str, corpo: dict) -> dict:
     cid = f'k{max(ns, default=0) + 1}'
     if not isinstance(corpo.get('texto'), str) or not corpo.get('palavra'):
         raise Recusa('O comentário pede {palavra, texto}.')
-    if not any(w['id'] == corpo['palavra'] for w in ler_json(pasta / 'palavras.json')['palavras']):
-        raise Recusa(f'A palavra {corpo["palavra"]} não está na transcrição: o comentário fica preso a uma palavra dela.')
+    ids = {w['id'] for w in ler_json(pasta / 'palavras.json')['palavras']}
+    for chave in ('palavra', 'ate'):
+        if corpo.get(chave) and corpo[chave] not in ids:
+            raise Recusa(f'A palavra {corpo[chave]} não está na transcrição: o comentário fica preso a uma palavra dela.')
     midias = corpo.get('midias') or []
     for m in midias:
         if e := biblioteca.conferir(m, 'midia'):
@@ -247,6 +249,11 @@ def comentar(slug: str, corpo: dict) -> dict:
         anexos.append(rel)
     c = {'id': cid, 'palavra': corpo['palavra'], 'texto': corpo['texto'], 'autor': 'criador', 'anexos': anexos, 'midias': midias,
          'criado_em': datetime.now().isoformat(timespec='seconds'), 'resolvido': False}
+    # um trecho (I e O no app): até a palavra `ate`; um comentário geral (sobre o vídeo todo) leva geral: true
+    if corpo.get('geral'):
+        c['geral'] = True
+    elif corpo.get('ate') and corpo['ate'] != corpo['palavra']:
+        c['ate'] = corpo['ate']
     d['comentarios'].append(c)
     try:
         _gravar_comentarios(pasta, d)

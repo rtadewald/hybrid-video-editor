@@ -163,7 +163,9 @@
 .neo .selo{color:var(--tx-2)}
 .neo .selo.fica{background:var(--grad-cobre);color:#fff}
 .neo .coms li,.neo .lv-topo{border-bottom-color:var(--sep)}
-.neo .escrever{border-color:var(--linha-borda)}
+.neo .escrever,.neo .caixa-com{border-color:var(--linha-borda)}
+.neo .caixa-com{background:var(--sup)}
+.neo .caixa-com.presa{border-color:var(--acento)}
 .neo .escrever:focus-within{box-shadow:0 0 0 1px var(--acento),0 0 0 4px var(--acento-claro)}
 .neo .campo.claro,.neo .ld-cena,.neo .atalhos kbd,.neo .ex-trecho,.neo .ex-roteiro{border-color:var(--linha-borda)}
 .neo blockquote.fala{border-left-color:var(--borda-forte)}

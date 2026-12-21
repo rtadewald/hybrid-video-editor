@@ -1,5 +1,6 @@
 import { Cod, casa } from './Biblioteca'
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import Icone from '../Icone'
 import { useApi } from '../api'
 import { emCampo, palavraEm, tempo, useProjeto, useVivo, type Cena, type PalavraBruta } from '../projeto'
@@ -7,6 +8,7 @@ import { Previa } from '../previa/Previa'
 import { blocosDaLegenda } from '../previa/legenda'
 import type { BibliotecaPrevia, ProjetoApi } from '../previa/tipos'
 import { LinhaBruto, LinhaCenas, Roteiro, cortesDoBruto, mapas, type Corte, type Selecao } from './Linhas'
+import { CartaoPreset, type Preset } from './Presets'
 import './editor.css'
 
 // A tela do Editor (spec §4) sobre o projeto aberto (servidor/api.md). Em cima, as etapas em abas (as do 18), o
@@ -28,7 +30,7 @@ type Etapa = (typeof ETAPAS)[number][0]
 const ANTIGAS: Record<string, Etapa> = { transcricao: 'pre', cortes: 'pre', ajuste: 'pre' }
 const QUADRO = 1 / 30
 const VELOCIDADES = [0.5, 1, 1.25, 1.5, 1.75, 2]
-const BASE = [['Espaço', 'tocar'], ['C', 'comentar'], ['F', 'tela cheia'], ['⌘Z', 'desfazer']]
+const BASE = [['Espaço', 'tocar'], ['C', 'comentar / geral'], ['I O', 'trecho'], ['F', 'tela cheia'], ['⌘Z', 'desfazer'], ['⌘+ ⌘−', 'zoom']]
 const ATALHOS: Record<Etapa, string[][]> = {
   pre: [['Espaço', 'tocar'], ['↑ ↓', 'palavra'], ['⇧ ↑ ↓', 'frase'], ['← →', '0,5 s'], ['⇧ ← →', '5 s'], ['E', 'ouvir a emenda'], ['Esc', 'sair do corte'], ['⌘ roda', 'zoom']],
   direcao: [...BASE, ['← →', 'quadro'], ['⇧ ← →', 'cena'], ['S', 'dividir'], ['⌫', 'juntar'], ['R', 'repetir a cena']],
@@ -113,8 +115,17 @@ export default function Editor({ slug }: { slug?: string | null }) {
     return ETAPAS.some(([id]) => id === e) ? (e as Etapa) : ANTIGAS[e] ?? 'inserts'
   })
   const [, setMenu] = useState<string | null>(null)
-  const [texto, setTexto] = useState('')
-  const [anexos, setAnexos] = useState<{ nome: string; dados: string }[]>([])
+  // a caixa do comentário novo, como no 19: acompanha a agulha até começar a escrever (aí pausa e prende o instante);
+  // I e O marcam um trecho; C desliga o tempo (comentário geral); o rascunho fica guardado ao sair
+  type Nova = { preso: boolean; geral: boolean; t: number; fim: number | null }
+  const rascunhoSalvo = (() => { try { return JSON.parse(localStorage.getItem(`rascunho.${slug}`) ?? 'null') as { texto: string; nova: Nova } | null } catch { return null } })()
+  const [texto, setTexto] = useState(rascunhoSalvo?.texto ?? '')
+  const [nova, setNova] = useState<Nova>(rascunhoSalvo?.nova ?? { preso: false, geral: false, t: 0, fim: null })
+  const [entrada, setEntrada] = useState<number | null>(null)
+  const [anexos, setAnexos] = useState<{ nome: string; dados: string; tipo: string }[]>([])
+  const [editando, setEditando] = useState<{ id: string; texto: string } | null>(null)
+  const [ampliado, setAmpliado] = useState<string | null>(null) // o print (ou vídeo) aberto grande
+  const [soltando, setSoltando] = useState(false)
   const [rascunho, setRascunho] = useState<{ chave: string; v: string } | null>(null)
   const [arrasto, setArrasto] = useState<{ chave: string; v: number } | null>(null)
   const [sel, setSel] = useState<Selecao>(null)
@@ -125,11 +136,16 @@ export default function Editor({ slug }: { slug?: string | null }) {
   const [doBanco, setDoBanco] = useState<string | null>(null) // a busca do seletor do banco (Inserts); null = fechado
   const [cenaDoBanco, setCenaDoBanco] = useState<number | undefined>()
   const setEtapa = (e: Etapa) => { setEtapaBruta(e); localStorage.setItem(`etapa.${slug}`, e); setMenu(null); setCortando(false) }
-  const campo = useRef<HTMLInputElement>(null)
+  const campo = useRef<HTMLTextAreaElement>(null)
   const quadro = useRef<HTMLDivElement>(null)
   const ateFim = useRef<number | null>(null)
   const tVivo = useRef(0)
   tVivo.current = t
+  useEffect(() => { // o rascunho da caixa de comentário fica guardado ao sair; a caixa cresce com o texto
+    localStorage.setItem(`rascunho.${slug}`, JSON.stringify(texto.trim() ? { texto, nova } : null))
+    const el = campo.current
+    if (el) { el.style.height = 'auto'; el.style.height = `${Math.min(el.scrollHeight, 160)}px` }
+  }, [texto, nova, slug])
 
   const d = pj.dados
   const duracao = d?.duracao ?? 0
@@ -229,7 +245,15 @@ export default function Editor({ slug }: { slug?: string | null }) {
     juntar: () => { if (etapa === 'direcao' && atual && atual.n < cenas.length) cmd(['cena', atual.n, 'juntar']) },
     desfazer: () => { if (!travado && d?.historico) pj.desfazer() },
     telaCheia: () => { const el = quadro.current; if (!el) return; if (document.fullscreenElement) document.exitFullscreen(); else el.requestFullscreen?.().catch(() => {}) },
-    esc: () => { setMenu(null); setCortando(false) },
+    esc: () => { setMenu(null); setCortando(false); if (ampliado) setAmpliado(null); else if (entrada != null || nova.preso) soltar() },
+    // a caixa de comentário: C desliga/religa o tempo (e foca); I marca o começo de um trecho; O o fim (e foca)
+    tempoCom: () => alternarTempo(),
+    entrada: () => { setNova((n) => ({ ...n, preso: false, geral: false, fim: null })); setEntrada(tVivo.current) },
+    saida: () => {
+      if (entrada == null) return
+      const [a, b] = [Math.min(entrada, tVivo.current), Math.max(entrada, tVivo.current)]
+      setTocando(false); setNova({ preso: true, geral: false, t: a, fim: b - a < 0.05 ? null : b }); setEntrada(null); setTimeout(() => campo.current?.focus())
+    },
     // o zoom da linha do tempo horizontal (⌘+ ⌘− ⌘0 e a pinça do trackpad): f > 1 aproxima, 0 ajusta à largura
     zoom: (f = 0) => setZoom((z) => (f === 0 ? ajustado : Math.min(200, Math.max(ajustado, (z ?? Math.max(ajustado, 8)) * f)))),
   }
@@ -254,7 +278,9 @@ export default function Editor({ slug }: { slug?: string | null }) {
         s: () => vivo.current.dividir(),
         Delete: () => vivo.current.juntar(),
         Backspace: () => vivo.current.juntar(),
-        c: () => { if (campo.current) { setTocando(false); campo.current.focus() } },
+        c: () => vivo.current.tempoCom(),
+        i: () => vivo.current.entrada(),
+        o: () => vivo.current.saida(),
         f: () => vivo.current.telaCheia(),
       } as Record<string, () => void>)[k]
       // ↑ ↓ só no Pré-processamento; nas outras etapas as setas verticais continuam rolando as listas
@@ -318,22 +344,43 @@ export default function Editor({ slug }: { slug?: string | null }) {
   const palavraNaCena = agora && atual && agora.ini >= atual.ini - 0.001 ? agora : null
 
   const aoTempo = (x: number) => { setT(x); if (ateFim.current != null && x >= ateFim.current) { ateFim.current = null; setTocando(false) } }
-  const comentar = () => {
-    if (!texto.trim() || !d.palavras.length) return
-    const midias = [...texto.matchAll(/@(BAN-[\w.]+)/g)].map((m) => m[1])
-    pj.comentar({ palavra: palavraEm(d.palavras, t).id, texto: texto.trim(), midias, anexos })
-    setTexto(''); setAnexos([])
+  const quandoNova = (): { geral?: boolean; t: number; fim: number | null } => {
+    if (nova.geral) return { geral: true, t, fim: null }
+    if (nova.preso) return { t: nova.t, fim: nova.fim }
+    if (entrada != null) { const [a, b] = [Math.min(entrada, t), Math.max(entrada, t)]; return { t: a, fim: b - a < 0.05 ? null : b } }
+    return { t, fim: null }
   }
-  const colar = (e: React.ClipboardEvent) => {
-    for (const f of [...e.clipboardData.files].filter((x) => x.type.startsWith('image/'))) {
-      e.preventDefault()
+  const prender = () => { if (nova.preso || nova.geral) return; setTocando(false); const q = quandoNova(); setNova({ preso: true, geral: false, t: q.t, fim: q.fim }); setEntrada(null) }
+  const soltar = () => { setNova((n) => ({ ...n, preso: false, fim: null })); setEntrada(null) }
+  const alternarTempo = () => { setNova((n) => ({ preso: false, geral: !n.geral, t: 0, fim: null })); setEntrada(null); setTocando(false); setTimeout(() => campo.current?.focus()) }
+  const crescer = (el: HTMLTextAreaElement | null) => { if (el) { el.style.height = 'auto'; el.style.height = `${Math.min(el.scrollHeight, 160)}px` } }
+  const comentar = () => {
+    if ((!texto.trim() && !anexos.length) || !d.palavras.length) return
+    const q = quandoNova()
+    const midias = [...texto.matchAll(/@(BAN-[\w.]+)/g)].map((m) => m[1])
+    pj.comentar({ palavra: palavraEm(d.palavras, q.t).id, ...(q.geral ? { geral: true } : q.fim != null ? { ate: palavraEm(d.palavras, q.fim).id } : {}),
+      texto: texto.trim(), midias, anexos: anexos.map(({ nome, dados }) => ({ nome, dados })) })
+    setTexto(''); setAnexos([]); setNova({ preso: false, geral: false, t: 0, fim: null }); setEntrada(null)
+  }
+  // os prints e vídeos: ⌘V, o clipe ou arrastar na caixa
+  const anexar = (fs: Iterable<File>) => {
+    for (const f of [...fs].filter((x) => /^(image|video)\//.test(x.type))) {
       const r = new FileReader()
-      r.onload = () => setAnexos((a) => [...a, { nome: f.name || 'print.png', dados: String(r.result).split(',')[1] }])
+      r.onload = () => { setAnexos((a) => [...a, { nome: f.name || (f.type.startsWith('video') ? 'video.mp4' : 'print.png'), dados: String(r.result).split(',')[1], tipo: f.type }]); prender() }
       r.readAsDataURL(f)
     }
   }
+  const colar = (e: React.ClipboardEvent) => {
+    const fs = [...e.clipboardData.files]
+    if (!fs.some((x) => /^(image|video)\//.test(x.type))) return // texto: cola normal
+    e.preventDefault(); anexar(fs)
+  }
+  const ehVideo = (nome: string) => /\.(mp4|mov|webm|m4v)$/i.test(nome)
+  const urlAnexo = (a: string) => `/midia/projetos/${encodeURIComponent(d.slug)}/${a}`
+  const quandoTx = (q: { geral?: boolean; t: number; fim?: number | null }) => (q.geral ? 'Geral' : q.fim != null ? `${tempo(q.t)}–${tempo(q.fim)}` : tempo(q.t))
   const arroba = /@([\w-]*)$/.exec(texto)
-  const sugestoes = arroba && banco ? banco.filter((m) => `${m.codigo} ${m.nome}`.toLowerCase().includes(arroba[1].toLowerCase())).slice(0, 6) : []
+  const marcaveis = [...(banco ?? []), ...((motions ?? []).map((m) => ({ codigo: m.codigo, nome: m.nome ?? m.id })))]
+  const sugestoes = arroba ? marcaveis.filter((m) => `${m.codigo} ${m.nome}`.toLowerCase().includes(arroba[1].toLowerCase())).slice(0, 6) : []
   const buscar = (e: React.MouseEvent<HTMLDivElement>) => {
     const r = e.currentTarget.getBoundingClientRect()
     ir(((e.clientX - r.left) / r.width) * duracao)
@@ -414,17 +461,40 @@ export default function Editor({ slug }: { slug?: string | null }) {
     </section>
   )
 
+  const qNova = quandoNova()
   const comentarios = (
     <div className="coms-bloco">
       <h3>Comentários <small>{resolvidos} de {coms.length} aplicados</small></h3>
       <ul className="coms">
         {coms.length === 0 && <li className="vazio-li">Nenhum comentário. Aperte C para comentar no instante da agulha.</li>}
         {coms.map((c) => (
-          <li key={c.id} className={`${Math.abs(t - c.t) < 0.5 ? 'agora' : ''}${c.resolvido ? ' feito' : ''}`} onClick={() => ir(c.t)}>
+          <li key={c.id} className={`${!c.geral && t >= c.t - 0.5 && t <= (c.fim ?? c.t) + 0.5 ? 'agora' : ''}${c.resolvido ? ' feito' : ''}`} onClick={() => !c.geral && editando?.id !== c.id && ir(c.t)}>
             <span className="com-tx">
-              <b>{tempo(c.t)}</b>
-              <small>{c.texto}</small>
-              {c.anexos.map((a) => <img key={a} src={`/midia/projetos/${encodeURIComponent(d.slug)}/${a}`} alt="" />)}
+              <span className="com-cabeca"><b>{quandoTx(c)}</b>
+                <span className="com-acoes">
+                  <button title="Editar" onClick={(e) => { e.stopPropagation(); setEditando({ id: c.id, texto: c.texto }) }}><Icone nome="texto" /></button>
+                  <button title="Apagar" onClick={(e) => { e.stopPropagation(); if (confirm('Apagar este comentário?')) pj.apagarComentario(c.id) }}><Icone nome="lixeira" /></button>
+                </span>
+              </span>
+              {editando?.id === c.id
+                ? <textarea className="com-editar" autoFocus value={editando.texto} onClick={(e) => e.stopPropagation()}
+                    onFocus={(e) => { const n = e.target.value.length; e.target.setSelectionRange(n, n) }}
+                    onChange={(e) => { setEditando({ id: c.id, texto: e.target.value }); crescer(e.target) }} ref={crescer}
+                    onBlur={() => { if (editando.texto.trim() !== c.texto) pj.mudarComentario(c.id, { texto: editando.texto.trim() }); setEditando(null) }}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); (e.target as HTMLElement).blur() }
+                      if (e.key === 'Escape') { e.preventDefault(); setEditando(null) }
+                    }} />
+                : c.texto && <small>{c.texto}</small>}
+              {c.anexos.length > 0 && (
+                <span className="com-anexos">
+                  {c.anexos.map((a) => (
+                    <button key={a} className="com-anexo" title={ehVideo(a) ? 'Tocar o vídeo' : 'Ampliar o print'} onClick={(e) => { e.stopPropagation(); setAmpliado(a) }}>
+                      {ehVideo(a) ? <><video muted playsInline preload="metadata" src={`${urlAnexo(a)}#t=0.1`} /><span className="play"><Icone nome="tocar" /></span></> : <img src={urlAnexo(a)} alt="" />}
+                    </button>
+                  ))}
+                </span>
+              )}
             </span>
             <button className={`circulo${c.resolvido ? ' feito' : ''}`} title={c.resolvido ? 'Aplicado' : 'Pendente'}
               onClick={(e) => { e.stopPropagation(); pj.mudarComentario(c.id, { resolvido: !c.resolvido }) }}>
@@ -433,18 +503,54 @@ export default function Editor({ slug }: { slug?: string | null }) {
           </li>
         ))}
       </ul>
-      <div className="escrever">
+      <div className={`caixa-com${nova.preso && !nova.geral ? ' presa' : ''}${nova.geral ? ' geral' : ''}${soltando ? ' soltando' : ''}`}
+        onDragOver={(e) => { if ([...e.dataTransfer.types].includes('Files')) { e.preventDefault(); setSoltando(true) } }}
+        onDragLeave={() => setSoltando(false)}
+        onDrop={(e) => { if (!e.dataTransfer.files.length) return; e.preventDefault(); setSoltando(false); anexar(e.dataTransfer.files) }}>
+        <div className="caixa-topo">
+          <span className="rot">{nova.geral ? 'Comentário geral' : nova.preso ? 'Comentário em' : 'Comentar em'}</span>
+          <button className={`chip-tempo${nova.geral ? ' desligado' : ''}`} onClick={alternarTempo}
+            title={nova.geral ? 'Religar o tempo: o comentário fica no instante do vídeo (C)' : 'Desligar o tempo: vira um comentário geral (C)'}>
+            {nova.geral ? <><s>{tempo(t)}</s> sem tempo</> : quandoTx(qNova)}
+          </button>
+          {nova.preso && !nova.geral && <button className="soltar" title="Soltar: a caixa volta a acompanhar o vídeo" onClick={soltar}><Icone nome="fechar" /></button>}
+        </div>
         {sugestoes.length > 0 && (
           <ul className="menu acima">
-            {sugestoes.map((m) => <li key={m.codigo} onClick={() => setTexto(texto.replace(/@[\w-]*$/, `@${m.codigo} `))}><b>{m.codigo}</b> {m.nome}</li>)}
+            {sugestoes.map((m) => <li key={m.codigo} onMouseDown={(e) => { e.preventDefault(); setTexto(texto.replace(/@[\w-]*$/, `@${m.codigo} `)) }}><b>{m.codigo}</b> {m.nome}</li>)}
           </ul>
         )}
-        <input ref={campo} value={texto} onChange={(e) => setTexto(e.target.value)} onPaste={colar}
-          onKeyDown={(e) => { if (e.key === 'Enter' && !sugestoes.length) comentar() }}
-          placeholder={`Comentar em ${tempo(t)}…`} />
-        <button className="enviar" title="Comentar (Enter)" disabled={!texto.trim()} onClick={comentar}><Icone nome="exportar" /></button>
+        <textarea ref={campo} rows={1} value={texto} onPaste={colar}
+          onChange={(e) => { setTexto(e.target.value); if (e.target.value.trim()) prender(); else if (!anexos.length && nova.fim == null) soltar() }}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing && !sugestoes.length) { e.preventDefault(); comentar(); campo.current?.blur() }
+            if (e.key === 'Escape') { e.preventDefault(); campo.current?.blur(); if (!texto.trim() && !anexos.length) soltar() }
+          }}
+          placeholder={nova.geral ? 'Sobre o vídeo todo (ex.: legenda um pouco mais baixa).' : 'O que mudar aqui? (@ marca do banco)'} />
+        {anexos.length > 0 && (
+          <div className="com-anexos novos">
+            {anexos.map((a, i) => (
+              <span key={i} className="com-anexo">
+                {a.tipo.startsWith('video') ? <video muted playsInline src={`data:${a.tipo};base64,${a.dados}`} /> : <img src={`data:${a.tipo};base64,${a.dados}`} alt="" />}
+                <button className="tirar" title="Tirar" onClick={() => setAnexos((x) => x.filter((_, k) => k !== i))}><Icone nome="fechar" /></button>
+              </span>
+            ))}
+          </div>
+        )}
+        <div className="caixa-pe">
+          <label className="clipe" title="Anexar imagens ou vídeos (também dá para colar com ⌘V ou arrastar)">
+            <input type="file" accept="image/*,video/*" multiple hidden onChange={(e) => { if (e.target.files) anexar(e.target.files); e.target.value = '' }} />
+            <Icone nome="anexo" />
+          </label>
+          <span className="dica">Enter grava · Shift+Enter quebra a linha · ⌘V cola print ou vídeo</span>
+          <button className="enviar" title="Comentar (Enter)" disabled={!texto.trim() && !anexos.length} onClick={comentar}><Icone nome="exportar" /></button>
+        </div>
       </div>
-      {anexos.length > 0 && <p className="anexos"><Icone nome="anexo" /> {anexos.length} print{anexos.length > 1 ? 's' : ''} <button onClick={() => setAnexos([])}>tirar</button></p>}
+      {ampliado && createPortal(
+        <div className="anexo-janela" onClick={() => setAmpliado(null)}>
+          {ehVideo(ampliado) ? <video src={urlAnexo(ampliado)} controls autoPlay playsInline onClick={(e) => e.stopPropagation()} /> : <img src={urlAnexo(ampliado)} alt="print" />}
+          <button className="fechar" title="Fechar (Esc)" onClick={() => setAmpliado(null)}><Icone nome="fechar" /></button>
+        </div>, document.body)}
     </div>
   )
 
@@ -470,7 +576,13 @@ export default function Editor({ slug }: { slug?: string | null }) {
       </div>
     </section>
   )
-  const fComs: Faixa = ['Comentários', coms.map((c) => <span key={c.id} className={`marco${c.resolvido ? ' feito' : ''}`} style={{ left: pct(c.t) }} title={c.texto}><Icone nome="comentario" /></span>), 'f-coms']
+  const fComs: Faixa = ['Comentários', <>
+    {!qNova.geral && (qNova.fim != null || entrada != null) && <span className="trecho-com novo" style={{ left: pct(qNova.t), width: pct((qNova.fim ?? t) - qNova.t) }} />}
+    {coms.filter((c) => !c.geral).map((c) => <span key={c.id}>
+      {c.fim != null && <span className={`trecho-com${c.resolvido ? ' feito' : ''}`} style={{ left: pct(c.t), width: pct(c.fim - c.t) }} />}
+      <span className={`marco${c.resolvido ? ' feito' : ''}`} style={{ left: pct(c.t) }} title={c.texto}><Icone nome="comentario" /></span>
+    </span>)}
+  </>, 'f-coms']
   const fCenas: Faixa = ['Cenas', cenas.map((c) => (
     <span key={c.n} className={`seg d-${c.efetiva?.disposicao ?? c.disposicao}${c.n === atual?.n ? ' ativo' : ''}${disps[c.efetiva?.disposicao ?? c.disposicao]?.aceita?.length ? ' com-insert' : ''}`} style={{ left: pct(c.ini), width: `calc(${pct(c.fim - c.ini)} - 4px)` }} title={`Cena ${c.n}`}>{(c.fim - c.ini) * pps >= 8 + String(c.n).length * 7 ? c.n : ''}</span>
   )), 'f-cenas']
@@ -653,7 +765,26 @@ export default function Editor({ slug }: { slug?: string | null }) {
         </>],
         ['Encaixe', <>
           {pilulas('Disposição', Object.values(disps).map((x) => [x.id, x.nome]), atual.disposicao, (v) => cmd(['cena', atual.n, 'disposicao', v]))}
-          {permitidos.length > 0 && pilulas('Preset', [['padrao', `Padrão · ${atual.encaixe_linha?.padrao ?? ''}`], ...permitidos.filter((c) => c !== atual.encaixe_linha?.padrao).map((c): [string, string] => [c, nomePreset[c] ?? c])], presetV === atual.encaixe_linha?.padrao ? 'padrao' : presetV, (v) => cmd(['cena', atual.n, 'preset', v]))}
+          {permitidos.length > 0 && (() => {
+            // os presets com a prévia (a ref parada; o mock anima ao passar o mouse), como na página Presets
+            const pad = atual.encaixe_linha?.padrao ?? ''
+            const escolhido = presetV === 'padrao' ? pad : presetV
+            const porCod = new Map(((presets ?? []) as unknown as Preset[]).map((x) => [x.codigo, x]))
+            const atorP = atual.disposicao === 'dividida-50-50' ? 0.5 : atual.disposicao === 'dividida-70-30' ? 0.3 : 0
+            return (
+              <div className="bloco">
+                <label className="rotulo">Preset</label>
+                <div className="presets-cena">
+                  {[pad, ...permitidos.filter((c) => c !== pad)].filter(Boolean).map((c) => (
+                    <button key={c} disabled={travado} onClick={() => c !== escolhido && cmd(['cena', atual.n, 'preset', c === pad ? 'padrao' : c])}>
+                      <CartaoPreset p={porCod.get(c)} codigo={c} padrao={c === escolhido} ator={atorP} />
+                      {c === pad && <span className="selo-padrao">padrão</span>}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )
+          })()}
           {ctl && sliderAtor(`pos-${atual.n}`, 'Posição do ator', ctl.pos, ator, atual.n, ['Mais baixo', 'Mais alto'])}
           {ctl && sliderAtor(`tam-${atual.n}`, 'Tamanho do ator', ctl.tam, ator, atual.n, ['Menor', 'Maior'])}
           {ctl && Object.keys(ator).length > 0 && <button className="btn-claro" disabled={travado} onClick={() => cmd(['cena', atual.n, 'ajuste', 'ator', '-'])}>Voltar ao enquadramento automático</button>}

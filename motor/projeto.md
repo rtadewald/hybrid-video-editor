@@ -124,6 +124,9 @@ que tocam fora da ordem da fala; o clipe movido ganha `ordem`.
                   "anexos": ["comentarios/k1.png"], "midias": ["BAN-110"], "criado_em": "…", "resolvido": false}]}
 ```
 
+Opcionais: `ate` (a palavra em que um trecho termina, marcado com I e O no app) e `geral: true` (um comentário sobre o
+vídeo todo; a `palavra` é só onde a agulha estava).
+
 ## versoes/vN.json · historico.jsonl
 
 ```json

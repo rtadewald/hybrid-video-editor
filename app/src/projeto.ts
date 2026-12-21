@@ -17,7 +17,7 @@ export type Cena = {
   opcoes_info?: OpcaoInfo[]
   encaixe_linha?: { padrao: string; permitidos: string[] } | null
 }
-export type Comentario = { id: string; palavra: string; t: number; texto: string; autor: string; anexos: string[]; midias: string[]; criado_em: string; resolvido: boolean }
+export type Comentario = { id: string; palavra: string; t: number; ate?: string; fim?: number | null; geral?: boolean; texto: string; autor: string; anexos: string[]; midias: string[]; criado_em: string; resolvido: boolean }
 export type Palavra = { id: string; texto: string; ini: number; fim: number }
 export type PalavraBruta = { id: string; texto: string; inicio: number; fim: number; fica: boolean; t: number | null }
 export type Dados = {
@@ -75,7 +75,7 @@ export function useProjeto(slug: string | null) {
     comando: (args: (string | number)[]) => acao(() => pedir(`projetos/${s}/comando`, 'POST', { args: args.map(String) })),
     desfazer: () => acao(() => pedir(`projetos/${s}/desfazer`, 'POST')),
     voltarVersao: (n: number) => acao(() => pedir(`projetos/${s}/versoes/${n}/voltar`, 'POST')),
-    comentar: (c: { palavra: string; texto: string; midias: string[]; anexos: { nome: string; dados: string }[] }) => acao(() => pedir(`projetos/${s}/comentarios`, 'POST', c)),
+    comentar: (c: { palavra: string; ate?: string; geral?: boolean; texto: string; midias: string[]; anexos: { nome: string; dados: string }[] }) => acao(() => pedir(`projetos/${s}/comentarios`, 'POST', c)),
     mudarComentario: (id: string, m: { resolvido?: boolean; texto?: string }) => acao(() => pedir(`projetos/${s}/comentarios/${id}`, 'PATCH', m)),
     apagarComentario: (id: string) => acao(() => pedir(`projetos/${s}/comentarios/${id}`, 'DELETE')),
   }

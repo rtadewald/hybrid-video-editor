@@ -528,7 +528,10 @@ def executar(pasta: Path, args: list[str], autor: str = 'claude', a_pedido: bool
     if cmd == 'comentarios':
         t = p.tempo()
         abertos = [c for c in p['comentarios']['comentarios'] if not c.get('resolvido')]
-        return '\n'.join(f'{c["id"]} {_t(t.da_palavra(c["palavra"]))} ({c["palavra"]}) {c["autor"]}: {c["texto"]}'
+        quando = lambda c: ('geral (o vídeo todo)' if c.get('geral') else  # noqa: E731
+                            f'{_t(t.da_palavra(c["palavra"]))}–{_t(t.da_palavra(c["ate"]))} ({c["palavra"]}–{c["ate"]})' if c.get('ate')
+                            else f'{_t(t.da_palavra(c["palavra"]))} ({c["palavra"]})')
+        return '\n'.join(f'{c["id"]} {quando(c)} {c["autor"]}: {c["texto"]}'
                          + (f' [anexos: {", ".join(c["anexos"])}]' if c.get('anexos') else '') + (f' [@{", @".join(c["midias"])}]' if c.get('midias') else '')
                          for c in abertos) or 'Sem comentários abertos.'
     if cmd == 'comentario':
