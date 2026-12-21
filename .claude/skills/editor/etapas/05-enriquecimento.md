@@ -47,8 +47,12 @@ The **corte seco is the default of every cut** (since 2026-12-21; the pair of di
 transition (an effect or a sound: `/api/transicoes`) goes only where the **text** asks for it, with a reason from
 `biblioteca/transicoes/motivos.json` (fecha-ponto: a point closes and another opens · virada: the turn, the "mas" ·
 revelacao: the reveal, the result · lista: a list item · cta: the CTA comes in). The creator's marked cuts of the examples
-are the taste: read them before choosing (⏳ the Calibragem's Transições view and its summary file are being built; until
-then, the `entrada` of the examples' scenes). Never two specials in a row; few per video.
+are the taste: before choosing, read `biblioteca/exemplos/transicoes-<categoria>.md` (Reels, Ad or VSL): the density at
+the top (how many cuts, how many specials) and the marked cases grouped by reason, each with the sentence that leaves ‖
+the one that comes in, the transition and the scene code (REF: the examples; VID: the references, marked by the creator).
+Match the new video's cuts against those sentences, not against the dispositions. Keep the density close to theirs; never
+two specials in a row. The file is rewritten at every mark in the Calibragem (tab Transições) and by
+`uv run ferramentas/calibragem.py transicoes`.
 
 `ed <slug> cena N entrada TRA-… <motivo>` (a special, with its reason) · `entrada -` (corte seco) · `entrada auto` (no
 choice: also the corte seco). `ed <slug> transicoes` lists every cut. The sound of the transition: `cena N som transicao

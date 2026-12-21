@@ -1,5 +1,6 @@
 import { Fragment, memo, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import Icone from '../Icone'
+import { useApi } from '../api'
 import { tempo, type Cena, type Comentario, type Dados, type Palavra, type PalavraBruta } from '../projeto'
 import { escala } from '../tema'
 
@@ -402,7 +403,20 @@ const BlocoRoteiro = memo(function BlocoRoteiro({ c, ws, t, ativa, completo, nom
   )
 })
 
+// a transição especial que entra numa cena (o seco, o padrão, não leva chip): o código e o motivo, na troca entre cenas
+function useChipEntrada() {
+  const motivos = useApi<{ motivos: { id: string; nome: string }[] }>('transicoes/motivos').dados?.motivos ?? []
+  return (c: Cena, style?: React.CSSProperties) => {
+    const cod = c.efetiva?.entrada
+    if (!cod) return null
+    const m = (c.enriquecimento as { entrada_motivo?: string }).entrada_motivo
+    const nome = m ? motivos.find((x) => x.id === m)?.nome ?? m : null
+    return <span className="ld-tra" style={style} title={`Entrada da cena ${c.n}: ${cod}${nome ? ` · ${nome}` : ' (sem motivo)'}`}><b>{cod}</b>{nome && ` · ${nome}`}</span>
+  }
+}
+
 function RoteiroCenas(p: PropsCenas & { completo: boolean }) {
+  const chip = useChipEntrada()
   const lista = useRef<HTMLDivElement>(null)
   const ativa = useRef<HTMLDivElement>(null)
   const porCena = useMemo(() => p.cenas.map((c) => p.palavras.filter((w) => w.ini >= c.ini - 1e-4 && w.ini < c.fim - 1e-4)), [p.cenas, p.palavras])
@@ -419,7 +433,8 @@ function RoteiroCenas(p: PropsCenas & { completo: boolean }) {
       {p.cenas.map((c, i) => {
         const at = c.n === n
         const tc = at ? p.t : p.t >= c.fim ? Infinity : -1
-        return <BlocoRoteiro key={c.n} c={c} ws={porCena[i]} t={tc} ativa={at} completo={p.completo} nomeDisp={p.nomeDisp} onIr={p.onIr} refAtiva={at ? ativa : undefined} nome={p.nome} />
+        return <Fragment key={c.n}>{i > 0 && chip(c)}
+          <BlocoRoteiro c={c} ws={porCena[i]} t={tc} ativa={at} completo={p.completo} nomeDisp={p.nomeDisp} onIr={p.onIr} refAtiva={at ? ativa : undefined} nome={p.nome} /></Fragment>
       })}
     </div>
   )
@@ -466,6 +481,7 @@ export function JanelaDirecao(p: Pick<PropsCenas, 'cenas' | 'palavras' | 't' | '
 }
 
 export function LinhaCenas(p: PropsCenas) {
+  const chip = useChipEntrada()
   const [modo, setModo] = useState<'roteiro' | 'completo' | 'linha'>(() => { const m = localStorage.getItem('direcao.modo'); return m === 'linha' || m === 'completo' ? m : 'roteiro' })
   useEffect(() => { localStorage.setItem('direcao.modo', modo) }, [modo])
   const [px, setPx] = useState(60)
@@ -576,6 +592,7 @@ export function LinhaCenas(p: PropsCenas) {
             {p.cenas.slice(1).map((c) => (
               <span key={c.n} className="ld-borda" style={{ top: y(c.ini) - 5, left: X_CENAS, right: L_COMS + 8 }} onPointerDown={(e) => pegarBorda(e, c)} title="Arraste para mover a troca de cena" />
             ))}
+            {p.cenas.slice(1).map((c) => <Fragment key={`t${c.n}`}>{chip(c, { position: 'absolute', top: y(c.ini) - 9, right: L_COMS + 14 })}</Fragment>)}
             {p.comentarios.map((k) => (
               <button key={k.id} className={`ld-com${k.resolvido ? ' feito' : ''}`} style={{ top: y(k.t) - 8, right: 8 }} title={k.texto}
                 onPointerDown={(e) => { e.stopPropagation(); p.onIr(k.t) }}><Icone nome="comentario" /></button>

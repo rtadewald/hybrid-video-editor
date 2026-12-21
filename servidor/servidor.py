@@ -558,6 +558,21 @@ def definir_ordem_transicoes(par: str, corpo: dict) -> dict:
     return o
 
 
+def gravar_motivos(corpo: dict) -> dict:
+    """A lista dos motivos das transições especiais (`transicoes/motivos.json`): `{motivos: [{id, nome}]}`, conferida
+    (ids únicos, em minúsculas com hífen; nomes não vazios). Um id que sai continua gravado nas cenas que o usavam."""
+    lista = corpo.get('motivos')
+    if not isinstance(lista, list) or not all(isinstance(m, dict) and isinstance(m.get('id'), str) and isinstance(m.get('nome'), str) for m in lista):
+        raise Recusa('Os motivos são {motivos: [{id, nome}]}.')
+    out = [{'id': m['id'].strip(), 'nome': m['nome'].strip()} for m in lista]
+    if any(not re.fullmatch(r'[a-z0-9]+(-[a-z0-9]+)*', m['id']) or not m['nome'] for m in out):
+        raise Recusa('Cada motivo tem um id em minúsculas com hífen (fecha-ponto) e um nome.')
+    if len({m['id'] for m in out}) != len(out):
+        raise Recusa('Dois motivos com o mesmo id.')
+    gravar_json(BIBLIOTECA / 'transicoes' / 'motivos.json', out)
+    return {'motivos': biblioteca.motivos()}
+
+
 _TAMANHOS: dict = {}
 
 
@@ -713,7 +728,20 @@ def enviar_para_calibragem(h, colecao: str = 'exemplos') -> dict:
 
 
 _CAMPOS_CENA = {'disposicao': str, 'aparece': str, 'insert': str, 'midias': list, 'motion': str, 'preset': str,
-                'entrada': str, 'destaque': str, 'sons': str, 'texto_na_tela': list}
+                'entrada': str, 'destaque': str, 'sons': str, 'texto_na_tela': list, 'transicao': dict}
+
+
+def _transicao_do_exemplo(v: dict) -> dict:
+    """A transição especial marcada num corte de um exemplo (a aba Transições da Calibragem): `{codigo: TRA-…, motivo:
+    id da lista ou null}`. O corte seco não se marca: é tirar a chave."""
+    codigo, motivo = v.get('codigo'), v.get('motivo') or None
+    if set(v) - {'codigo', 'motivo'} or (erro := biblioteca.conferir(codigo, 'transicao')):
+        raise Recusa(erro if set(v) <= {'codigo', 'motivo'} else 'transicao é {codigo: TRA-…, motivo}.')
+    if biblioteca.codigos()[codigo]['id'] == 'corte-seco':
+        raise Recusa('O corte seco é o padrão: para voltar a ele, mande transicao vazia.')
+    if motivo is not None and motivo not in {m['id'] for m in biblioteca.motivos()}:
+        raise Recusa(f'Motivo desconhecido: {motivo} (vale um id de /api/transicoes/motivos).')
+    return {'codigo': codigo, 'motivo': motivo}
 
 
 def editar_cena_exemplo(id: str, n: str, corpo: dict) -> dict:
@@ -730,21 +758,27 @@ def editar_cena_exemplo(id: str, n: str, corpo: dict) -> dict:
     for k, v in corpo.items():
         if k not in _CAMPOS_CENA:
             raise Recusa(f'O campo {k} não se edita aqui.')
-        if v in (None, '', []):
+        if v in (None, '', [], {}):
             cena.pop(k, None)
             continue
         if not isinstance(v, _CAMPOS_CENA[k]):
             raise Recusa(f'{k}: formato errado.')
         if k == 'disposicao' and v not in disps:
             raise Recusa(f'Disposição desconhecida: {v}.')
+        if k == 'transicao':
+            cena[k] = _transicao_do_exemplo(v)
+            continue
         cena[k] = [str(x).strip() for x in v if str(x).strip()] if isinstance(v, list) else v.strip()
-    cena['editado'] = True
+    if set(corpo) - {'transicao'}:  # marcar o corte não é corrigir a direção da cena
+        cena['editado'] = True
     gravar_json(arq, e)
     import importlib.util
     spec = importlib.util.spec_from_file_location('calibragem_ferramenta', CALIBRAGEM)
     mod = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(mod)
     mod.roteiro(id)
+    if 'transicao' in corpo:
+        mod.transicoes_md(e.get('categoria') or 'Reels')
     return {'ok': True}
 
 
@@ -1032,6 +1066,8 @@ rota('GET', '/api/transicoes/pares')(lambda h: pares_de_transicao())
 rota('PUT', '/api/transicoes/ordem/([^/]+)')(lambda h, par: definir_ordem_transicoes(unquote(par), h.corpo()))
 rota('GET', '/api/motions')(lambda h: motions())
 rota('GET', '/api/transicoes')(lambda h: transicoes())
+rota('GET', '/api/transicoes/motivos')(lambda h: {'motivos': biblioteca.motivos()})
+rota('PUT', '/api/transicoes/motivos')(lambda h: gravar_motivos(h.corpo()))
 rota('GET', '/api/sons')(lambda h: sons())
 rota('GET', '/api/trilhas')(lambda h: trilhas())
 rota('GET', '/api/luts')(lambda h: luts())

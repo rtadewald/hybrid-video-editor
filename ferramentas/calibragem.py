@@ -13,6 +13,7 @@
     uv run ferramentas/calibragem.py decupar --id <id>             retoma (o app dispara assim; o feito é reaproveitado)
     uv run ferramentas/calibragem.py inserir <id>|todos [--forcar]   reescreve o "o que inserir" de cada cena (o modelo do .env)
     uv run ferramentas/calibragem.py roteiro <id>|todos              grava o `usado` (nome + código) e o roteiro.md
+    uv run ferramentas/calibragem.py transicoes                      grava exemplos/transicoes-<categoria>.md (Reels, Ad, VSL)
 
 `decupar` (do 19: calibragem.py analisar, já no formato do 24): o proxy → a transcrição (ElevenLabs) → os cortes de cena
 (PySceneDetect) → uma chamada ao modelo por trecho, com o vídeo e o áudio (a disposição do catálogo do 24, o que aparece,
@@ -40,7 +41,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from motor.base import BIBLIOTECA, env, ffmpeg, gravar_json, inspecionar, ler_json  # noqa: E402
-from motor.biblioteca import codigos  # noqa: E402
+from motor.biblioteca import codigos, motivos  # noqa: E402
 from motor.projeto import catalogo  # noqa: E402
 from motor.transcricao import extrair_audio, transcrever  # noqa: E402
 
@@ -189,6 +190,62 @@ def roteiro(id: str) -> None:
     texto = f"# {e['nome']}\n\n" + '\n\n'.join(bloco(c, ref and f"{ref}·p{c['n']}", nomes) for c in e['cenas']) + '\n'
     (colecao_de(id) / id).mkdir(exist_ok=True)
     (colecao_de(id) / id / 'roteiro.md').write_text(texto, encoding='utf-8')
+
+
+# ---------------------------------------------------------------- as transições especiais marcadas (o que a direção lê)
+
+CATEGORIAS = ('Reels', 'Ad', 'VSL')
+
+
+def _palavras(texto: str, n: int, fim: bool = False) -> str:
+    ws = (texto or '').split()
+    if len(ws) <= n:
+        return ' '.join(ws)
+    return '… ' + ' '.join(ws[-n:]) if fim else ' '.join(ws[:n]) + ' …'
+
+
+def transicoes_md(categoria: str | None = None) -> None:
+    """`exemplos/transicoes-<categoria>.md`: os cortes especiais marcados na aba Transições da Calibragem (o campo
+    `transicao: {codigo, motivo}` de uma cena = a entrada dela), nos exemplos (REF) e nas referências (VID, marcadas pelo
+    criador: o gosto dele), agrupados por motivo. Cada caso: a frase que sai ‖ a frase que entra, a transição e a cena.
+    No topo, a densidade (quantos cortes, quantos especiais). Sem categoria, as três."""
+    for cat in [categoria] if categoria else CATEGORIAS:
+        regs = codigos()
+        cod_de = {(v['tipo'], v['id']): k for k, v in regs.items()}
+        nomes_mot = {m['id']: m['nome'] for m in motivos()}
+        grupos: dict[str | None, list[str]] = {}
+        cortes = especiais = videos = 0
+        for pasta, (_, tipo) in COLECOES.items():
+            for f in sorted((BIBLIOTECA / pasta).glob('*.json')):
+                e = ler_json(f, {}) or {}
+                if (e.get('categoria') or 'Reels') != cat or not e.get('cenas'):
+                    continue
+                videos += 1
+                ref = cod_de.get((tipo, f.stem))
+                cenas = e['cenas']
+                cortes += len(cenas) - 1
+                for antes, c in zip(cenas, cenas[1:]):
+                    t = c.get('transicao')
+                    if not t or not t.get('codigo'):
+                        continue
+                    especiais += 1
+                    r = regs.get(t['codigo']) or {}
+                    nome = (ler_json(BIBLIOTECA / 'transicoes' / f"{r.get('id')}.json", {}) or {}).get('nome') or r.get('id') or ''
+                    cena = f"{ref}·p{c['n']}" if ref else f"{f.stem} cena {c['n']}"
+                    grupos.setdefault(t.get('motivo'), []).append(
+                        f"- “{_palavras(antes.get('fala'), 12, fim=True)}” ‖ “{_palavras(c.get('fala'), 15)}” — "
+                        f"{t['codigo']} {nome} · {cena}")
+        linhas = [f'# Transições especiais · {cat}', '',
+                  f'{videos} vídeos, {cortes} cortes, {especiais} especiais'
+                  + (f' (1 a cada {cortes / especiais:.0f} cortes)' if especiais else '') + '; o resto é corte seco.',
+                  'Os casos marcados na aba Transições da Calibragem (REF: os exemplos; VID: as referências, marcadas '
+                  'pelo criador). Cada um: o fim da cena que sai ‖ o começo da que entra.', '']
+        ordem = [m for m in nomes_mot if m in grupos] + [m for m in grupos if m not in nomes_mot and m] + ([None] if None in grupos else [])
+        for m in ordem:
+            linhas += [f'## {nomes_mot.get(m, m) if m else "Sem motivo"}' + (f' ({m})' if m else ''), '', *grupos[m], '']
+        if not grupos:
+            linhas += ['Nenhum corte especial marcado ainda.', '']
+        (EXEMPLOS / f'transicoes-{cat}.md').write_text('\n'.join(linhas), encoding='utf-8')
 
 
 # ---------------------------------------------------------------- decupar um vídeo (do 19: calibragem.py analisar)
@@ -531,6 +588,9 @@ def main() -> None:
     args = sys.argv[1:]
     if args[:1] == ['decupar']:
         return main_decupar(args[1:])
+    if args[:1] == ['transicoes']:
+        transicoes_md(args[1] if len(args) > 1 else None)
+        return print('transicoes-<categoria>.md gravados em biblioteca/exemplos/')
     forcar = '--forcar' in args
     args = [a for a in args if a != '--forcar']
     if len(args) != 2 or args[0] not in ('inserir', 'roteiro'):

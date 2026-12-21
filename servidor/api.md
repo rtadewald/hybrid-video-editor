@@ -30,7 +30,7 @@ chama os mesmos comandos do `ed` (`motor/comandos.py`) e avisa a interface das m
  "clipes": [{"fonte": "f1", "inicio": 0.0, "fim": 2.49, "ini": 0.0, "fim_saida": 2.49}],
  "fontes": {"f1": {"proxy": "/midia/projetos/skydive/midia/proxy/f1.mp4", "original": "/midia/…/midia/bruto.mp4", "rosto": "/midia/…/rosto/f1.json", "largura": 1080, "altura": 1920, "duracao": 37.4}},
  "palavras": [{"id": "w00000", "texto": "E", "ini": 0.1, "fim": 0.2}],
- "cenas": [{"n": 1, …a cena de cenas.json…, "efetiva": {…projeto.efetiva(cena)…, "entrada": TRA-… ou null (corte seco), "entrada_do_par": true se é a automática, "entrada_familia", "entrada_autor"}, "ini": 0.0, "fim": 4.1,
+ "cenas": [{"n": 1, …a cena de cenas.json…, "efetiva": {…projeto.efetiva(cena)…, "entrada": TRA-… ou null (corte seco), "entrada_do_par": true se é a automática, "entrada_familia", "entrada_autor"} (o motivo de uma especial vem em `enriquecimento.entrada_motivo`), "ini": 0.0, "fim": 4.1,
             "fala": "…", "opcoes_info": [{"midias": [{codigo, nome, tipo, formato, duracao, largura, altura, recorte, exportacao, miniatura, url}], "motion": {codigo, nome, previa}|null}],
             "encaixe_linha": {"padrao": "PRE-07", "permitidos": ["PRE-07", …]} | null}],
  "versoes": [1, 2], "historico": 42, "trava": null}
@@ -68,7 +68,9 @@ chama os mesmos comandos do `ed` (`motor/comandos.py`) e avisa a interface das m
 | `PUT /api/transicoes/ordem/<familia:de>para>` | `{ids, favoritas}` (até 2) |
 | `GET /api/motions` | `[{codigo, id, nome, descricao, previa, campos, html}]` |
 | `GET /api/transicoes` · `/api/sons` · `/api/trilhas` · `/api/luts` | `[{codigo, id, nome, …, url}]` (as LUTs não têm código: `codigo: null`) |
+| `GET /api/transicoes/motivos` / `PUT /api/transicoes/motivos` | `{motivos: [{id, nome}]}`: o porquê de uma transição especial (`biblioteca/transicoes/motivos.json`; sem o arquivo, os de partida de `biblioteca.MOTIVOS_PADRAO`). O PUT manda a lista inteira, conferida (ids em minúsculas com hífen, únicos; nomes não vazios) |
 | `GET /api/calibragem` | os exemplos da heurística (`biblioteca/exemplos/*.json`), cada um com `codigo` (REF-…), `miniatura`, `video`, `palavras` (URL do palavras.json), `roteiro` (o texto corrido da direção) e, em cada cena, `ini`, `fim` e `quadro` |
+| `PATCH /api/calibragem/<id>/cenas/<n>` | corrige uma cena de um exemplo ou referência (`disposicao`, `aparece`, `insert`, `midias`, `motion`, `preset`, `entrada`, `destaque`, `sons`, `texto_na_tela`; vazio tira) e refaz o roteiro.md. `transicao: {codigo: TRA-…, motivo: id ou null}` marca a entrada da cena como especial (a aba Transições; não marca `editado`); o corte seco não se marca: `transicao: {}` ou `null` volta a ele. A cada `transicao`, refaz `exemplos/transicoes-<categoria>.md` |
 | `GET /api/lixeira` | `[{id, tipo, nome, apagado_em, origem}]`; `POST /api/lixeira/<id>/restaurar` (a lixeira é `lixeira/` na raiz: `<id>/` com o que saiu e `<id>.json`; o servidor tem `para_lixeira`, ainda sem rota que apague) |
 | `GET /api/contagens` | `{projetos, banco, presets, motions, transicoes, sons, calibragem, lixeira}` |
 

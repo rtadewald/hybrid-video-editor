@@ -1,6 +1,6 @@
 import { Fragment, useEffect, useMemo, useRef, useState } from 'react'
 import Icone from '../Icone'
-import { ler, useApi } from '../api'
+import { cache, ler, useApi } from '../api'
 import { tempo } from '../projeto'
 import Biblioteca, { Aviso, Cod, Grupo, Previa, casa, Onda, type Picos } from './Biblioteca'
 import { CartaoPreset, type Preset } from './Presets'
@@ -17,7 +17,10 @@ type CenaEx = {
   n: number; fala?: string; disposicao?: string; tipo?: string | null; aparece?: string; insert?: string; midias?: string[]
   motion?: string; preset?: string | null; ini?: number; fim?: number; duracao?: number; quadro?: string; texto_na_tela?: string[]
   zoom_ator?: string; camera?: string; usado?: { codigo: string; nome: string }[]; destaque?: string; entrada?: string; sons?: string[] | string
+  transicao?: Transicao  // a transição especial que entra nesta cena (a aba Transições); sem ela, corte seco
 }
+type Transicao = { codigo: string; motivo: string | null }
+type Motivo = { id: string; nome: string }
 type Elemento = { ini: number; fim: number; texto: string }
 type Exemplo = {
   id: string; codigo?: string; nome: string; categoria?: string; formato?: string; origem?: string; duracao?: number; miniatura?: string
@@ -154,6 +157,10 @@ export const exemploDaRota = (colecao: Colecao = 'calibragem') => { const [r, id
 function ModalExemplo({ ex, onFechar, pagina, onMudou }: { ex: Exemplo; onFechar: () => void; pagina?: boolean; onMudou: () => Promise<void> | void }) {
   // editar uma cena: a direção (duplo clique no bloco) ou o enriquecimento (Editar); grava no exemplo e refaz o roteiro
   const [editando, setEditando] = useState<{ n: number; parte: 'direcao' | 'enriquecimento' } | null>(null)
+  // a seção da direção mostra a direção (o roteiro) ou as transições (a fala corrida com os cortes); lembrada
+  const [aba, setAba] = useState<'direcao' | 'transicoes'>(() => (localStorage.getItem('calibragem.aba') === 'transicoes' ? 'transicoes' : 'direcao'))
+  useEffect(() => { localStorage.setItem('calibragem.aba', aba) }, [aba])
+  const [corte, setCorte] = useState<number | null>(null)  // o corte aberto no popover (o n da cena que entra)
   const [erroEd, setErroEd] = useState('')
   const salvar = (n: number, campos: Record<string, unknown>) =>
     fetch(`/api/calibragem/${ex.id}/cenas/${n}`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(campos) })
@@ -194,6 +201,7 @@ function ModalExemplo({ ex, onFechar, pagina, onMudou }: { ex: Exemplo; onFechar
     const tecla = (e: KeyboardEvent) => {
       if ((e.target as HTMLElement)?.closest?.('input, textarea, select')) return
       if (editando) { if (e.key === 'Escape') setEditando(null); return }
+      if (corte != null && e.key === 'Escape') { setCorte(null); return }
       if (e.key === 'Escape') onFechar()
       else if (e.key === ' ') { e.preventDefault(); alternar() }
       else if (e.key === 'ArrowRight') { e.preventDefault(); irCena(idx + 1) }
@@ -240,8 +248,17 @@ function ModalExemplo({ ex, onFechar, pagina, onMudou }: { ex: Exemplo; onFechar
             </div>
           </div>
           <section className="ex-roteiro">
-            <header><h3>Direção</h3>
+            <header>
+              <div className="pilulas abas-secao">
+                <button className={aba === 'direcao' ? 'ativa' : ''} onClick={() => setAba('direcao')}>Direção</button>
+                <button className={aba === 'transicoes' ? 'ativa' : ''} onClick={() => setAba('transicoes')}>Transições</button>
+              </div>
             </header>
+            {aba === 'transicoes' ? <AbaTransicoes ex={ex} t={t} atual={atual} aberto={corte} onAbrir={(n) => {
+              const c = ex.cenas.find((x) => x.n === n)
+              if (n != null && c?.ini != null) { video.current?.pause(); ir(Math.max(0, c.ini - 1)) }
+              setCorte(n); setErroEd('')
+            }} onIr={ir} erro={erroEd} onSalvar={(n, tr) => salvar(n, { transicao: tr ?? {} })} /> :
             <div className="md" ref={roteiroRef}>
               {ex.cenas.map((c) => editando?.n === c.n && editando.parte === 'direcao' ? (
                 <EditarDirecao key={c.n} c={c} erro={erroEd} onSalvar={(campos) => salvar(c.n, campos)} onCancelar={() => { setEditando(null); setErroEd('') }} />
@@ -252,7 +269,7 @@ function ModalExemplo({ ex, onFechar, pagina, onMudou }: { ex: Exemplo; onFechar
                   <p className="md-fala"><span className="md-tempo">{(c.ini ?? 0).toFixed(1)}s:</span> “{c.fala}”</p>
                 </div>
               ))}
-            </div>
+            </div>}
           </section>
           {atual && (
             <section className="ex-trecho">
@@ -301,6 +318,115 @@ function ModalExemplo({ ex, onFechar, pagina, onMudou }: { ex: Exemplo; onFechar
           </div>
         </div>
       </div>
+    </div>
+  )
+}
+
+// A aba Transições: a fala inteira em texto corrido, com uma marca em cada corte entre cenas. O seco (o padrão) é um
+// traço discreto; a especial, um chip com o código, o nome e o motivo ("?" sem motivo). O clique numa marca leva o vídeo
+// a ~1 s antes do corte e abre a escolha (Seco, as transições, o motivo), com a entrada que a análise escreveu como dica.
+// O corte mais perto da agulha fica destacado. No pé, a lista dos motivos (adicionar, renomear, tirar).
+function AbaTransicoes({ ex, t, atual, aberto, onAbrir, onIr, onSalvar, erro }: {
+  ex: Exemplo; t: number; atual?: CenaEx; aberto: number | null; onAbrir: (n: number | null) => void; onIr: (s: number) => void
+  onSalvar: (n: number, tr: Transicao | null) => Promise<void> | void; erro: string
+}) {
+  const tras = (useApi<{ codigo: string | null; id: string; nome?: string }[]>('transicoes').dados ?? []).filter((x) => x.codigo && x.id !== 'corte-seco')
+  const [motivos, setMotivos] = useState<Motivo[]>(() => (cache.get('transicoes/motivos') as { motivos?: Motivo[] } | undefined)?.motivos ?? [])
+  useEffect(() => { ler<{ motivos: Motivo[] }>('transicoes/motivos').then((d) => setMotivos(d.motivos)).catch(() => {}) }, [])
+  const nomeTra = (c: string) => tras.find((x) => x.codigo === c)?.nome ?? c
+  const nomeMot = (m: string | null) => (m ? motivos.find((x) => x.id === m)?.nome ?? m : '?')
+  const caixa = useRef<HTMLDivElement>(null)
+  const pop = useRef<HTMLDivElement>(null)
+  const [pos, setPos] = useState<{ x: number; y: number } | null>(null)
+  // o corte da agulha: o que vem logo à frente (até ~1,2 s, como depois do clique numa marca), senão o mais perto dela
+  const cortes = ex.cenas.slice(1)
+  const proximo = cortes.find((c) => (c.ini ?? 0) >= t - 0.15)
+  const agulha = proximo && (proximo.ini ?? 0) - t <= 1.2 ? proximo
+    : cortes.reduce<CenaEx | undefined>((m, c) => (!m || Math.abs((c.ini ?? 0) - t) < Math.abs((m.ini ?? 0) - t) ? c : m), undefined)
+  useEffect(() => { if (aberto == null) caixa.current?.querySelector('.tr-corte.agora')?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }) }, [agulha?.n, aberto])
+  // o clique fora fecha o popover
+  useEffect(() => {
+    if (aberto == null) return
+    const fora = (e: MouseEvent) => { const el = e.target as HTMLElement; if (!pop.current?.contains(el) && !el.closest?.('.tr-corte')) onAbrir(null) }
+    addEventListener('mousedown', fora); return () => removeEventListener('mousedown', fora)
+  }, [aberto])
+  const abrir = (c: CenaEx, el: HTMLElement) => {
+    if (aberto === c.n) return onAbrir(null)
+    const largura = caixa.current?.clientWidth ?? 400
+    setPos({ x: Math.max(0, Math.min(el.offsetLeft, largura - 300)), y: el.offsetTop + el.offsetHeight + 6 })
+    onAbrir(c.n)
+  }
+  const sel = aberto != null ? ex.cenas.find((c) => c.n === aberto) : undefined
+  const especiais = cortes.filter((c) => c.transicao).length
+  return (
+    <div className="tr-aba" ref={caixa}>
+      <p className="tr-densidade">{cortes.length} cortes · {especiais} {especiais === 1 ? 'especial' : 'especiais'}</p>
+      <p className="tr-fala">
+        {ex.cenas.map((c, i) => <Fragment key={c.n}>
+          {i > 0 && <button className={`tr-corte${c.transicao ? ' especial' : ''}${c === agulha ? ' agora' : ''}${aberto === c.n ? ' aberto' : ''}`}
+            title={c.transicao ? `${c.transicao.codigo} ${nomeTra(c.transicao.codigo)} · ${nomeMot(c.transicao.motivo)}` : `Corte seco (cena ${c.n})`}
+            onClick={(e) => abrir(c, e.currentTarget)}>
+            {c.transicao && <><b>{c.transicao.codigo}</b> {nomeTra(c.transicao.codigo)} <i>· {nomeMot(c.transicao.motivo)}</i></>}
+          </button>}
+          <span className={c === atual ? 'tr-agora' : undefined} onClick={() => c.ini != null && onIr(c.ini)}>{c.fala} </span>
+        </Fragment>)}
+      </p>
+      {sel && pos && (
+        <div className="tr-pop" ref={pop} style={{ left: pos.x, top: pos.y }}>
+          <span className="tr-pop-topo">Entrada da cena {sel.n} <Cod c={ex.codigo ? `${ex.codigo}·p${sel.n}` : undefined} nome={`corte ${sel.n} de ${ex.nome}`} /></span>
+          {sel.entrada && <p className="tr-dica">A análise viu: {sel.entrada}</p>}
+          <ul className="tr-lista">
+            <li className={!sel.transicao ? 'ativo' : ''} onClick={() => onSalvar(sel.n, null)}>Seco</li>
+            {tras.map((x) => <li key={x.codigo} className={sel.transicao?.codigo === x.codigo ? 'ativo' : ''}
+              onClick={() => onSalvar(sel.n, { codigo: x.codigo!, motivo: sel.transicao?.motivo ?? null })}><b>{x.codigo}</b> {x.nome}</li>)}
+          </ul>
+          {sel.transicao && <>
+            <span className="tr-rotulo">Motivo</span>
+            <div className="pilulas tr-motivos">{motivos.map((m) => <button key={m.id} className={sel.transicao?.motivo === m.id ? 'ativa' : ''}
+              onClick={() => onSalvar(sel.n, { codigo: sel.transicao!.codigo, motivo: sel.transicao?.motivo === m.id ? null : m.id })}>{m.nome}</button>)}</div>
+          </>}
+          {erro && <p className="ed-erro">{erro}</p>}
+        </div>
+      )}
+      <EditarMotivos motivos={motivos} onMotivos={setMotivos} />
+    </div>
+  )
+}
+
+const slug = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')
+
+// A lista dos motivos, num cantinho da aba: renomear (sai do campo e grava), tirar (×) e adicionar (Enter).
+function EditarMotivos({ motivos, onMotivos }: { motivos: Motivo[]; onMotivos: (m: Motivo[]) => void }) {
+  const [aberto, setAberto] = useState(false)
+  const [novo, setNovo] = useState('')
+  const [erro, setErro] = useState('')
+  const gravar = (lista: Motivo[]) => fetch('/api/transicoes/motivos', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ motivos: lista }) })
+    .then(async (r) => { const d = await r.json(); if (!r.ok) throw new Error(d.erro ?? `erro ${r.status}`); cache.set('transicoes/motivos', d); onMotivos(d.motivos); setErro('') })
+    .catch((e) => setErro(String(e.message ?? e)))
+  const adicionar = () => {
+    const nome = novo.trim(), base = slug(nome)
+    if (!nome || !base) return
+    let id = base
+    for (let k = 2; motivos.some((m) => m.id === id); k++) id = `${base}-${k}`
+    gravar([...motivos, { id, nome }]).then(() => setNovo(''))
+  }
+  if (!aberto) return <button className="tr-motivos-btn" onClick={() => setAberto(true)}>Motivos ({motivos.length})</button>
+  return (
+    <div className="tr-motivos-ed">
+      <span className="tr-rotulo">Motivos <button className="tr-motivos-btn" onClick={() => setAberto(false)}>Fechar</button></span>
+      {motivos.map((m) => (
+        <div key={m.id} className="tr-motivo">
+          <input className="campo" defaultValue={m.nome} onBlur={(e) => { const v = e.target.value.trim(); if (v && v !== m.nome) gravar(motivos.map((x) => (x.id === m.id ? { ...x, nome: v } : x))) }}
+            onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.blur()} />
+          <small className="cod">{m.id}</small>
+          <button className="icone-btn" title="Tirar o motivo (os cortes marcados com ele guardam o id)" onClick={() => gravar(motivos.filter((x) => x.id !== m.id))}><Icone nome="fechar" /></button>
+        </div>
+      ))}
+      <div className="tr-motivo">
+        <input className="campo" value={novo} placeholder="Novo motivo" onChange={(e) => setNovo(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && adicionar()} />
+        <button className="btn-claro" disabled={!novo.trim()} onClick={adicionar}>Adicionar</button>
+      </div>
+      {erro && <p className="ed-erro">{erro}</p>}
     </div>
   )
 }

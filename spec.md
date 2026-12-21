@@ -220,8 +220,11 @@ Calibragem · Lixeira.**
 - ✅ **Transições pelo contexto, não pelo par** (Rodrigo, 21/12): o corte seco é o padrão de todo corte; as transições
   especiais (com efeito ou som) entram onde o texto pede — fecha um ponto e abre outro, virada, revelação, item de
   lista, entrada do CTA (os motivos, `biblioteca/transicoes/motivos.json`). O criador marca os cortes especiais dos
-  exemplos na Calibragem (o texto corrido com os cortes); a direção lê esses casos e marca as especiais com o motivo
-  (`ed cena N entrada TRA-… <motivo>`). As favoritas por par (a cadeia do 18) saíram do algoritmo.
+  exemplos na Calibragem (aba Transições do exemplo: a fala corrida, um traço em cada corte seco e um chip em cada
+  especial; o campo `transicao: {codigo, motivo}` da cena); as das Referências vieram pré-marcadas do texto da análise.
+  Cada marca reescreve `biblioteca/exemplos/transicoes-<categoria>.md` (a densidade e os casos por motivo), que a
+  direção lê antes de marcar as especiais com o motivo (`ed cena N entrada TRA-… <motivo>`; no Editor, um chip na troca
+  entre cenas). As favoritas por par (a cadeia do 18) saíram do algoritmo.
 
 ## 6. Design
 

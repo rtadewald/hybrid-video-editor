@@ -492,3 +492,46 @@ button.tr-padrao{background:rgba(255,255,255,.9);color:var(--tinta)}
 /* a capa em pé tem a altura de duas capas deitadas (16:10) mais o texto e o vão de um cartão: 125% da largura + ~80px */
 .grade.paisagem .item.em-pe{container-type:inline-size}
 .grade.paisagem .item.em-pe .capa{aspect-ratio:auto;height:calc(125cqw + 80px)}
+
+/* Calibragem · aba Transições: a fala corrida com os cortes (o seco, um traço; a especial, um chip), o popover da
+   escolha e a lista dos motivos no pé */
+.abas-secao button{height:28px;padding:0 12px;font-size:12px}
+.tr-aba{position:relative;display:flex;flex-direction:column;gap:10px}
+.tr-densidade{margin:0;font-size:11.5px;color:var(--cinza);font-variant-numeric:tabular-nums}
+.tr-fala{margin:0;font-size:14px;line-height:1.9;color:var(--tinta)}
+.tr-fala>span{cursor:pointer;border-radius:4px}
+.tr-fala>span.tr-agora{background:color-mix(in srgb,var(--tinta) 6%,transparent)}
+.tr-corte{display:inline-block;vertical-align:middle;width:2px;height:16px;margin:0 5px;padding:0;border-radius:1px;background:color-mix(in srgb,var(--tinta) 18%,transparent);position:relative;transition:background .2s}
+.tr-corte::before{content:"";position:absolute;inset:-4px -6px}
+.tr-corte:hover{background:var(--tinta)}
+.tr-corte.especial{width:auto;height:22px;padding:0 9px;border-radius:11px;font-size:11.5px;line-height:22px;white-space:nowrap;background:var(--verde-claro);color:var(--verde-tx)}
+.tr-corte.especial b{font-weight:600}
+.tr-corte.especial i{font-style:normal;opacity:.8}
+.tr-corte.especial:hover{background:color-mix(in srgb,var(--verde) 22%,transparent)}
+.tr-corte.agora{background:var(--acento)}
+.tr-corte.especial.agora{background:var(--acento-claro);color:var(--acento-tx);box-shadow:0 0 0 1.5px var(--acento)}
+.tr-corte.aberto{box-shadow:0 0 0 2px var(--acento-anel)}
+.tr-pop{position:absolute;z-index:6;width:300px;display:flex;flex-direction:column;gap:8px;padding:10px;border-radius:16px;background:var(--menu,#fff);color:var(--tinta);border:1px solid var(--painel-borda,rgba(20,20,20,.08));box-shadow:0 18px 40px rgba(0,0,0,.2)}
+.tr-pop-topo{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:2px 4px 0;font-size:12px;font-weight:500}
+.tr-dica{margin:0;padding:0 4px;font-size:11.5px;line-height:1.45;color:var(--cinza)}
+.tr-lista{display:flex;flex-direction:column;gap:1px;max-height:220px;overflow:auto;scrollbar-width:thin}
+.tr-lista li{padding:7px 10px;border-radius:10px;font-size:12.5px;cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tr-lista li b{font-weight:500;color:var(--cinza);margin-right:4px;font-size:11.5px}
+.tr-lista li:hover{background:var(--sup,rgba(0,0,0,.05))}
+.tr-lista li.ativo{background:var(--verde-claro);color:var(--verde-tx)}
+.tr-lista li.ativo b{color:inherit}
+.tr-rotulo{display:flex;align-items:center;justify-content:space-between;padding:0 4px;font-size:11px;color:var(--cinza)}
+.tr-motivos{align-self:stretch;border-radius:14px}
+.tr-motivos button{height:26px;padding:0 10px;font-size:11.5px}
+.tr-motivos-btn{align-self:flex-end;font-size:11.5px;color:var(--cinza);padding:2px 4px}
+.tr-motivos-btn:hover{color:var(--tinta)}
+.tr-motivos-ed{display:flex;flex-direction:column;gap:6px;padding-top:10px;border-top:1px solid var(--sep,rgba(20,20,20,.08))}
+.tr-motivo{display:flex;align-items:center;gap:8px}
+.tr-motivo .campo{flex:1;height:32px;padding:0 12px;font-size:12.5px}
+.tr-motivo .icone-btn{width:26px;height:26px;background:none;color:var(--cinza)}
+.tr-motivo .icone-btn:hover{background:var(--sup,rgba(0,0,0,.05));color:var(--tinta)}
+.tr-motivo .icone-btn .ic{width:13px;height:13px}
+/* Editor · Direção: a transição especial na troca entre cenas (linha vertical e roteiro), o código e o motivo */
+.ld-tra{z-index:3;align-self:flex-start;display:inline-flex;align-items:center;height:18px;padding:0 8px;border-radius:9px;font-size:10.5px;white-space:nowrap;background:var(--verde-claro);color:var(--verde-tx);pointer-events:none}
+.ld-tra b{font-weight:600}
+.rd-lista>.ld-tra{margin:2px 0}
