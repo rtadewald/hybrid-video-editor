@@ -485,3 +485,10 @@ button.tr-padrao{background:rgba(255,255,255,.9);color:var(--tinta)}
 .barra-capa::before{content:'';position:absolute;left:0;right:0;bottom:0;height:3px;background:rgba(255,255,255,.3)}
 .barra-capa i{position:relative;display:block;height:3px;background:var(--acento,#fff)}
 .projeto .capa:has(.tocar-capa.ativo) .duracao{bottom:14px}
+
+/* o Banco com todas as proporções: o vídeo em pé ocupa duas linhas da grade, em pé (não espremido num quadro deitado) */
+.grade.paisagem{grid-auto-flow:row dense}
+.grade.paisagem .item.em-pe{grid-row:span 2}
+/* a capa em pé tem a altura de duas capas deitadas (16:10) mais o texto e o vão de um cartão: 125% da largura + ~80px */
+.grade.paisagem .item.em-pe{container-type:inline-size}
+.grade.paisagem .item.em-pe .capa{aspect-ratio:auto;height:calc(125cqw + 80px)}

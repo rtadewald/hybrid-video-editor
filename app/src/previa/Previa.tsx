@@ -338,7 +338,9 @@ export function Previa({ dados, biblioteca, t: tPedido, tocando, velocidade = 1,
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [tocando, velocidade, m, render])
 
-  // ---- os sons de apoio: tocando, cada som cujo instante a agulha acabou de passar
+  // ---- os sons de apoio: decodificados de antemão (o primeiro toque já sai pelo ganho do Web Audio) e, tocando, cada
+  // som cujo instante a agulha acabou de passar
+  useEffect(() => { if (!render) for (const u of new Set(m.sons.map((e) => e.url))) bufferDe(u) }, [m, render])
   const ultimoT = useRef(t)
   useEffect(() => {
     const antes = ultimoT.current
@@ -533,11 +535,40 @@ function estiloDoAtor(c: CenaMontada, rosto: Rosto | null, m: Montagem, lw: numb
   return { mostrar: true, por_cima: true, recorte: `inset(${pct(r.y)} ${pct(1 - r.x - r.w)} ${pct(1 - r.y - r.h)} ${pct(r.x)} round ${raio.toFixed(1)}px)`, quadro, pessoa }
 }
 
-/** Toca um som de apoio agora: o arquivo a partir de `desde`, no ganho, por no máximo `dur` s. */
+/** Toca um som de apoio agora: o arquivo a partir de `desde`, no ganho, por no máximo `dur` s. Pelo Web Audio (o som
+ *  decodificado uma vez e guardado), para o ganho passar de 1: o fader de Sons e Transições acima de 0 dB e o fator da
+ *  voz sobem de verdade (o `volume` de um <audio> para em 1). Enquanto o arquivo decodifica, o <audio> de antes. */
+const buffers = new Map<string, AudioBuffer | Promise<AudioBuffer | null>>()
+function bufferDe(url: string): AudioBuffer | null {
+  const b = buffers.get(url)
+  if (b instanceof AudioBuffer) return b
+  if (!b) {
+    try {
+      audio ??= new AudioContext()
+      const ctx = audio
+      buffers.set(url, fetch(url).then((r) => r.arrayBuffer()).then((x) => ctx.decodeAudioData(x))
+        .then((buf) => { buffers.set(url, buf); return buf }).catch(() => null))
+    } catch { /* sem Web Audio */ }
+  }
+  return null
+}
 function tocarSom(e: SomNoTempo, velocidade: number) {
+  const vel = (e.vel ?? 1) * velocidade
+  const buf = bufferDe(e.url)
+  if (buf && audio) {
+    if (audio.state === 'suspended') void audio.resume()
+    const fonte = audio.createBufferSource()
+    fonte.buffer = buf
+    fonte.playbackRate.value = vel
+    const g = audio.createGain()
+    g.gain.value = Math.max(e.ganho, 0)
+    fonte.connect(g).connect(audio.destination)
+    fonte.start(0, Math.min(e.desde, buf.duration), e.dur ? e.dur * (e.vel ?? 1) : undefined)
+    return
+  }
   const a = new Audio(e.desde > 0 ? `${e.url}#t=${e.desde.toFixed(3)}` : e.url)
   a.volume = Math.min(Math.max(e.ganho, 0), 1)
-  a.playbackRate = (e.vel ?? 1) * velocidade
+  a.playbackRate = vel
   void a.play().catch(() => {})
   if (e.dur) window.setTimeout(() => a.pause(), (e.dur / velocidade) * 1000)
 }

@@ -286,6 +286,42 @@ def _cmd_cena(p: Projeto, n: int, args: list[str], autor: str) -> str:
     cena, cmd, resto = cenas[n - 1], args[0], args[1:]
     disps = disposicoes(p['projeto']['formato'], p.cat)
     nota = ''
+    antes = _contexto_do_ajuste(cena)
+    nota = _cmd_cena_corpo(p, n, cena, cmd, resto, disps, autor)
+    _guardar_ajuste(cena, antes)
+    cena['autor'] = autor
+    return nota  # a linha da cena sai depois de gravar (ver `executar`); a nota vai junto
+
+
+# O enquadramento do insert (zoom, x, y) é de um encaixe: da disposição, do preset, da tela cheia e da opção escolhidos.
+# Trocar qualquer um guarda o de antes em `encaixe.guardados` e traz o do novo (se ele já teve um); sem isso, o zoom dado
+# num preset vazava para o seguinte (e para a Tela cheia).
+_ENQUADRAMENTO = ('zoom', 'x', 'y')
+
+
+def _contexto_do_ajuste(cena: dict) -> str:
+    enc = cena.get('encaixe') or {}
+    return f"{cena.get('disposicao')}|{enc.get('preset') or 'padrao'}|{bool((enc.get('ajustes') or {}).get('cheio'))}|{cena.get('escolhida', 0)}"
+
+
+def _guardar_ajuste(cena: dict, antes: str) -> None:
+    depois = _contexto_do_ajuste(cena)
+    if depois == antes:
+        return
+    enc = cena['encaixe']
+    aj = enc.setdefault('ajustes', {})
+    guardados = enc.setdefault('guardados', {})
+    velho = {k: aj.pop(k) for k in _ENQUADRAMENTO if k in aj}
+    if velho:
+        guardados[antes] = velho
+    aj.update(guardados.pop(depois, {}))
+    if not guardados:
+        enc.pop('guardados')
+
+
+def _cmd_cena_corpo(p: Projeto, n: int, cena: dict, cmd: str, resto: list[str], disps: dict, autor: str) -> str:
+    cenas = p['cenas']['cenas']
+    nota = ''
 
     def falta(o_que: str):
         if not resto:
@@ -457,8 +493,7 @@ def _cmd_cena(p: Projeto, n: int, args: list[str], autor: str) -> str:
                 aj[resto[0]] = resto[1]
     else:
         raise Recusa(f'Não conheço `cena N {cmd}`. Os comandos de uma cena:\n' + '\n'.join(x for x in AJUDA.splitlines() if 'cena N' in x))
-    cena['autor'] = autor
-    return nota  # a linha da cena sai depois de gravar (ver `executar`); a nota vai junto
+    return nota
 
 
 def _transicoes(p: Projeto, resto: list[str], a_pedido: bool) -> str:

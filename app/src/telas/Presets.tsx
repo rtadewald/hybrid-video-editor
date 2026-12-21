@@ -9,7 +9,7 @@ import type { PresetApi } from '../previa/tipos'
 // Presets: a tabela de encaixe (spec §2.3), uma disposição por vez. Para cada formato de mídia e quantidade, os presets
 // permitidos e o padrão; o criador marca outro padrão, tira e põe permitidos, e grava (PUT /api/encaixe).
 type Pose = { dx?: number; dy?: number; escala?: number; altura?: number; rot?: number; opacidade?: number; desfoque?: number }
-type Card = { inicio_frac?: number; fim_frac?: number | null; repouso: { cx: number; cy: number; w: number; h: number; rot?: number; raio?: number; z?: number }; entrada?: { duracao?: number; de?: Pose } | null; saida?: { duracao?: number; para?: Pose } | null }
+type Card = { midia?: number; inicio_frac?: number; fim_frac?: number | null; repouso: { cx: number; cy: number; w: number; h: number; rot?: number; raio?: number; z?: number }; entrada?: { duracao?: number; de?: Pose } | null; saida?: { duracao?: number; para?: Pose } | null }
 type Receita = { formato?: string; duracao_ref?: number; cards?: Card[] }
 export type Preset = { codigo: string; id: string; nome: string; descricao?: string; formato?: string; receita?: Receita; previa?: string; referencia?: { url: string; inicio: number; fim: number } | null; aprovado?: boolean | null; fontes?: { ref: string; inicio: number; fim: number }[]; formatos?: string[] }
 type Disposicao = { id: string; nome: string; o_que_e?: string; ator?: boolean; aceita?: string[] }
@@ -473,7 +473,7 @@ function Encaixe({ topoVista, amostras }: { topoVista: ReactNode; amostras: Amos
   )
 }
 
-export function CartaoPreset({ p: p0, codigo, padrao, fora, acoes, ator, soMock, sim }: { p?: Preset; codigo: string; padrao?: boolean; fora?: boolean; acoes?: ReactNode; ator: number; soMock?: boolean; sim?: Sim | null }) {
+export function CartaoPreset({ p: p0, codigo, padrao, fora, acoes, ator, soMock, soRef, sim }: { p?: Preset; codigo: string; padrao?: boolean; fora?: boolean; acoes?: ReactNode; ator: number; soMock?: boolean; soRef?: boolean; sim?: Sim | null }) {
   // a ref (o trecho do vídeo de onde o preset saiu) parada no quadro do meio; ao passar o mouse, o mock da receita
   // anima por cima, do começo. Sem ref, o mock fica à vista e só anima no mouse. `soMock` (o encaixe do Editor): sempre
   // o mock, animando sem parar (dá para comparar os presets de olho); a ref fica para a página Presets
@@ -484,9 +484,11 @@ export function CartaoPreset({ p: p0, codigo, padrao, fora, acoes, ator, soMock,
       <div className="quadro-preset">
         {/* na tabela de encaixe: o preset simulado na situação da linha (a divisão que a regra calcula), tocando no mouse */}
         {sim && p ? <Simulacao preset={p as unknown as PresetApi} disposicao={sim.disposicao} aspectos={sim.aspectos} amostras={sim.amostras} tocando={sobre} /> : <>
-        {p?.previa && <video src={`${p.previa}#t=${((p.receita?.duracao_ref ?? 2) * 0.6).toFixed(2)}`} muted playsInline preload="metadata" />}
-        {(sobre || !p?.previa) && <div className={`mock${p?.previa ? ' por-cima' : ''}`}><Palco receita={p?.receita} ator={ator} parado={!sobre && !soMock} /></div>}
-        {p?.previa && <span className="selo-ref">{sobre ? 'mock' : 'ref'}</span>}
+        {/* `soRef` (o encaixe do Editor): o exemplo real, parado no meio; ao passar o mouse, toca em laço. O mock só sem ref */}
+        {p?.previa && soRef && <VideoRef src={p.previa} meio={(p.receita?.duracao_ref ?? 2) * 0.6} tocando={sobre} />}
+        {p?.previa && !soRef && <video src={`${p.previa}#t=${((p.receita?.duracao_ref ?? 2) * 0.6).toFixed(2)}`} muted playsInline preload="metadata" />}
+        {((sobre && !soRef) || !p?.previa) && <div className={`mock${p?.previa ? ' por-cima' : ''}`}><Palco receita={p?.receita} ator={ator} parado={!sobre && !soMock} /></div>}
+        {p?.previa && !soRef && <span className="selo-ref">{sobre ? 'mock' : 'ref'}</span>}
         </>}
       </div>
       <span className="marcado"><Icone nome="check" /></span>
@@ -495,6 +497,17 @@ export function CartaoPreset({ p: p0, codigo, padrao, fora, acoes, ator, soMock,
       {acoes && <div className="botoes">{acoes}</div>}
     </div>
   )
+}
+
+/** A ref de um preset parada num quadro; tocando (o mouse em cima), em laço do começo. */
+function VideoRef({ src, meio, tocando }: { src: string; meio: number; tocando: boolean }) {
+  const ref = useRef<HTMLVideoElement>(null)
+  useEffect(() => {
+    const v = ref.current
+    if (!v) return
+    if (tocando) { v.currentTime = 0; void v.play().catch(() => {}) } else { v.pause(); v.currentTime = meio }
+  }, [tocando, meio])
+  return <video ref={ref} src={`${src}#t=${meio.toFixed(2)}`} muted loop playsInline preload="metadata" />
 }
 
 // A prévia de um preset: um retângulo cinza por card da receita, entrando e saindo como ela manda, em laço. As medidas

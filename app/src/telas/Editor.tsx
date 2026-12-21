@@ -330,6 +330,7 @@ export default function Editor({ slug, ativo = true }: { slug?: string | null; a
   const [roteiro, setRoteiro] = useState(false)
   const [amostra, setAmostra] = useState<string | null>(null)
   const [copiado, setCopiado] = useState(false)
+  const [somar, setSomar] = useState(false) // o seletor do banco somando mídias à opção escolhida (presets de várias)
   const [doBanco, setDoBanco] = useState<string | null>(null) // a busca do seletor do banco (Inserts); null = fechado
   const [cenaDoBanco, setCenaDoBanco] = useState<number | undefined>()
   const setEtapa = (e: Etapa) => { setEtapaBruta(e); localStorage.setItem(`etapa.${slug}`, e); setMenu(null); setCortando(false) }
@@ -357,7 +358,7 @@ export default function Editor({ slug, ativo = true }: { slug?: string | null; a
   })()
   corteFixo.current = corteSel?.n ?? null
   // o seletor do banco fecha quando a cena muda (a escolha é sempre para a cena que está na tela)
-  if (atual?.n !== cenaDoBanco) { setCenaDoBanco(atual?.n); if (doBanco != null) setDoBanco(null) }
+  if (atual?.n !== cenaDoBanco) { setCenaDoBanco(atual?.n); if (doBanco != null) setDoBanco(null); setSomar(false) }
   const travado = !!d?.trava
   const trans: PalavraBruta[] = useMemo(() => d?.transcricao ?? [], [d?.transcricao])
   const clipes = useMemo(() => d?.clipes ?? [], [d?.clipes])
@@ -1058,6 +1059,7 @@ export default function Editor({ slug, ativo = true }: { slug?: string | null; a
                         onMouseEnter={(e) => { e.currentTarget.play().catch(() => {}) }} onMouseLeave={(e) => { if (!ativa) e.currentTarget.pause() }} />
                     : <span className={`diagrama ${DIAGRAMA[o.disposicao ?? atual.disposicao] ?? 'dcheia'}`}><i /><i /><i /></span>}
                   {i === 0 && <i className="op-estrela" title="Recomendada">★</i>}
+                  {(info?.midias.length ?? 0) > 1 && <i className="op-qtas">×{info!.midias.length}</i>}
                 </span>
                 {cod && <small>{cod}</small>}
               </button>
@@ -1066,6 +1068,32 @@ export default function Editor({ slug, ativo = true }: { slug?: string | null; a
           <button className="op-mais" disabled={travado} title="Outra do banco ou um motion" onClick={abrirBanco}><Icone nome="mais" /></button>
         </>
       )
+      // as mídias da opção escolhida, quando o preset usa várias (cascata, mosaico…) ou ela já tem mais de uma: cada uma
+      // com o seu ×, e o + soma outra do banco a esta opção (não vira alternativa)
+      const midsE = infoE?.midias ?? []
+      const pedeN = Math.max(0, ...(porCod.get(atual.encaixe.preset ?? '')?.receita?.cards ?? []).map((c) => (c.midia ?? 0) + 1))
+      const listaMidias = caso === 'midia' && (midsE.length > 1 || pedeN > 1) && (
+        <div className="midias-op">
+          <small>{midsE.length} {midsE.length > 1 ? 'mídias' : 'mídia'} nesta opção{pedeN > midsE.length ? ` · o preset usa ${pedeN}` : ''}</small>
+          <div className="midias-op-l">
+            {midsE.map((m, k) => (
+              <span key={`${m.codigo}-${k}`} className="midia-op" title={`${m.codigo} · ${m.nome}`}>
+                <button className="midia-op-img" onClick={() => setVerMidia(m.codigo)}>{m.miniatura ? <img src={m.miniatura} alt="" /> : null}</button>
+                <small>{m.codigo}</small>
+                {midsE.length > 1 && <button className="midia-op-x" disabled={travado} title="Tirar desta opção"
+                  onClick={() => cmd(['cena', atual.n, 'midia', ...midsE.filter((_, j) => j !== k).map((x) => x.codigo)])}>×</button>}
+              </span>
+            ))}
+            <button className="op-mais" disabled={travado} title="Somar outra mídia a esta opção" onClick={() => setSomar(true)}><Icone nome="mais" /></button>
+          </div>
+        </div>
+      )
+      const janelaSomar = somar && <MarcarDoBanco titulo={`Somar mídias à cena ${atual.n}`} acao="Somar" banco={banco ?? []} motions={[]}
+        onFim={(cods) => {
+          setSomar(false)
+          const novos = (cods ?? []).filter((c) => c.startsWith('BAN-'))
+          if (novos.length) cmd(['cena', atual.n, 'midia', ...midsE.map((x) => x.codigo), ...novos])
+        }} />
       // a mídia aplicada, aberta: assistir só o trecho que a cena usa e ver onde ele cai na mídia inteira
       const mVer = verMidia ? ((banco ?? []) as MidiaBanco[]).find((x) => x.codigo === verMidia) : undefined
       const janelaMidia = mVer && (() => {
@@ -1121,7 +1149,7 @@ export default function Editor({ slug, ativo = true }: { slug?: string | null; a
                 if (c === escolhido) return
                 setOtimista((o) => ({ ...o, [`p${atual.n}`]: c })); await pj.comando(['cena', atual.n, 'preset', c === pad ? 'padrao' : c])
               }}>
-                <CartaoPreset p={porCod.get(c)} codigo={c} padrao={!cheio && c === escolhido} ator={atorP} soMock />
+                <CartaoPreset p={porCod.get(c)} codigo={c} padrao={!cheio && c === escolhido} ator={atorP} soRef />
                 {c === pad && <span className="selo-padrao">padrão</span>}
               </button>
             ))}
@@ -1324,8 +1352,8 @@ export default function Editor({ slug, ativo = true }: { slug?: string | null; a
             {cartaoDirecao}
             <button className="btn-claro ver-direcao" onClick={() => setVerDirecao(true)} title="A direção do vídeo inteiro"><Icone nome="texto" />Direção</button>
           </header>
-          {temInsert && <div className="cg-midia"><h3 className="cg-titulo">Mídia</h3>{opcoes}</div>}
-          {janelaBanco}{janelaMidia}
+          {temInsert && <div className="cg-midia"><h3 className="cg-titulo">Mídia</h3>{opcoes}{listaMidias}</div>}
+          {janelaBanco}{janelaSomar}{janelaMidia}
           <div className="cg-encaixe">
             <h3 className="cg-titulo">Encaixe</h3>
             {conceitos}
@@ -1541,7 +1569,7 @@ export default function Editor({ slug, ativo = true }: { slug?: string | null; a
                 )
               })}
             </div>
-            <p className="sub">Em dB, em volta do nível medido nas referências; o MP4 sai a −14 LUFS. A prévia ainda não aplica os faders de sons e transições.</p>
+            <p className="sub">Em dB, em volta do nível medido nas referências; o MP4 sai a −14 LUFS.</p>
           </section>
           {comentarios}
         </aside>

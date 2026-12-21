@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react'
 import { useApi, ler } from '../api'
-import Biblioteca, { ArvoreTags, useTagLembrada, Aviso, Grupo, casa, useLote, Cod, CapaMidia, TagsMidia, Selo, DetalheMidia, FORMATOS, noFormato, useFormatoLembrado, ESTADOS, noEstado, type FiltroEstado, type MidiaBanco } from './Biblioteca'
+import Biblioteca, { ArvoreTags, useTagLembrada, Aviso, Grupo, casa, useLote, Cod, CapaMidia, TagsMidia, Selo, DetalheMidia, FORMATOS, noFormato, orientacao, useFormatoLembrado, ESTADOS, noEstado, type FiltroEstado, type MidiaBanco } from './Biblioteca'
 
 // Banco: as mídias dos inserts (centenas). Filtros por estado e pela árvore de tags ("ferramentas/claude" mora dentro
 // de "ferramentas"); busca por nome, descrição e código; o detalhe num modal ao clicar (num vídeo, com os trechos para
@@ -36,7 +36,10 @@ export default function Banco() {
   }, [todas])
   const itens = useMemo(() => {
     const passa = (m: Midia) => noEstado(m, estado) && noFormato(m, formato) && temTag(m, tag) && casa(busca, m.nome, m.descricao, m.codigo, (m.tags ?? []).join(' '))
-    return todas.filter((m) => !(m.pai && filhos.has(m.pai)) && (passa(m) || (filhos.get(m.id) ?? []).some(passa)))
+    // o pai que não passa mas tem um trecho que passa vira o trecho (no filtro 9:16, o recorte em pé de um vídeo deitado)
+    return todas.filter((m) => !(m.pai && filhos.has(m.pai)))
+      .map((m) => (passa(m) ? m : (filhos.get(m.id) ?? []).find(passa)))
+      .filter((m): m is Midia => !!m)
   }, [todas, filhos, estado, formato, tag, busca])
   const { visiveis, sentinela } = useLote(itens)
   const sel = todas.find((m) => m.codigo === aberta)
@@ -91,9 +94,9 @@ export default function Banco() {
       {aviso && <div className="barra-salvar"><span>{aviso}</span></div>}
       <Aviso estado={api} total={itens.length} filtrado={todas.length > 0} vazio="As mídias dos inserts aparecem aqui." />
       {itens.length > 0 && (
-        <div className={`grade paisagem${selecionando ? ' selecionando' : ''}`} data-surge>
+        <div className={`grade ${formato === 'em-pe' ? 'retrato oito' : 'paisagem'}${selecionando ? ' selecionando' : ''}`} data-surge>
           {visiveis.map((m) => (
-            <button key={m.codigo} className={`item${aberta === m.codigo ? ' ativo' : ''}${marcadas.has(m.codigo) ? ' marcada' : ''}`} onClick={(e) => clicar(m, e)} title={m.descricao}>
+            <button key={m.codigo} className={`item${orientacao(m) === 'em-pe' ? ' em-pe' : ''}${aberta === m.codigo ? ' ativo' : ''}${marcadas.has(m.codigo) ? ' marcada' : ''}`} onClick={(e) => clicar(m, e)} title={m.descricao}>
               <CapaMidia m={m} trechos={filhos.get(m.id)?.length}>{selecionando && <i className="marca">{marcadas.has(m.codigo) ? '✓' : ''}</i>}</CapaMidia>
               <b>{m.nome}</b>
               <span className="linha-meta"><Cod c={m.codigo} nome={m.nome} /><Selo estado={m.estado} /><TagsMidia tags={m.tags} onTag={setTag} max={2} /></span>

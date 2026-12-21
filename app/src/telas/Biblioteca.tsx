@@ -290,7 +290,7 @@ export const noEstado = (m: MidiaBanco, e: FiltroEstado) => e === 'tudo' ? true 
 // largura e altura; sem elas, pelo nome do formato. 16:9 junta as deitadas (16:10, 4:3); 9:16, as em pé (4:5, 3:4).
 export type FiltroFormato = 'todos' | 'deitado' | 'em-pe' | 'outros'
 export const FORMATOS: [FiltroFormato, string, string][] = [['todos', 'Todos', 'Todas as proporções'], ['deitado', '16:9', 'As deitadas: 16:9, 16:10, 4:3'], ['em-pe', '9:16', 'As em pé: 9:16, 4:5, 3:4'], ['outros', 'Outros', 'As quadradas e as sem medida']]
-const orientacao = (m: MidiaBanco): FiltroFormato | null => {
+export const orientacao = (m: MidiaBanco): FiltroFormato | null => {
   const [w, h] = m.largura && m.altura ? [m.largura, m.altura] : (/^(\d+(?:\.\d+)?):(\d+(?:\.\d+)?)$/.exec(m.formato ?? '') ?? []).slice(1).map(Number)
   if (w && h) return w > h * 1.05 ? 'deitado' : h > w * 1.05 ? 'em-pe' : null
   return m.formato === 'alto' || m.formato === 'vertical' ? 'em-pe' : null

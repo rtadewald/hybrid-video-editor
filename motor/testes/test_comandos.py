@@ -293,3 +293,16 @@ def test_ed_transicoes_auto_so_preenche_o_que_ninguem_escolheu(ed, pasta, monkey
     # auto volta à automática
     rodar('cena', '2', 'entrada', 'auto')
     assert cenas(pasta)[1]['enriquecimento']['entrada'] is None and 'entrada_autor' not in cenas(pasta)[1]['enriquecimento']
+
+
+def test_o_zoom_e_do_encaixe_e_nao_vaza_para_o_seguinte(ed, pasta):
+    ed('cena', '2', 'midia', 'BAN-001')
+    ed('cena', '2', 'ajuste', 'zoom', '1.8', autor='criador')
+    ed('cena', '2', 'ajuste', 'y', '-14', autor='criador')
+    ed('cena', '2', 'ajuste', 'cheio', 'true', autor='criador')  # a Tela cheia começa sem o zoom do preset
+    assert cenas(pasta)[1]['encaixe']['ajustes'] == {'cheio': True}
+    ed('cena', '2', 'ajuste', 'zoom', '1.1', autor='criador')
+    ed('cena', '2', 'ajuste', 'cheio', 'false', autor='criador')  # de volta: o zoom de antes volta junto
+    assert cenas(pasta)[1]['encaixe']['ajustes'] == {'cheio': False, 'zoom': 1.8, 'y': -14}
+    ed('cena', '2', 'ajuste', 'cheio', 'true', autor='criador')
+    assert cenas(pasta)[1]['encaixe']['ajustes'] == {'cheio': True, 'zoom': 1.1}
