@@ -6,9 +6,13 @@ import Biblioteca, { ArvoreTags, useTagLembrada, Aviso, Grupo, casa, useLote, Co
 // de "ferramentas"); busca por nome, descrição e código; o detalhe num modal ao clicar.
 type Midia = MidiaBanco & { id: string; nome: string }
 
-const ESTADOS = [['tudo', 'Tudo'], ['usados', 'Usados'], ['aprovados', 'Aprovados'], ['recusados', 'Recusados']] as const
+const ESTADOS = [['tudo', 'Tudo'], ['usados', 'Usados'], ['nao-usados', 'Não usados'], ['aprovados', 'Aprovados'], ['recusados', 'Recusados']] as const
 type Filtro = (typeof ESTADOS)[number][0]
-const noEstado = (m: Midia, e: Filtro) => e === 'tudo' ? true : e === 'usados' ? (m.usado_em?.length ?? 0) > 0 || m.estado === 'usado' : (m.estado ?? '').startsWith(e === 'aprovados' ? 'aprovad' : 'recusad')
+const usada = (m: Midia) => (m.usado_em?.length ?? 0) > 0 || m.estado === 'usado'
+// "Não usados": o que nenhuma cena usa nem foi aprovado (os candidatos a lixo)
+const noEstado = (m: Midia, e: Filtro) => e === 'tudo' ? true : e === 'usados' ? usada(m)
+  : e === 'nao-usados' ? !usada(m) && !(m.estado ?? '').startsWith('aprovad')
+  : (m.estado ?? '').startsWith(e === 'aprovados' ? 'aprovad' : 'recusad')
 const temTag = (m: Midia, t: string) => !t || (m.tags ?? []).some((x) => x === t || x.startsWith(t + '/'))
 
 export default function Banco() {
