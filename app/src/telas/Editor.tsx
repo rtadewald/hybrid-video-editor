@@ -495,14 +495,14 @@ export default function Editor({ slug }: { slug?: string | null }) {
         <button className={`sobre-tocar${tocando ? ' tocando' : ''}`} aria-label={tocando ? 'Pausar' : 'Tocar'} title="Tocar (Espaço)" onClick={() => vivo.current.alternar()}>
           {tocando ? <span className="pausa"><i /><i /></span> : <Icone nome="tocar" />}
         </button>
+        {/* a barra do player, dentro do vídeo, embaixo: o transporte, a velocidade (clique alterna) e a tela cheia */}
+        <div className="barra-video" onClick={(e) => e.stopPropagation()}>
+          {transporte}
+          <span className="estica" />
+          <button className="vel-ciclo" title="Velocidade (clique alterna)" onClick={() => setVel([0.5, 1, 1.5, 2][([0.5, 1, 1.5, 2].indexOf(vel) + 1) % 4])}>{String(vel).replace('.', ',')}×</button>
+          {telaCheia}
+        </div>
       </div>
-      {/* a barra do vídeo, logo abaixo dele: o transporte, a velocidade (clique alterna) e a tela cheia */}
-      {!cheia && <div className="controle compacto">
-        {transporte}
-        <span className="estica" />
-        <button className="vel-ciclo" title="Velocidade (clique alterna)" onClick={() => setVel([0.5, 1, 1.5, 2][([0.5, 1, 1.5, 2].indexOf(vel) + 1) % 4])}>{String(vel).replace('.', ',')}×</button>
-        {telaCheia}
-      </div>}
       {pj.erro && <p className="aviso" onClick={pj.limparErro}>{pj.erro}</p>}
     </section>
   )
@@ -763,7 +763,7 @@ export default function Editor({ slug }: { slug?: string | null }) {
     const colunas: [string, React.ReactNode][] = (() => {
       if (!atual) return []
       // a disposição troca daqui também (não só na Direção): numa cena só com o ator, escolher uma com insert abre as opções
-      const pilulaDisp = pilulas('Disposição', Object.values(disps).map((x) => [x.id, x.nome]), otimista[`d${atual.n}`] ?? atual.disposicao, (v) => { setOtimista((o) => ({ ...o, [`d${atual.n}`]: v })); cmd(['cena', atual.n, 'disposicao', v]) })
+      const pilulaDisp = pilulas('', Object.values(disps).map((x) => [x.id, x.nome]), otimista[`d${atual.n}`] ?? atual.disposicao, (v) => { setOtimista((o) => ({ ...o, [`d${atual.n}`]: v })); cmd(['cena', atual.n, 'disposicao', v]) })
       if (!disps[atual.efetiva?.disposicao ?? atual.disposicao]?.aceita?.length) return [['Opções', <p className="sub">Esta cena é só o ator. Escolha ao lado uma disposição com insert e depois a mídia (do banco ou pelo Claude).</p>], ['Encaixe', pilulaDisp]]
       const ctl = controlesDoAtor(atual.disposicao)
       const ator = ((atual.encaixe.ajustes ?? {}).ator ?? {}) as Ator
