@@ -27,7 +27,17 @@ export default function Banco() {
   const [apagando, setApagando] = useState(false)
   const [aviso, setAviso] = useState('')
 
-  const itens = useMemo(() => todas.filter((m) => noEstado(m, estado) && noFormato(m, formato) && temTag(m, tag) && casa(busca, m.nome, m.descricao, m.codigo, (m.tags ?? []).join(' '))), [todas, estado, formato, tag, busca])
+  // a grade mostra só os vídeos pai (como no 18): os trechos ficam no modal do pai, e o card diz quantos são; um pai
+  // aparece quando ele ou um trecho dele passa nos filtros e na busca (buscar "BAN-2268.6" acha o BAN-2268)
+  const filhos = useMemo(() => {
+    const ids = new Set(todas.map((m) => m.id)), f = new Map<string, Midia[]>()
+    for (const m of todas) if (m.pai && ids.has(m.pai)) f.set(m.pai, [...(f.get(m.pai) ?? []), m])
+    return f
+  }, [todas])
+  const itens = useMemo(() => {
+    const passa = (m: Midia) => noEstado(m, estado) && noFormato(m, formato) && temTag(m, tag) && casa(busca, m.nome, m.descricao, m.codigo, (m.tags ?? []).join(' '))
+    return todas.filter((m) => !(m.pai && filhos.has(m.pai)) && (passa(m) || (filhos.get(m.id) ?? []).some(passa)))
+  }, [todas, filhos, estado, formato, tag, busca])
   const { visiveis, sentinela } = useLote(itens)
   const sel = todas.find((m) => m.codigo === aberta)
 
@@ -84,7 +94,7 @@ export default function Banco() {
         <div className={`grade paisagem${selecionando ? ' selecionando' : ''}`} data-surge>
           {visiveis.map((m) => (
             <button key={m.codigo} className={`item${aberta === m.codigo ? ' ativo' : ''}${marcadas.has(m.codigo) ? ' marcada' : ''}`} onClick={(e) => clicar(m, e)} title={m.descricao}>
-              <CapaMidia m={m}>{selecionando && <i className="marca">{marcadas.has(m.codigo) ? '✓' : ''}</i>}</CapaMidia>
+              <CapaMidia m={m} trechos={filhos.get(m.id)?.length}>{selecionando && <i className="marca">{marcadas.has(m.codigo) ? '✓' : ''}</i>}</CapaMidia>
               <b>{m.nome}</b>
               <span className="linha-meta"><Cod c={m.codigo} nome={m.nome} /><Selo estado={m.estado} /><TagsMidia tags={m.tags} onTag={setTag} max={2} /></span>
             </button>
