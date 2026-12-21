@@ -602,16 +602,18 @@ def casar_copia(copia: dict, pai: dict) -> dict | None:
 
 
 def candidatas() -> list[tuple[dict, dict]]:
-    """Itens com arquivo próprio que citam outro item do banco (pelo id de 10 hex na descrição, na origem ou no `pai`): os
-    candidatos a cópia recortada. A conferência pelos quadros (`casar_copia`) decide."""
+    """Itens com arquivo próprio que citam outro item do banco (pelo id de 10 hex ou pelo código BAN, na descrição, na
+    origem ou no `pai`): os candidatos a cópia recortada. A conferência pelos quadros (`casar_copia`) decide."""
     ids = {d.name for d in BANCO.iterdir()}
+    por_codigo = {k: v['id'] for k, v in biblioteca.codigos().items() if v.get('tipo') == 'midia'}
     out = []
     for d in sorted(BANCO.iterdir()):
         m = item(d.name)
         if not m or not m.get('arquivo') or not (d / m['arquivo']).is_file():
             continue
         texto = json.dumps({k: v for k, v in m.items() if k != 'id'}, ensure_ascii=False)
-        refs = [r for r in dict.fromkeys(re.findall(r'\b[0-9a-f]{10}\b', texto)) if r in ids and r != m['id']]
+        achados = re.findall(r'\b[0-9a-f]{10}\b', texto) + [por_codigo.get(c, '') for c in re.findall(r'\bBAN-\d+\b', texto)]
+        refs = [r for r in dict.fromkeys(achados) if r in ids and r != m['id']]
         if m.get('pai') in ids:
             refs = [m['pai'], *[r for r in refs if r != m['pai']]]
         if re.search(r'minterpolate|pulldown|decimate|\bfps\b|acelerad|câmera lenta|clarea|desfoc|montagem|lado a lado', texto, re.I):
@@ -623,13 +625,14 @@ def candidatas() -> list[tuple[dict, dict]]:
     return out
 
 
-def converter_copias(executar: bool = False, so: list[str] | None = None) -> dict:
+def converter_copias(executar: bool = False, so: list[str] | None = None, pares: list[tuple[dict, dict]] | None = None) -> dict:
     """As cópias recortadas viram trechos do pai: o item.json ganha `pai`, `inicio/fim` e `recorte` (o mesmo código BAN e
     os usos nos projetos seguem valendo) e os arquivos dela (original, proxy, exportacao, tira) vão para a Lixeira. Inclui
-    os trechos quebrados (campos de arquivo do pai copiados sem o arquivo). Sem `executar`: o dry-run."""
+    os trechos quebrados (campos de arquivo do pai copiados sem o arquivo). Sem `executar`: o dry-run. `pares`: (cópia, pai)
+    achados de outro jeito (pelos quadros do banco inteiro, sem citação), no lugar de `candidatas()`."""
     from concurrent.futures import ThreadPoolExecutor
     quebrados = trechos_quebrados()
-    pares = [(c, p) for c, p in candidatas() if not so or c['id'] in so]
+    pares = [(c, p) for c, p in (candidatas() if pares is None else pares) if not so or c['id'] in so]
     vistos, conferidas = set(), []
 
     def um(cp):
