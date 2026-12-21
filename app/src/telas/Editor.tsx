@@ -906,6 +906,8 @@ export default function Editor({ slug, ativo = true }: { slug?: string | null; a
       // ---- o que a cena é: só o ator | esperando a mídia | uma mídia do banco | um motion. Cada caso tem a sua tela.
       const opE = atual.opcoes[atual.escolhida] as (typeof atual.opcoes)[number] | undefined
       const infoE = atual.opcoes_info?.[atual.escolhida]
+      // o insert escolhido aparece dentro do mock de cada preset (a miniatura; o motion, um quadro da prévia)
+      const noMock = infoE?.midias[0]?.miniatura ? { imagem: infoE.midias[0].miniatura } : infoE?.motion?.previa ? { video: infoE.motion.previa } : undefined
       const motionE = infoE?.motion ?? null
       const comMidia = (infoE?.midias.length ?? 0) > 0
       const caso: 'ator' | 'vazio' | 'midia' | 'motion' = !temInsert ? 'ator' : motionE ? 'motion' : comMidia ? 'midia' : 'vazio'
@@ -992,7 +994,7 @@ export default function Editor({ slug, ativo = true }: { slug?: string | null; a
                 if (c === escolhido) return
                 setOtimista((o) => ({ ...o, [`p${atual.n}`]: c })); await pj.comando(['cena', atual.n, 'preset', c === pad ? 'padrao' : c])
               }}>
-                <CartaoPreset p={porCod.get(c)} codigo={c} padrao={!cheio && c === escolhido} ator={atorP} soMock />
+                <CartaoPreset p={porCod.get(c)} codigo={c} padrao={!cheio && c === escolhido} ator={atorP} soMock insert={noMock} />
                 {c === pad && <span className="selo-padrao">padrão</span>}
               </button>
             ))}
