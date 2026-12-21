@@ -1,5 +1,6 @@
-// do 19: render/src/divisao.ts (que veio do 18: frontend/src/presets/divisao.ts). No 24 a divisão não é calculada pela
-// mídia: a disposição da cena diz onde fica o insert (`adaptar.ts`); daqui vem a receita levada à área e às mídias.
+// do 19: render/src/divisao.ts (que veio do 18: frontend/src/presets/divisao.ts). A tela dividida em pé é calculada pela
+// mídia, como no 18 (`divisaoPelaMidia`); as outras disposições dizem onde fica o insert (`adaptar.ts`). Daqui vem também
+// a receita levada à área e às mídias.
 import type { Estilo } from './tipos'
 import { comRepouso, type CardReceita, type Propriedade, type Receita } from './presets'
 import { LADO, QUADRO } from './quadro'
@@ -8,6 +9,9 @@ import { LADO, QUADRO } from './quadro'
  *  o insert na tela toda e o ator por cima (caixa ou canto). `card`: um card fixo em % da área (não usado no 24 ainda). */
 export type TipoDivisao = 'area' | 'card' | 'atras'
 export type Divisao = { modo: 'metade' | 'atras'; tipo: TipoDivisao; f: number; card?: { w: number; h: number } }
+/** A forma do insert na tela dividida (o ajuste `forma` da cena): um card na proporção da mídia, sobre o fundo, ou a
+ *  mídia de ponta a ponta. */
+export type Forma = 'card' | 'tela-toda'
 
 const W_H = 9 / 16 // largura ÷ altura do quadro em pé
 /** Deitado: largura ÷ altura do quadro e da área do insert lado a lado (9:8). */
@@ -17,6 +21,44 @@ const AREA_LADO = QUADRO_DEITADO * LADO
 /** Deitado, a mídia ocupa a área sem ser cortada: na tela cheia, as horizontais (até o 3:2); lado a lado, só as de
  *  proporção perto da área (9:8). As outras vão num card centrado, inteiras (nada cortado). */
 const cabeDeitado = (a: number, formato: string) => (formato === 'dividida' ? Math.abs(a / AREA_LADO - 1) < 0.1 : a >= 1.5)
+
+const MARGEM = 0.06 // em cima e embaixo do card, em fração do quadro
+
+/** A forma que um preset traz, sem escolha na cena: a marcada nele ou, sem marca, "tela toda" se os cards ocupam a área. */
+export const formaDoPreset = (p: { divisao_tipo?: TipoDivisao; receita: Receita } | null | undefined): Forma =>
+  !p ? 'card' : (p.divisao_tipo ?? (p.receita.cards.every((c) => c.repouso.w >= 99 && c.repouso.h >= 99) ? 'area' : 'card')) === 'area' ? 'tela-toda' : 'card'
+
+/** A tela dividida em pé (do 18, `divisaoDe`): a altura do insert sai da proporção da 1ª mídia (`aspectos`, largura ÷
+ *  altura), e o ator fica com o resto.
+ *  - tela toda: a mídia de ponta a ponta, na altura dela (1:1 → 56%, 4:3 → 42%, 16:9 → 32%); só com mídia deitada (uma
+ *    em pé seria cortada: vira card);
+ *  - card: um card na proporção da mídia (até 90% da largura), com margens em cima e embaixo (o insert de 40 a 62%).
+ *  `varios`: um preset de vários cards (empilhados, sequência, mosaico): a área fica fixa e cada card se ajusta. */
+export function divisaoPelaMidia(forma: Forma, aspectos: number[], varios = false): Divisao {
+  const tipo: TipoDivisao = forma === 'tela-toda' && aspectos.some((a) => a >= 0.8) ? 'area' : 'card'
+  const a = aspectos[0] || 16 / 9
+  if (varios && tipo === 'card') return { modo: 'metade', tipo, f: 0.56 }
+  if (tipo === 'area') return { modo: 'metade', tipo, f: a < 1 ? 0.5 : Math.min(Math.max(W_H / a, 0.28), 0.5625) }
+  const livre = 0.62 // a altura máxima da área do insert
+  let cw = 0.9 // largura do card, fração do quadro
+  let ch = (cw * W_H) / a // altura do card, fração do quadro
+  if (ch > livre - 2 * MARGEM) {
+    ch = livre - 2 * MARGEM
+    cw = (ch * a) / W_H
+  }
+  const f = Math.min(Math.max(ch + 2 * MARGEM, 0.4), livre)
+  return { modo: 'metade', tipo, f, card: { w: cw * 100, h: (ch / f) * 100 } }
+}
+
+/** O card sem preset (a forma Card sem receita escolhida): a mídia parada num card de cantos redondos, com sombra, sobre
+ *  o fundo; com várias mídias, uma depois da outra, em partes iguais. */
+export const RECEITA_CARD: Receita = {
+  formato: 'dividida',
+  fundo: 'proprio',
+  duracao_ref: 4,
+  repete: true,
+  cards: [{ inicio_frac: 0, sai_antes_do_fim: 0, repouso: { cx: 50, cy: 50, w: 90, h: 80, rot: 0, rx: 0, ry: 0, raio: 2.2, sombra: true, z: 0 }, entrada: null, saida: null, ajuste: 'cover' }],
+}
 
 /** A receita pronta para o insert: cada card na proporção da sua mídia (`aspectos`, largura ÷ altura, por mídia).
  *  - um card só, com a divisão calculada (`d.card`): o card da divisão, centrado;

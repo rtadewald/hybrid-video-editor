@@ -9,7 +9,7 @@ import type { Divisao } from './divisao'
 import type { AjusteEncaixe, FormatoMotion, MidiaPrevia } from './desenho'
 import type { Fala } from './motions'
 import { noFormato, type Receita } from './presets'
-import { receitaParaInsert } from './divisao'
+import { divisaoPelaMidia, formaDoPreset, RECEITA_CARD, receitaParaInsert, type Forma } from './divisao'
 import { eventoNoTempo, eventosDaReceita, INTENSIDADES, type Catalogo, type EventoSom } from './sons'
 import { blocosDaLegenda, type Bloco } from './legenda'
 
@@ -68,6 +68,8 @@ export type Montagem = {
   naSaida: (k: number, t: number) => number
   enquadramentoX: number
   vinheta: string | null
+  /** O fundo atrás dos inserts com moldura (o card da tela dividida), o mesmo no vídeo todo (`projeto.fundo`). */
+  fundo: string
   /** O volume do ator (o nível em dB do projeto), de 0 a 1. */
   volumeAtor: number
   cenas: CenaMontada[]
@@ -142,14 +144,37 @@ function insertDa(c: CenaApi, d: Disposicao, bib: BibliotecaPrevia): InsertMidia
   if (!midias.length) return null
   // quando o insert ocupa o quadro todo (a tela cheia, a Caixa e o Canto), a mídia em card (o preset) ou cheia (sem preset)
   if ((!d.divisao || d.divisao === ATRAS) && telaCheia(c)) return { tipo: 'midia', midias, receita: null, preset: null }
-  const codigo = c.encaixe?.preset ?? c.encaixe_linha?.padrao ?? null
-  const p = codigo ? bib.presets.find((x) => x.codigo === codigo || x.id === codigo) : null
+  const p = presetDa(c, bib)
   let receita: Receita | null = null
   if (p) {
     const pronto = noFormato({ ...p, receita: p.receita }, d.formato, midias.length)
     receita = receitaParaInsert(pronto.receita, d.divisao, midias.map((m) => m.aspecto), d.formato)
+  } else if (d.divisao?.card) {
+    // o card da tela dividida sem preset: a mídia num card na proporção dela, sobre o fundo
+    const pronto = noFormato({ id: 'card', nome: 'Card', formato: 'dividida', receita: RECEITA_CARD }, 'dividida', midias.length)
+    receita = receitaParaInsert(pronto.receita, d.divisao, midias.map((m) => m.aspecto), d.formato)
   }
   return { tipo: 'midia', midias, receita, preset: p?.codigo ?? null }
+}
+
+function presetDa(c: CenaApi, bib: BibliotecaPrevia) {
+  const codigo = c.encaixe?.preset ?? c.encaixe_linha?.padrao ?? null
+  return codigo ? bib.presets.find((x) => x.codigo === codigo || x.id === codigo) ?? null : null
+}
+
+/** A tela dividida em pé com mídia: a área do insert sai da mídia e da forma (card ou tela toda), como no 18; com um
+ *  motion (ou deitado) fica a da disposição. A forma: a escolhida na cena (`ajustes.forma`) ou a que o preset traz. */
+function divididaPelaMidia(c: CenaApi, d: Disposicao, bib: BibliotecaPrevia, deitado: boolean): Disposicao {
+  if (deitado || d.formato !== 'dividida' || d.ator !== 'metade' || c.efetiva?.motion) return d
+  const midias = c.opcoes_info?.[c.escolhida]?.midias ?? []
+  if (!midias.length) return d
+  const p = presetDa(c, bib)
+  const escolhida = c.encaixe?.ajustes?.forma
+  const forma: Forma = escolhida === 'card' || escolhida === 'tela-toda' ? escolhida : formaDoPreset(p as Parameters<typeof formaDoPreset>[0])
+  // vários cards ao mesmo tempo ou em sequência: várias mídias, ou um preset de vários cards (o que se repete por mídia,
+  // com uma só, é um card)
+  const varios = midias.length > 1 || (!!p && !p.receita.repete && p.receita.cards.length > 1)
+  return { ...d, divisao: divisaoPelaMidia(forma, midias.map(midiaPrevia).map((m) => m.aspecto), varios) }
 }
 
 const numero = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) ? v : undefined)
@@ -197,7 +222,7 @@ export function adaptar(dados: ProjetoApi, bib: BibliotecaPrevia): Montagem {
       // a tela dividida na proporção que o criador escolheu (`ajustes.proporcao`: 0,5, 0,6 ou 0,7, a fração do insert)
       const d0 = DISPOSICOES[disposicao] ?? DISPOSICOES['full-ator']
       const prop = numero(aj.proporcao)
-      const d: Disposicao = prop && disposicao.startsWith('dividida') ? { ...d0, divisao: metade(proporcaoFixa(prop)) } : d0
+      const d: Disposicao = divididaPelaMidia(c, prop && disposicao.startsWith('dividida') ? { ...d0, divisao: metade(proporcaoFixa(prop)) } : d0, bib, largura > altura)
       const ator = aj.ator && typeof aj.ator === 'object' ? (aj.ator as AjusteAtor) : null
       const ini = c.ini!
       const fim = c.fim!
@@ -263,6 +288,7 @@ export function adaptar(dados: ProjetoApi, bib: BibliotecaPrevia): Montagem {
     naSaida,
     enquadramentoX: pj.enquadramento?.x ?? 0.5,
     vinheta: pj.look?.vinheta ?? null,
+    fundo: pj.fundo ?? 'gradiente',
     volumeAtor: Math.min(db(pj.audio?.niveis?.ator), 1),
     cenas,
     cenaEm,

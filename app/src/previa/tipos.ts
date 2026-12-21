@@ -51,6 +51,7 @@ export type ProjetoApi = {
     enquadramento?: { x?: number }
     velocidade?: number
     look?: { vinheta?: string | null }
+    fundo?: string
     audio?: { niveis?: { ator?: number; presets?: number } }
     legenda?: { ligada?: boolean; modo?: string }
   }

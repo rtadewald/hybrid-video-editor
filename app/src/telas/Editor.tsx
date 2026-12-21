@@ -8,6 +8,8 @@ import { Previa } from '../previa/Previa'
 import { blocosDaLegenda } from '../previa/legenda'
 import type { BibliotecaPrevia, CenaApi, ProjetoApi } from '../previa/tipos'
 import { telaCheia as ehTelaCheia, proporcaoFixa } from '../previa/adaptar'
+import { formaDoPreset } from '../previa/divisao'
+import { FUNDOS } from '../previa/desenho'
 import { JanelaDirecao, LinhaBruto, LinhaCenas, Roteiro, cortesDoBruto, mapas, type Corte, type Selecao } from './Linhas'
 import { CartaoPreset, type Preset } from './Presets'
 import './editor.css'
@@ -61,6 +63,9 @@ type Faixa = [string, React.ReactNode, string?]
 /** `vivo`: o que o valor arrastado muda nos ajustes da cena (`encaixe.ajustes`), para a prévia acompanhar o arrasto sem
  *  esperar o comando e a volta do projeto. */
 type AjusteVivo = { n: number; ajustes: Record<string, unknown> }
+/** Os fundos atrás do card (os do 18). */
+const NOMES_FUNDO: Record<string, string> = { verde_claro: 'Verde claro', papel: 'Papel', nevoa: 'Névoa azul', chuva: 'Chuva', gradiente: 'Gradiente escuro' }
+
 type CfgSlider = { min: number; max: number; passo?: number; de: number; gravar: (v: number) => void; mostrar?: (v: number) => string; vivo?: (v: number) => AjusteVivo }
 
 /** O ajuste arrastado, fora do estado do Editor: só a prévia o ouve. Arrastar redesenhava o Editor inteiro a cada passo
@@ -1173,21 +1178,37 @@ export default function Editor({ slug, ativo = true }: { slug?: string | null; a
       const voltarAtor = ctl && Object.keys(ator).length > 0 && <button className="zerar" disabled={travado} title="Voltar ao enquadramento automático" onClick={() => cmd(['cena', atual.n, 'ajuste', 'ator', '-'])}><Icone nome="desfazer" /></button>
       const ladoEncaixe = (() => {
         if (conceito.id === 'dividida') {
-          // três proporções fixas (o insert em cima: 50, 60 ou 70%); a disposição (e os presets dela) segue a mais perto:
-          // 50/50 na de 50%, 70/30 nas outras. Na tela dividida a cabeça não sai por cima: isso é do Sobre.
+          // com mídia, como no 18: a forma (um card na proporção dela, sobre o fundo, ou a mídia de ponta a ponta) e a
+          // altura do insert sai da mídia. Com um motion, três proporções fixas (o palco dele): 50, 60 ou 70% em cima; a
+          // disposição segue a mais perto. Na tela dividida a cabeça não sai por cima: isso é do Sobre.
+          const motion = !!(atual as unknown as CenaApi).efetiva?.motion
           const prop = proporcaoFixa(numero(aj.proporcao) ?? (disp === 'dividida-70-30' ? 0.7 : 0.5))
           const PROPS: [string, string][] = [['0.5', '50/50'], ['0.6', '60/40'], ['0.7', '70/30']]
+          const pr = porCod.get(atual.encaixe?.preset ?? atual.encaixe_linha?.padrao ?? '')
+          const forma = aj.forma === 'card' || aj.forma === 'tela-toda' ? aj.forma : formaDoPreset(pr as unknown as Parameters<typeof formaDoPreset>[0])
+          const fundoAtual = (d?.projeto as { fundo?: string } | undefined)?.fundo ?? 'gradiente'
           return <>
-            {pilulas('Proporção', PROPS, String(prop), async (v) => {
-              if (travado) return
-              const alvo = +v >= 0.6 ? 'dividida-70-30' : 'dividida-50-50'
-              if (alvo !== disp) await pj.comando(['cena', atual.n, 'disposicao', alvo])
-              await pj.comando(['cena', atual.n, 'ajuste', 'proporcao', v])
-            })}
+            {motion
+              ? pilulas('Proporção', PROPS, String(prop), async (v) => {
+                if (travado) return
+                const alvo = +v >= 0.6 ? 'dividida-70-30' : 'dividida-50-50'
+                if (alvo !== disp) await pj.comando(['cena', atual.n, 'disposicao', alvo])
+                await pj.comando(['cena', atual.n, 'ajuste', 'proporcao', v])
+              })
+              : pilulas('Forma', [['card', 'Card'], ['tela-toda', 'Tela toda']], forma, (v) => cmd(['cena', atual.n, 'ajuste', 'forma', v]))}
             <div className="duas-lado">
               {ctl && sliderAtor(`tam-${atual.n}`, 'Zoom no ator', ctl.tam, ator, atual.n)}
               {ctl && sliderAtor(`pos-${atual.n}`, 'Altura', ctl.pos, ator, atual.n)}
             </div>
+            {!motion && forma === 'card' && (
+              <div className="bloco">
+                <label className="rotulo">Fundo<b>{NOMES_FUNDO[fundoAtual]}</b></label>
+                <div className="fundos">
+                  {FUNDOS.map((f) => <button key={f.id} className={f.id === fundoAtual ? 'ativa' : ''} title={`${NOMES_FUNDO[f.id]} (no vídeo todo)`} disabled={travado}
+                    style={{ background: f.amostra }} onClick={() => f.id !== fundoAtual && cmd(['fundo', f.id])} />)}
+                </div>
+              </div>
+            )}
           </>
         }
         if (conceito.id === 'sobre') {

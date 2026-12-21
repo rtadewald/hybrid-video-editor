@@ -342,7 +342,7 @@ export function Previa({ dados, biblioteca, t: tPedido, tocando, velocidade = 1,
       const area = c.d.divisao?.modo === 'metade' ? { left: 0, right: 0, top: 0, height: `${c.d.divisao.f * 100}%` } : { inset: 0 }
       return [{ chave: 'vazia', classe: `absolute previa-vazia${c.d.divisao?.modo === 'atras' ? ' inset-0' : ''}`, estilo: area, texto: render ? '' : 'sem mídia' }]
     }
-    if (ins.tipo === 'midia') return insertNoLugar({ midias: ins.midias, rel, dur, receita: ins.receita, divisao: c.d.divisao, fundo: 'gradiente', caixa, ajuste: c.ajuste })
+    if (ins.tipo === 'midia') return insertNoLugar({ midias: ins.midias, rel, dur, receita: ins.receita, divisao: c.d.divisao, fundo: m.fundo, caixa, ajuste: c.ajuste })
     const k = chaveMotion(c)!
     const pg = paginas[k]
     const v = motionNoLugar({ chave: k, doc: pg?.doc ?? null, formato: ins.formato, rel, fundo: pg?.fundo, escala: lw / 1080 })

@@ -40,6 +40,7 @@ ed <slug> cortes tirar <ini> <fim> | cortes manter <ini> <fim>   tira ou devolve
 ed <slug> velocidade <1–1,5>               a fala acelerada no vídeo todo (o tom não muda)
 ed <slug> look lut <id|-> | look intensidade <0–1> | look vinheta nenhuma|leve|media|forte
 ed <slug> enquadramento <0–1>              onde fica o recorte 9:16 num bruto deitado (0,5 = centro)
+ed <slug> fundo verde_claro|papel|nevoa|chuva|gradiente   o fundo atrás dos inserts com moldura (o card), no vídeo todo
 ed <slug> audio fundo <TRI-…|-> | audio mudo sim|nao | audio nivel ator|presets|transicoes|fundo <dB −12 a +6>
 ed <slug> comentarios | comentario <id> resolver
 ed <slug> estado <valor>
@@ -380,6 +381,7 @@ def _resumo(p: Projeto) -> str:
 
 VINHETAS = ('nenhuma', 'leve', 'media', 'forte')
 NIVEIS = ('ator', 'presets', 'transicoes', 'fundo')
+FUNDOS = ('verde_claro', 'papel', 'nevoa', 'chuva', 'gradiente')  # os de app/src/previa/desenho.ts
 
 
 def _numero(v: str, o_que: str, a: float, b: float) -> float:
@@ -440,6 +442,11 @@ def _do_projeto(p: Projeto, cmd: str, resto: list[str]) -> str:
             raise Recusa('`enquadramento <0–1>` (0,5 = centro)')
         pr.setdefault('enquadramento', {})['x'] = _numero(resto[0], 'O enquadramento', 0, 1)
         return f'enquadramento: {pr["enquadramento"]["x"]:g}'
+    if cmd == 'fundo':
+        if len(resto) != 1 or resto[0] not in FUNDOS:
+            raise Recusa(f'`fundo <{"|".join(FUNDOS)}>`')
+        pr['fundo'] = resto[0]
+        return f'fundo: {resto[0]}'
     if cmd == 'look':
         look = pr.setdefault('look', {'lut': None, 'intensidade': 1, 'vinheta': 'leve', 'nitidez': 'leve'})
         if len(resto) != 2 or resto[0] not in ('lut', 'intensidade', 'vinheta'):
@@ -505,7 +512,7 @@ def executar(pasta: Path, args: list[str], autor: str = 'claude', a_pedido: bool
             return r
         p.gravar(comando, autor, a_pedido)
         return linha_da_cena(p, n) + r
-    if cmd in ('velocidade', 'enquadramento', 'look', 'audio'):
+    if cmd in ('velocidade', 'enquadramento', 'fundo', 'look', 'audio'):
         r = _do_projeto(p, cmd, resto)
         p.gravar(comando, autor, a_pedido)
         return r

@@ -256,3 +256,8 @@ blockquote.fala{font-size:13px;line-height:1.55;color:#3b3b3e;padding-left:12px;
 .rd-bloco.ativa .rd-fala span{color:var(--tx-2,var(--cinza))}
 .rd-bloco.ativa .rd-fala span.dita{color:var(--tinta)}
 .rd-fala span.agora{color:var(--tinta)!important;background:var(--acento-claro,rgba(240,83,28,.15));box-shadow:0 0 0 2px var(--acento-claro,rgba(240,83,28,.15))}
+
+/* o fundo atrás do card (tela dividida): as amostras */
+.fundos{display:flex;gap:6px}
+.fundos button{flex:1;height:30px;border-radius:9px;box-shadow:inset 0 0 0 1px rgba(0,0,0,.08);transition:box-shadow .15s}
+.fundos button.ativa{box-shadow:0 0 0 2px #fff,0 0 0 3.5px var(--tinta)}
