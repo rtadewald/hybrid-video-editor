@@ -1,4 +1,4 @@
-import { Cod } from './Biblioteca'
+import { Cod, casa } from './Biblioteca'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import Icone from '../Icone'
 import { useApi } from '../api'
@@ -27,7 +27,7 @@ const ETAPAS = [
 type Etapa = (typeof ETAPAS)[number][0]
 const ANTIGAS: Record<string, Etapa> = { transcricao: 'pre', cortes: 'pre', ajuste: 'pre' }
 const QUADRO = 1 / 30
-const VELOCIDADES = [0.5, 1, 1.5, 2]
+const VELOCIDADES = [0.5, 1, 1.25, 1.5, 1.75, 2]
 const BASE = [['Espaço', 'tocar'], ['C', 'comentar'], ['F', 'tela cheia'], ['⌘Z', 'desfazer']]
 const ATALHOS: Record<Etapa, string[][]> = {
   pre: [['Espaço', 'tocar'], ['↑ ↓', 'palavra'], ['⇧ ↑ ↓', 'frase'], ['← →', '0,5 s'], ['⇧ ← →', '5 s'], ['E', 'ouvir a emenda'], ['Esc', 'sair do corte'], ['⌘ roda', 'zoom']],
@@ -46,7 +46,7 @@ const LIMPEZAS: [string, string][] = [['sem', 'Sem'], ['leve', 'Leve'], ['media'
 const CANAIS: [string, string][] = [['ator', 'Ator'], ['presets', 'Sons'], ['transicoes', 'Transições'], ['fundo', 'Trilha']]
 type Disposicao = { id: string; nome: string; aceita: string[] }
 type Catalogo = { formatos: Record<string, { disposicoes: Disposicao[] }> }
-type Midia = { codigo: string; nome: string; miniatura?: string }
+type Midia = { codigo: string; nome: string; miniatura?: string | null; descricao?: string; tags?: string[]; tipo?: string }
 type Item = { codigo: string; nome: string }
 type Transicao = Item & { descricao?: string; url?: string; som?: { som: string } | null; efeito?: { tipo: string } }
 type Trilha = { codigo: string; id: string; nome: string; clima?: string; bpm?: number; duracao?: number; url: string }
@@ -94,6 +94,20 @@ export default function Editor({ slug }: { slug?: string | null }) {
   const [t, setT] = useState(0)
   const [tocando, setTocando] = useState(false)
   const [vel, setVel] = useState(1)
+  // a linha do tempo com zoom: em vídeo longo, ajustar à largura apertava 500 cenas em 1.800 px; o padrão é no mínimo
+  // 8 px por segundo, com rolagem lateral que acompanha a agulha (− e + mudam, ⤢ ajusta à largura)
+  const [zoom, setZoom] = useState<number | null>(null)
+  const [largPista, setLargPista] = useState(0)
+  const rolo = useRef<HTMLDivElement | null>(null)
+  const obs = useRef<ResizeObserver | null>(null)
+  const refRolo = (el: HTMLDivElement | null) => {
+    obs.current?.disconnect(); rolo.current = el
+    if (el) {
+      obs.current = new ResizeObserver(() => setLargPista(el.clientWidth)); obs.current.observe(el); setLargPista(el.clientWidth)
+      // a pinça do trackpad chega como roda com ctrl: vira zoom da linha, não da página
+      el.addEventListener('wheel', (e) => { if (!e.ctrlKey) return; e.preventDefault(); vivo.current.zoom(Math.exp(-e.deltaY * 0.01)) }, { passive: false })
+    }
+  }
   const [etapa, setEtapaBruta] = useState<Etapa>(() => {
     const e = localStorage.getItem(`etapa.${slug}`) ?? ''
     return ETAPAS.some(([id]) => id === e) ? (e as Etapa) : ANTIGAS[e] ?? 'inserts'
@@ -108,6 +122,8 @@ export default function Editor({ slug }: { slug?: string | null }) {
   const [roteiro, setRoteiro] = useState(false)
   const [amostra, setAmostra] = useState<string | null>(null)
   const [copiado, setCopiado] = useState(false)
+  const [doBanco, setDoBanco] = useState<string | null>(null) // a busca do seletor do banco (Inserts); null = fechado
+  const [cenaDoBanco, setCenaDoBanco] = useState<number | undefined>()
   const setEtapa = (e: Etapa) => { setEtapaBruta(e); localStorage.setItem(`etapa.${slug}`, e); setMenu(null); setCortando(false) }
   const campo = useRef<HTMLInputElement>(null)
   const quadro = useRef<HTMLDivElement>(null)
@@ -119,6 +135,8 @@ export default function Editor({ slug }: { slug?: string | null }) {
   const duracao = d?.duracao ?? 0
   const cenas = d?.cenas ?? []
   const atual: Cena | undefined = cenas.find((c) => t >= c.ini && t < c.fim) ?? cenas[cenas.length - 1]
+  // o seletor do banco fecha quando a cena muda (a escolha é sempre para a cena que está na tela)
+  if (atual?.n !== cenaDoBanco) { setCenaDoBanco(atual?.n); if (doBanco != null) setDoBanco(null) }
   const travado = !!d?.trava
   const trans: PalavraBruta[] = useMemo(() => d?.transcricao ?? [], [d?.transcricao])
   const clipes = useMemo(() => d?.clipes ?? [], [d?.clipes])
@@ -126,6 +144,15 @@ export default function Editor({ slug }: { slug?: string | null }) {
   const cortes = useMemo(() => cortesDoBruto(clipes, trans, duracaoBruto), [clipes, trans, duracaoBruto])
   const mapa = useMemo(() => mapas(clipes), [clipes])
   const agora = d?.palavras.length ? palavraEm(d.palavras, t) : null
+  const ajustado = largPista / (duracao || 1)
+  const pps = zoom ?? Math.max(ajustado, 8) // pixels por segundo
+  const largura = Math.max(largPista, duracao * pps)
+  useEffect(() => {
+    const el = rolo.current
+    if (!el || largura <= el.clientWidth) return
+    const x = (t / (duracao || 1)) * largura
+    if (x < el.scrollLeft + 20 || x > el.scrollLeft + el.clientWidth - 20) el.scrollLeft = Math.max(0, x - el.clientWidth * 0.3)
+  }, [t, largura, duracao])
 
   // a trilha de fundo na prévia (fora do Pré-processamento, como no 18): em laço, −20 dB + o fader, como na exportação
   const trilha = trilhas?.find((x) => x.codigo === d?.projeto.audio?.fundo)
@@ -203,12 +230,17 @@ export default function Editor({ slug }: { slug?: string | null }) {
     desfazer: () => { if (!travado && d?.historico) pj.desfazer() },
     telaCheia: () => { const el = quadro.current; if (!el) return; if (document.fullscreenElement) document.exitFullscreen(); else el.requestFullscreen?.().catch(() => {}) },
     esc: () => { setMenu(null); setCortando(false) },
+    // o zoom da linha do tempo horizontal (⌘+ ⌘− ⌘0 e a pinça do trackpad): f > 1 aproxima, 0 ajusta à largura
+    zoom: (f = 0) => setZoom((z) => (f === 0 ? ajustado : Math.min(200, Math.max(ajustado, (z ?? Math.max(ajustado, 8)) * f)))),
   }
   useEffect(() => {
     const tecla = (e: KeyboardEvent) => {
       if (emCampo(e.target, e.key)) { if (e.key === 'Escape') (e.target as HTMLElement).blur(); return }
       if (e.key === 'Escape') { vivo.current.esc(); return }
       if ((e.metaKey || e.ctrlKey) && !e.shiftKey && !e.altKey && e.key.toLowerCase() === 'z') { e.preventDefault(); vivo.current.desfazer(); return }
+      if ((e.metaKey || e.ctrlKey) && !e.altKey && rolo.current && ['=', '+', '-', '_', '0'].includes(e.key)) {
+        e.preventDefault(); vivo.current.zoom(e.key === '0' ? 0 : e.key === '-' || e.key === '_' ? 1 / 1.6 : 1.6); return
+      }
       if (e.metaKey || e.ctrlKey || e.altKey) return
       const k = e.key.length === 1 ? e.key.toLowerCase() : e.key
       const f = ({
@@ -276,7 +308,8 @@ export default function Editor({ slug }: { slug?: string | null }) {
   const iniDe = Object.fromEntries(d.palavras.map((w) => [w.id, w.ini]))
   const ajustesLeg = d.legenda?.ajustes ?? {}
   const pct = (s: number) => `${(s / (duracao || 1)) * 100}%`
-  const marcas = Array.from({ length: Math.floor(duracao / 5) + 1 }, (_, i) => i * 5).filter((m) => m < duracao - 3)
+  const passoRegua = [1, 2, 5, 10, 15, 30, 60, 120, 300, 600, 1200].find((x) => x * pps >= 64) ?? 1800
+  const marcas = Array.from({ length: Math.floor(duracao / passoRegua) + 1 }, (_, i) => i * passoRegua).filter((m) => m < duracao - (40 / pps))
   const coms = [...d.comentarios].sort((a, b) => a.t - b.t)
   const resolvidos = coms.filter((c) => c.resolvido).length
   const nomeDisp = (id?: string | null) => (id ? disps[id]?.nome ?? id : '')
@@ -372,7 +405,9 @@ export default function Editor({ slug }: { slug?: string | null }) {
         <span className="relogio">{tempo(t)} <small>/ {tempo(duracao)}</small></span>
         <input type="range" className="slider barra-tempo" min={0} max={duracao || 1} step={0.01} value={t}
           style={{ '--p': pct(t) } as React.CSSProperties} onChange={(e) => ir(Number(e.target.value))} />
-        <button className="vel" title="Velocidade da prévia" onClick={() => setVel(VELOCIDADES[(VELOCIDADES.indexOf(vel) + 1) % VELOCIDADES.length])}>{String(vel).replace('.', ',')}×</button>
+        <select className="vel" title="Velocidade da prévia" value={vel} onChange={(e) => setVel(Number(e.target.value))}>
+          {VELOCIDADES.map((v) => <option key={v} value={v}>{String(v).replace('.', ',')}×</option>)}
+        </select>
         <button className="icone-btn sem-fundo" title="Tela cheia (F)" onClick={() => vivo.current.telaCheia()}><Icone nome="cheia" /></button>
       </div>
       {pj.erro && <p className="aviso" onClick={pj.limparErro}>{pj.erro}</p>}
@@ -419,18 +454,25 @@ export default function Editor({ slug }: { slug?: string | null }) {
       <div className="linha-barra">
         <span className="rotulo">Linha do tempo</span>
         <div className="atalhos">{ATALHOS[etapa].map(([k, a]) => <span key={k}>{a}<kbd>{k}</kbd></span>)}</div>
+        <div className="zoom-tempo">
+          <button title="Menos zoom" onClick={() => setZoom(Math.max(ajustado, pps / 1.6))}>−</button>
+          <button title="Ajustar à largura" className={pps <= ajustado + 1e-6 ? 'ativo' : ''} onClick={() => setZoom(ajustado)}>Inteira</button>
+          <button title="Mais zoom" onClick={() => setZoom(Math.min(200, pps * 1.6))}>+</button>
+        </div>
       </div>
       <div className="rotulos">{faixas.map(([f]) => <span key={f}>{f}</span>)}</div>
-      <div className="pista" onClick={buscar}>
+      <div className="pista-rolo" ref={refRolo}>
+      <div className="pista" onClick={buscar} style={{ width: largura }}>
         <div className="regua">{marcas.map((m) => <span key={m} style={{ left: pct(m) }}>{tempo(m)}</span>)}<span className="fim">{tempo(duracao)}</span></div>
         {faixas.map(([f, corpo, classe]) => <div key={f} className={`faixa ${classe ?? ''}`}>{corpo}</div>)}
         <div className="agulha" style={{ left: pct(t) }} />
+      </div>
       </div>
     </section>
   )
   const fComs: Faixa = ['Comentários', coms.map((c) => <span key={c.id} className={`marco${c.resolvido ? ' feito' : ''}`} style={{ left: pct(c.t) }} title={c.texto}><Icone nome="comentario" /></span>), 'f-coms']
   const fCenas: Faixa = ['Cenas', cenas.map((c) => (
-    <span key={c.n} className={`seg d-${c.efetiva?.disposicao ?? c.disposicao}${c.n === atual?.n ? ' ativo' : ''}${disps[c.efetiva?.disposicao ?? c.disposicao]?.aceita?.length ? ' com-insert' : ''}`} style={{ left: pct(c.ini), width: `calc(${pct(c.fim - c.ini)} - 4px)` }}>{c.n}</span>
+    <span key={c.n} className={`seg d-${c.efetiva?.disposicao ?? c.disposicao}${c.n === atual?.n ? ' ativo' : ''}${disps[c.efetiva?.disposicao ?? c.disposicao]?.aceita?.length ? ' com-insert' : ''}`} style={{ left: pct(c.ini), width: `calc(${pct(c.fim - c.ini)} - 4px)` }} title={`Cena ${c.n}`}>{(c.fim - c.ini) * pps >= 8 + String(c.n).length * 7 ? c.n : ''}</span>
   )), 'f-cenas']
   const fFala = (rotulo = 'Fala'): Faixa => [rotulo, (
     <svg viewBox={`0 0 ${duracao || 1} 20`} preserveAspectRatio="none">
@@ -559,7 +601,7 @@ export default function Editor({ slug }: { slug?: string | null }) {
       const permitidos = atual.encaixe_linha?.permitidos ?? []
       const presetV = atual.encaixe.preset ?? 'padrao'
       return [
-        ['Opções', atual.opcoes.length ? (
+        ['Opções', <>{doBanco != null ? null : atual.opcoes.length ? (
           <div className="opcoes">
             {atual.opcoes.map((o, i) => {
               const info = atual.opcoes_info?.[i]
@@ -577,7 +619,38 @@ export default function Editor({ slug }: { slug?: string | null }) {
               )
             })}
           </div>
-        ) : <p className="sub">Esperando a mídia.</p>],
+        ) : <p className="sub">Esperando a mídia.</p>}
+          {doBanco == null
+            ? <button className="btn-claro escolher-banco" disabled={travado} onClick={() => setDoBanco('')}><Icone nome="mais" />Escolher do banco</button>
+            : (() => {
+              // à mão: uma mídia do banco vira uma alternativa nova da cena e já fica escolhida
+              const lista = (banco ?? []).filter((m) => casa(doBanco, m.codigo, m.nome, m.descricao, ...(m.tags ?? []))).slice(0, 60)
+              const usar = async (c: string) => {
+                setDoBanco(null)
+                await pj.comando(['cena', atual.n, 'opcao', `+${c}`])
+                await pj.comando(['cena', atual.n, 'opcao', atual.opcoes.length + 1])
+              }
+              return (
+                <div className="seletor-banco">
+                  <div className="seletor-topo">
+                    <input autoFocus value={doBanco} onChange={(e) => setDoBanco(e.target.value)} placeholder="Buscar no banco (nome, tag, código)…"
+                      onKeyDown={(e) => { if (e.key === 'Escape') setDoBanco(null) }} />
+                    <button className="btn-claro" onClick={() => setDoBanco(null)}>Fechar</button>
+                  </div>
+                  <div className="seletor-grade">
+                    {lista.map((m) => (
+                      <button key={m.codigo} title={`${m.codigo} · ${m.nome}${m.descricao ? `\n${m.descricao}` : ''}`} onClick={() => usar(m.codigo)}>
+                        <span className="miniatura">{m.miniatura ? <img src={m.miniatura} alt="" loading="lazy" /> : null}</span>
+                        <small>{m.nome}</small>
+                        <span className="cod">{m.codigo}</span>
+                      </button>
+                    ))}
+                    {lista.length === 0 && <p className="sub">Nada no banco com “{doBanco}”.</p>}
+                  </div>
+                </div>
+              )
+            })()}
+        </>],
         ['Encaixe', <>
           {pilulas('Disposição', Object.values(disps).map((x) => [x.id, x.nome]), atual.disposicao, (v) => cmd(['cena', atual.n, 'disposicao', v]))}
           {permitidos.length > 0 && pilulas('Preset', [['padrao', `Padrão · ${atual.encaixe_linha?.padrao ?? ''}`], ...permitidos.filter((c) => c !== atual.encaixe_linha?.padrao).map((c): [string, string] => [c, nomePreset[c] ?? c])], presetV === atual.encaixe_linha?.padrao ? 'padrao' : presetV, (v) => cmd(['cena', atual.n, 'preset', v]))}
