@@ -293,10 +293,10 @@ def _cmd_cena(p: Projeto, n: int, args: list[str], autor: str) -> str:
     return nota  # a linha da cena sai depois de gravar (ver `executar`); a nota vai junto
 
 
-# O enquadramento do insert (zoom, x, y) é de um encaixe: da disposição, do preset, da tela cheia e da opção escolhidos.
+# O enquadramento do insert (zoom, x, y; e a forma e a proporção da dividida) é de um encaixe: da disposição, do preset, da tela cheia e da opção escolhidos.
 # Trocar qualquer um guarda o de antes em `encaixe.guardados` e traz o do novo (se ele já teve um); sem isso, o zoom dado
 # num preset vazava para o seguinte (e para a Tela cheia).
-_ENQUADRAMENTO = ('zoom', 'x', 'y')
+_ENQUADRAMENTO = ('zoom', 'x', 'y', 'forma', 'proporcao')
 
 
 def _contexto_do_ajuste(cena: dict) -> str:
@@ -386,6 +386,10 @@ def _cmd_cena_corpo(p: Projeto, n: int, cena: dict, cmd: str, resto: list[str], 
     elif cmd == 'preset':
         falta('o preset')
         cena['encaixe']['preset'] = None if resto[0] in ('padrao', '-') else _codigo(resto[0], 'preset', p.registro)
+        # escolher um preset é sair da Tela cheia (a mídia em pé ficava cheia por padrão): um comando só, sem o vai e volta
+        aj = cena['encaixe'].setdefault('ajustes', {})
+        if aj.get('cheio') is not False and efetiva(cena)['midias']:
+            aj['cheio'] = False
     elif cmd == 'entrada':
         falta('a transição')
         # null = a automática (as favoritas do par; `biblioteca.transicoes_automaticas`); o corte seco escolhido é o código dele

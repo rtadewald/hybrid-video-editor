@@ -330,6 +330,7 @@ export default function Editor({ slug, ativo = true }: { slug?: string | null; a
   const [roteiro, setRoteiro] = useState(false)
   const [amostra, setAmostra] = useState<string | null>(null)
   const [copiado, setCopiado] = useState(false)
+  const [trocar, setTrocar] = useState(false) // o seletor do banco trocando a mídia da opção escolhida
   const [somar, setSomar] = useState(false) // o seletor do banco somando mídias à opção escolhida (presets de várias)
   const [doBanco, setDoBanco] = useState<string | null>(null) // a busca do seletor do banco (Inserts); null = fechado
   const [cenaDoBanco, setCenaDoBanco] = useState<number | undefined>()
@@ -358,7 +359,7 @@ export default function Editor({ slug, ativo = true }: { slug?: string | null; a
   })()
   corteFixo.current = corteSel?.n ?? null
   // o seletor do banco fecha quando a cena muda (a escolha é sempre para a cena que está na tela)
-  if (atual?.n !== cenaDoBanco) { setCenaDoBanco(atual?.n); if (doBanco != null) setDoBanco(null); setSomar(false) }
+  if (atual?.n !== cenaDoBanco) { setCenaDoBanco(atual?.n); if (doBanco != null) setDoBanco(null); setSomar(false); setTrocar(false) }
   const travado = !!d?.trava
   const trans: PalavraBruta[] = useMemo(() => d?.transcricao ?? [], [d?.transcricao])
   const clipes = useMemo(() => d?.clipes ?? [], [d?.clipes])
@@ -1051,8 +1052,8 @@ export default function Editor({ slug, ativo = true }: { slug?: string | null; a
             const ativa = atual.escolhida === i
             return (
               <button key={i} className={`op-mini${ativa ? ' ativa' : ''}`} disabled={travado}
-                title={`${i === 0 ? 'Recomendada' : `Alternativa ${i}`}${ativa && info?.midias.length ? ' · clique para assistir e ver o trecho usado' : ''}\n${info?.midias.map((m) => `${m.codigo} · ${m.nome}`).join('\n') || info?.motion?.nome || o.aparece || ''}`}
-                onClick={() => (ativa ? info?.midias[0] && setVerMidia(info.midias[0].codigo) : cmd(['cena', atual.n, 'opcao', i + 1]))}>
+                title={`${i === 0 ? 'Recomendada' : `Alternativa ${i}`}${ativa ? ' · clique para trocar a mídia' : ''}\n${info?.midias.map((m) => `${m.codigo} · ${m.nome}`).join('\n') || info?.motion?.nome || o.aparece || ''}`}
+                onClick={() => (ativa ? setTrocar(true) : cmd(['cena', atual.n, 'opcao', i + 1]))}>
                 <span className="op-img">
                   {mini ? <img src={mini} alt="" />
                     : info?.motion?.previa ? <video src={`${info.motion.previa}#t=1.5`} muted loop playsInline preload="metadata" autoPlay={ativa}
@@ -1088,6 +1089,15 @@ export default function Editor({ slug, ativo = true }: { slug?: string | null; a
           </div>
         </div>
       )
+      // trocar: a mídia (ou o motion) da opção escolhida vira a que se marcar; várias mídias entram juntas, na ordem
+      const janelaTrocar = trocar && <MarcarDoBanco titulo={`Trocar a mídia da cena ${atual.n}`} acao="Trocar" banco={banco ?? []} motions={(motions ?? []) as unknown as Marcavel[]}
+        onFim={(cods) => {
+          setTrocar(false)
+          if (!cods?.length) return
+          const mot = cods.find((c) => c.startsWith('MOT-'))
+          if (mot) cmd(['cena', atual.n, 'motion', mot])
+          else cmd(['cena', atual.n, 'midia', ...cods])
+        }} />
       const janelaSomar = somar && <MarcarDoBanco titulo={`Somar mídias à cena ${atual.n}`} acao="Somar" banco={banco ?? []} motions={[]}
         onFim={(cods) => {
           setSomar(false)
@@ -1144,10 +1154,10 @@ export default function Editor({ slug, ativo = true }: { slug?: string | null; a
             )}
             {[pad, ...permitidos.filter((c) => c !== pad)].filter(Boolean).map((c) => (
               <button key={c} className={cheio ? 'apagado' : ''} disabled={travado} onClick={async () => {
-                if (travado) return
-                if (cheio) await porCheio(false)
-                if (c === escolhido) return
-                setOtimista((o) => ({ ...o, [`p${atual.n}`]: c })); await pj.comando(['cena', atual.n, 'preset', c === pad ? 'padrao' : c])
+                if (travado || (c === escolhido && !cheio)) return
+                // um comando só (o preset já tira a Tela cheia): dois seguidos faziam a escolha ir e voltar (piscava)
+                setOtimista((o) => ({ ...o, [`p${atual.n}`]: c, [`c${atual.n}`]: 'card' }))
+                await pj.comando(['cena', atual.n, 'preset', c === pad ? 'padrao' : c])
               }}>
                 <CartaoPreset p={porCod.get(c)} codigo={c} padrao={!cheio && c === escolhido} ator={atorP} soRef />
                 {c === pad && <span className="selo-padrao">padrão</span>}
@@ -1261,6 +1271,17 @@ export default function Editor({ slug, ativo = true }: { slug?: string | null; a
       )
       const ctl = controlesDoAtor(disp)
       const voltarAtor = ctl && Object.keys(ator).length > 0 && <button className="zerar" disabled={travado} title="Voltar ao enquadramento automático" onClick={() => cmd(['cena', atual.n, 'ajuste', 'ator', '-'])}><Icone nome="desfazer" /></button>
+      // o fundo atrás da mídia em card (vale no vídeo todo): na dividida em card, e no Sobre e no Insert fora da Tela cheia
+      const fundoAtual = (d?.projeto as { fundo?: string } | undefined)?.fundo ?? 'gradiente'
+      const blocoFundo = (
+        <div className="bloco">
+          <label className="rotulo">Fundo<b>{NOMES_FUNDO[fundoAtual]}</b></label>
+          <div className="fundos">
+            {FUNDOS.map((f) => <button key={f.id} className={f.id === fundoAtual ? 'ativa' : ''} title={`${NOMES_FUNDO[f.id]} (no vídeo todo)`} disabled={travado}
+              style={{ background: f.amostra }} onClick={() => f.id !== fundoAtual && cmd(['fundo', f.id])} />)}
+          </div>
+        </div>
+      )
       const ladoEncaixe = (() => {
         if (conceito.id === 'dividida') {
           // com mídia, como no 18: a forma (um card na proporção dela, sobre o fundo, ou a mídia de ponta a ponta) e a
@@ -1271,7 +1292,6 @@ export default function Editor({ slug, ativo = true }: { slug?: string | null; a
           const PROPS: [string, string][] = [['0.5', '50/50'], ['0.6', '60/40'], ['0.7', '70/30']]
           const pr = porCod.get(atual.encaixe?.preset ?? atual.encaixe_linha?.padrao ?? '')
           const forma = aj.forma === 'card' || aj.forma === 'tela-toda' ? aj.forma : formaDoPreset(pr as unknown as Parameters<typeof formaDoPreset>[0])
-          const fundoAtual = (d?.projeto as { fundo?: string } | undefined)?.fundo ?? 'gradiente'
           return <>
             {motion
               ? pilulas('Proporção', PROPS, String(prop), async (v) => {
@@ -1285,15 +1305,7 @@ export default function Editor({ slug, ativo = true }: { slug?: string | null; a
               {ctl && sliderAtor(`tam-${atual.n}`, 'Zoom no ator', ctl.tam, ator, atual.n)}
               {ctl && sliderAtor(`pos-${atual.n}`, 'Altura', ctl.pos, ator, atual.n)}
             </div>
-            {!motion && forma === 'card' && (
-              <div className="bloco">
-                <label className="rotulo">Fundo<b>{NOMES_FUNDO[fundoAtual]}</b></label>
-                <div className="fundos">
-                  {FUNDOS.map((f) => <button key={f.id} className={f.id === fundoAtual ? 'ativa' : ''} title={`${NOMES_FUNDO[f.id]} (no vídeo todo)`} disabled={travado}
-                    style={{ background: f.amostra }} onClick={() => f.id !== fundoAtual && cmd(['fundo', f.id])} />)}
-                </div>
-              </div>
-            )}
+            {!motion && forma === 'card' && blocoFundo}
           </>
         }
         if (conceito.id === 'sobre') {
@@ -1353,13 +1365,14 @@ export default function Editor({ slug, ativo = true }: { slug?: string | null; a
             <button className="btn-claro ver-direcao" onClick={() => setVerDirecao(true)} title="A direção do vídeo inteiro"><Icone nome="texto" />Direção</button>
           </header>
           {temInsert && <div className="cg-midia"><h3 className="cg-titulo">Mídia</h3>{opcoes}{listaMidias}</div>}
-          {janelaBanco}{janelaSomar}{janelaMidia}
+          {janelaBanco}{janelaTrocar}{janelaSomar}{janelaMidia}
           <div className="cg-encaixe">
             <h3 className="cg-titulo">Encaixe</h3>
             {conceitos}
             <div className="cg-ctl" key={conceito.id}>{caso === 'ator' && conceito.id !== 'personalizado' ? blocoAtor : ladoEncaixe}</div>
             {voltarAtor}
             {caso === 'midia' && !cheio && ajusteInsert}
+            {caso === 'midia' && !cheio && conceito.id !== 'dividida' && blocoFundo}
           </div>
           <div className="cg-insert">
             {caso === 'midia' && faixaPresets}

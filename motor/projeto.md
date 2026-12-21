@@ -98,7 +98,7 @@ que tocam fora da ordem da fala; o clipe movido ganha `ordem`.
 - `encaixe.preset`: `null` = o padrão da tabela de encaixe; um PRE escolhido tem de ser um dos permitidos da linha.
   `encaixe.ajustes`: zoom, posição, recorte, tamanho; só o criador grava. O do insert: `zoom`, `x`, `y`, `cheio` (a mídia na
   tela toda, sem preset), `proporcao` (a altura do insert na dividida: 0,5, 0,6 ou 0,7; 0,5 é a `dividida-50-50`, as outras
-  a `dividida-70-30`). O enquadramento (`zoom`, `x`, `y`) é do encaixe em uso (disposição, preset, tela cheia e opção): trocar um deles guarda o de antes em `encaixe.guardados` e traz o do novo. O do ator, em `ator`: `x`, `y`, `escala`, `dy`, `zoom` (na Full ator é o zoom nele, preso ao rosto)
+  a `dividida-70-30`). O enquadramento (`zoom`, `x`, `y`, e a `forma` e a `proporcao` da dividida) é do encaixe em uso (disposição, preset, tela cheia e opção): trocar um deles guarda o de antes em `encaixe.guardados` e traz o do novo; escolher um preset grava `cheio: false`. O do ator, em `ator`: `x`, `y`, `escala`, `dy`, `zoom` (na Full ator é o zoom nele, preso ao rosto)
   e `cabeca` (saindo por cima da Caixa, com o recorte; na dividida o ator fica na área dele).
 - `enriquecimento`: `entrada` (TRA; `null` = a do par: a 1ª favorita de Transições para o grupo da disposição anterior → o desta, ou corte seco sem favorita; o corte seco escolhido é o código dele) e `sons`, cada um preso a uma palavra da cena.
 - `autor`: quem mudou a cena por último. Numa cena do `criador`, o Claude só mexe com `--a-pedido`.

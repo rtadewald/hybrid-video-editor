@@ -471,6 +471,7 @@ export function Previa({ dados, biblioteca, t: tPedido, tocando, velocidade = 1,
         <div ref={camadaB} className="previa-camada" style={{ visibility: 'hidden' }} />
         </div>
         {ef.branco > 0.005 && <div className="previa-transicao" style={{ background: '#fff', opacity: ef.branco }} />}
+        {ef.preto > 0.005 && <div className="previa-transicao" style={{ background: '#000', opacity: ef.preto }} />}
         {temLuz && <video ref={refLuz} className="previa-transicao" src={LUZ.src} muted playsInline preload="auto" style={{ objectFit: 'cover', width: '100%', height: '100%', opacity: ef.luz != null ? 1 : 0 }} />}
         {legenda && (
           <div className="previa-legenda" style={{ top: `${legenda.y * 100}%`, fontFamily: ESTILO.fonte, fontWeight: ESTILO.peso, fontSize: ESTILO.tamanho * lh, textShadow: `0 ${ESTILO.sombra.y * lh}px ${ESTILO.sombra.blur * lh}px ${ESTILO.sombra.cor}` }}>

@@ -367,10 +367,10 @@ function envelope(e: EfeitoTransicao, tCorte: number, t: number): number {
   return depois > 0 ? 1 - suave((t - tCorte) / depois) : 0
 }
 /** O que as transições fazem no instante `t` (o `efeitoNoTempo` do 18, a mesma curva da exportação de lá): a escala e o
- *  desfoque (0–1) do zoom, o branco do brilho e a luz (o instante dentro do vídeo dela). */
-export type EfeitoNoTempo = { escala: number; desfoque: number; branco: number; luz: number | null }
+ *  desfoque (0–1) do zoom, o branco do brilho, o preto do mergulho e a luz (o instante dentro do vídeo dela). */
+export type EfeitoNoTempo = { escala: number; desfoque: number; branco: number; preto: number; luz: number | null }
 export function efeitoNoTempo(efeitos: Montagem['efeitos'], t: number): EfeitoNoTempo {
-  const r: EfeitoNoTempo = { escala: 1, desfoque: 0, branco: 0, luz: null }
+  const r: EfeitoNoTempo = { escala: 1, desfoque: 0, branco: 0, preto: 0, luz: null }
   for (const { t: tc, efeito: e } of efeitos) {
     const antes = e.antes ?? 0, depois = e.depois ?? 0, forca = e.forca ?? 1
     if (t < tc - antes - 0.01 || t > tc + Math.max(depois, e.tipo === 'luz' ? LUZ.duracao : 0) + 0.01) continue
@@ -379,6 +379,7 @@ export function efeitoNoTempo(efeitos: Montagem['efeitos'], t: number): EfeitoNo
       r.escala += 0.22 * forca * k
       r.desfoque = Math.max(r.desfoque, Math.min(forca * k, 1))
     } else if (e.tipo === 'brilho') r.branco = Math.max(r.branco, 0.85 * forca * k)
+    else if (e.tipo === 'preto') r.preto = Math.max(r.preto, forca * k)
     else if (e.tipo === 'luz') {
       const rel = t - (tc - antes)
       if (rel >= 0 && rel <= LUZ.duracao) r.luz = rel
