@@ -269,18 +269,27 @@ export function DetalheMidia({ m, todas, onFechar, onTag, acao, uso }: { m: Midi
   )
 }
 
+// O estado das mídias e dos motions (o mesmo filtro no Banco e nos Motions). "Não usados": o que nenhuma cena usa nem
+// foi aprovado (os candidatos a lixo).
+export const ESTADOS = [['tudo', 'Tudo'], ['usados', 'Usados'], ['nao-usados', 'Não usados'], ['aprovados', 'Aprovados'], ['recusados', 'Recusados']] as const
+export type FiltroEstado = (typeof ESTADOS)[number][0]
+const usada = (m: MidiaBanco) => (m.usado_em?.length ?? 0) > 0 || m.estado === 'usado'
+export const noEstado = (m: MidiaBanco, e: FiltroEstado) => e === 'tudo' ? true : e === 'usados' ? usada(m)
+  : e === 'nao-usados' ? !usada(m) && !(m.estado ?? '').startsWith('aprovad')
+  : (m.estado ?? '').startsWith(e === 'aprovados' ? 'aprovad' : 'recusad')
+
 // O formato das mídias (o chip Todos · 16:9 · 9:16, no Banco e no modal de seleção, lembrado entre os dois): pela
 // largura e altura; sem elas, pelo nome do formato. 16:9 junta as deitadas (16:10, 4:3); 9:16, as em pé (4:5, 3:4).
-export type FiltroFormato = 'todos' | 'deitado' | 'em-pe'
-export const FORMATOS: [FiltroFormato, string, string][] = [['todos', 'Todos', 'Todas as proporções'], ['deitado', '16:9', 'As deitadas: 16:9, 16:10, 4:3'], ['em-pe', '9:16', 'As em pé: 9:16, 4:5, 3:4']]
+export type FiltroFormato = 'todos' | 'deitado' | 'em-pe' | 'outros'
+export const FORMATOS: [FiltroFormato, string, string][] = [['todos', 'Todos', 'Todas as proporções'], ['deitado', '16:9', 'As deitadas: 16:9, 16:10, 4:3'], ['em-pe', '9:16', 'As em pé: 9:16, 4:5, 3:4'], ['outros', 'Outros', 'As quadradas e as sem medida']]
 const orientacao = (m: MidiaBanco): FiltroFormato | null => {
   const [w, h] = m.largura && m.altura ? [m.largura, m.altura] : (/^(\d+(?:\.\d+)?):(\d+(?:\.\d+)?)$/.exec(m.formato ?? '') ?? []).slice(1).map(Number)
   if (w && h) return w > h * 1.05 ? 'deitado' : h > w * 1.05 ? 'em-pe' : null
   return m.formato === 'alto' || m.formato === 'vertical' ? 'em-pe' : null
 }
-export const noFormato = (m: MidiaBanco, f: FiltroFormato) => f === 'todos' || orientacao(m) === f
+export const noFormato = (m: MidiaBanco, f: FiltroFormato) => f === 'todos' || (orientacao(m) ?? 'outros') === f
 export function useFormatoLembrado(): [FiltroFormato, (f: FiltroFormato) => void] {
-  const [f, setF] = useState<FiltroFormato>(() => { const v = localStorage.getItem('banco.formato'); return v === 'deitado' || v === 'em-pe' ? v : 'todos' })
+  const [f, setF] = useState<FiltroFormato>(() => { const v = localStorage.getItem('banco.formato'); return v === 'deitado' || v === 'em-pe' || v === 'outros' ? v : 'todos' })
   return [f, (v) => { localStorage.setItem('banco.formato', v); setF(v) }]
 }
 

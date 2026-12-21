@@ -1,18 +1,12 @@
 import { useMemo, useState } from 'react'
 import { useApi } from '../api'
-import Biblioteca, { ArvoreTags, useTagLembrada, Aviso, Grupo, casa, useLote, Cod, CapaMidia, TagsMidia, Selo, DetalheMidia, FORMATOS, noFormato, useFormatoLembrado, type MidiaBanco } from './Biblioteca'
+import Biblioteca, { ArvoreTags, useTagLembrada, Aviso, Grupo, casa, useLote, Cod, CapaMidia, TagsMidia, Selo, DetalheMidia, FORMATOS, noFormato, useFormatoLembrado, ESTADOS, noEstado, type FiltroEstado, type MidiaBanco } from './Biblioteca'
 
 // Banco: as mídias dos inserts (centenas). Filtros por estado e pela árvore de tags ("ferramentas/claude" mora dentro
 // de "ferramentas"); busca por nome, descrição e código; o detalhe num modal ao clicar.
 type Midia = MidiaBanco & { id: string; nome: string }
 
-const ESTADOS = [['tudo', 'Tudo'], ['usados', 'Usados'], ['nao-usados', 'Não usados'], ['aprovados', 'Aprovados'], ['recusados', 'Recusados']] as const
-type Filtro = (typeof ESTADOS)[number][0]
-const usada = (m: Midia) => (m.usado_em?.length ?? 0) > 0 || m.estado === 'usado'
-// "Não usados": o que nenhuma cena usa nem foi aprovado (os candidatos a lixo)
-const noEstado = (m: Midia, e: Filtro) => e === 'tudo' ? true : e === 'usados' ? usada(m)
-  : e === 'nao-usados' ? !usada(m) && !(m.estado ?? '').startsWith('aprovad')
-  : (m.estado ?? '').startsWith(e === 'aprovados' ? 'aprovad' : 'recusad')
+type Filtro = FiltroEstado
 const temTag = (m: Midia, t: string) => !t || (m.tags ?? []).some((x) => x === t || x.startsWith(t + '/'))
 
 export default function Banco() {
@@ -30,7 +24,7 @@ export default function Banco() {
 
   const filtros = <>
     <Grupo titulo="Estado" valor={estado} onValor={setEstado} opcoes={ESTADOS.map(([v, r]) => [v, r, todas.filter((m) => noEstado(m, v)).length])} />
-    <Grupo titulo="Formato" valor={formato} onValor={setFormato} opcoes={FORMATOS.map(([v, r]) => [v, r, todas.filter((m) => noEstado(m, estado) && noFormato(m, v)).length])} />
+    <Grupo titulo="Formato" valor={formato} onValor={setFormato} opcoes={FORMATOS.map(([v, r]) => [v, r])} />
   </>
 
   // o detalhe abre num modal, como no 18/19: a mídia grande tocando à esquerda, os números à direita (Esc ou fora fecha)

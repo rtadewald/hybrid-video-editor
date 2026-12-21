@@ -31,6 +31,8 @@ request, the format and stage, the duration, the speech, and the rules below) wh
   `<script type="application/json" id="preset">` (nome, descricao, fundo, duracao, sons, `"a_revisar": true`,
   `"projeto": "<slug>"`), the `<script id="campos">`, the `<style>`, the paused GSAP timeline delivered with
   `motion.pronto(tl)`; the runtime is `app/public/render/motion/runtime.js` (GSAP, Three.js, fonts beside it).
+- Give it 1 or 2 tags in `biblioteca/motions/_tags.json` (`"<id>": ["motion/3d", "ferramentas/claude"]`): what the
+  animation is (`motion/…`) and its subject, from the tags already there; without them it is lost in the Motions filters.
 - **Simple**: few elements, almost no text beyond short labels, text ≥ ~28 px on the 1080 stage; the scene never stops
   (something keeps moving until the cut); smooth curves, never linear; centered, never half the screen empty.
 - The creator's style since 2026-11: **3D** (glass and metal, reflective floor, bloom, the camera always moving; the

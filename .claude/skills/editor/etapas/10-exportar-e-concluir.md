@@ -53,4 +53,5 @@ The goal is a skill that is **better and shorter** for the next video, not a pil
 
 Also: improve the bank items this video used or made and that stay (`biblioteca/banco/<id>/item.json`), so they can be
 found again: the name (type + subject, no origin: the rule in `04-inserts.md`, "The name of a bank item"), the
-description (what appears and what it illustrated) and one tag from the existing ones.
+description (what appears and what it illustrated) and the tags (the same rule). The motions this video made get their
+tags in `biblioteca/motions/_tags.json` (`06-motions.md`).

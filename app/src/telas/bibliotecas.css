@@ -300,3 +300,6 @@ body > .modal-fundo{--vh:1vh;--vw:1vw}
 .onda path{fill:#8d8d92}
 .ex-onda{position:relative}
 .ex-onda .onda path{fill:color-mix(in srgb,var(--tinta) 45%,transparent)}
+/* a mídia do modal cabe inteira na coluna (sem isso, a altura 100% de um item de grade sem altura vazava e cortava o vídeo) */
+.mi-midia{position:relative}
+.mi-midia>video,.mi-midia>img,.mi-midia>iframe,.mi-midia>.vt{position:absolute;inset:0}

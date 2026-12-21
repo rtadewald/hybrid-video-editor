@@ -10,6 +10,7 @@ a interface das mudanças (SSE). Só biblioteca padrão.
 """
 import base64
 import json
+import math
 import mimetypes
 import os
 import queue
@@ -343,12 +344,12 @@ def _codigos_por_id(tipos: set[str]) -> dict[str, str]:
 
 
 def usos_do_banco() -> dict[str, list[dict]]:
-    """Em que projetos e cenas cada código BAN aparece (em qualquer opção)."""
+    """Em que projetos e cenas cada código BAN (e MOT, o motion de uma opção) aparece (em qualquer opção)."""
     usos: dict[str, list[dict]] = {}
     for c in PROJETOS.glob('*/cenas.json'):
         for n, k in enumerate((ler_json(c, {}) or {}).get('cenas') or [], 1):
             for o in k.get('opcoes') or []:
-                for m in o.get('midias') or []:
+                for m in [*(o.get('midias') or []), *([o['motion']] if isinstance(o.get('motion'), str) else [])]:
                     x = {'projeto': c.parent.name, 'cena': n}
                     if x not in usos.setdefault(m, []):
                         usos[m].append(x)
@@ -415,10 +416,47 @@ def presets() -> list[dict]:
     return sorted(out, key=lambda x: x['codigo'] or 'ZZZ')
 
 
+_TAMANHOS: dict = {}
+
+
+def _tamanho(arq: Path) -> tuple[int, int] | None:
+    """Largura e altura de um vídeo (guardadas enquanto o arquivo não muda)."""
+    try:
+        chave = (str(arq), arq.stat().st_mtime_ns)
+    except OSError:
+        return None
+    if chave not in _TAMANHOS:
+        r = subprocess.run(['ffprobe', '-v', 'error', '-select_streams', 'v:0', '-show_entries', 'stream=width,height',
+                            '-of', 'csv=p=0', str(arq)], capture_output=True, text=True)
+        w, _, h = r.stdout.strip().partition(',')
+        _TAMANHOS[chave] = (int(w), int(h.split(',')[0])) if w.isdigit() and h.split(',')[0].isdigit() else None
+    return _TAMANHOS[chave]
+
+
 def motions() -> list[dict]:
+    """Os motions com o que os filtros do app usam (como no Banco): as tags (`biblioteca/motions/_tags.json`), o formato
+    (da prévia gravada), a duração, onde foram usados e o estado (aprovado = o cabeçalho sem `a_revisar`; senão usado,
+    se alguma cena usa)."""
+    from concurrent.futures import ThreadPoolExecutor
     cod = _codigos_por_id({'motion'})
-    out = [motion_info(cod.get(f.stem) or f.stem, completo=True) | {'codigo': cod.get(f.stem)}
-           for f in sorted((BIBLIOTECA / 'motions' / 'presets').glob('*.html'))]
+    tags = ler_json(BIBLIOTECA / 'motions' / '_tags.json', {}) or {}
+    usos = usos_do_banco()
+    arqs = sorted((BIBLIOTECA / 'motions' / 'presets').glob('*.html'))
+    previas = [BIBLIOTECA / 'motions' / 'previas' / f'{f.stem}.mp4' for f in arqs]
+    with ThreadPoolExecutor(8) as ex:
+        tamanhos = list(ex.map(lambda a: _tamanho(a) if a.is_file() else None, previas))
+    out = []
+    for f, tam in zip(arqs, tamanhos):
+        c = cod.get(f.stem)
+        x = motion_info(c or f.stem, completo=True) | {'codigo': c}
+        cab = _ler_motion(f)['preset']
+        usado = usos.get(c, []) if c else []
+        w, h = tam or (None, None)
+        x |= {'tags': tags.get(f.stem) or [], 'usado_em': usado, 'largura': w, 'altura': h,
+              'formato': f'{w // math.gcd(w, h)}:{h // math.gcd(w, h)}' if w and h else None,
+              'duracao': cab.get('duracao'), 'tipo': 'motion',
+              'estado': 'aprovado' if not cab.get('a_revisar') or cab.get('estado') == 'aprovado' else ('usado' if usado else None)}
+        out.append(x)
     return sorted(out, key=lambda x: x['codigo'] or 'ZZZ')
 
 

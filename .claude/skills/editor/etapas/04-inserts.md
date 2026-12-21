@@ -60,10 +60,11 @@ write into the 19's library. Until they exist, use only what is already in the 2
 needs new material, choose the best existing alternative (or a motion), and list at delivery what you would record,
 capture or download, with the URL.
 
-## The name of a bank item
+## The name and tags of a bank item
 
-Other agents find media by its `nome`, so the name says what the media is, not where it came from. Every item is born
-with one when it enters the bank (a capture, a download, a recording, a trecho, a crop), and step 10 checks it again:
+Other agents find media by its `nome` and its tags, so both say what the media is, not where it came from. Every item
+is born with them when it enters the bank (a capture, a download, a recording, a trecho, a crop), and step 10 checks
+them again. An item without tags disappears from the Banco's tag tree: never leave one without.
 
 - **type + subject**, in PT-BR, up to ~60 characters. The type: BRoll (a camera filming a screen or a person), Gravação
   de tela, Print, Motion / Motion 3D, Foto, Imagem, Vídeo (someone else's: an interview, an official film), Aula. The
@@ -72,6 +73,9 @@ with one when it enters the bank (a capture, a download, a recording, a trecho, 
 - **No origin**: not the video, lead or scene it was made for (`FIA 18`, `lead 3 · p39`), no version, fps, resolution,
   crop or orientation (`em pé`, `9:16`: the `formato` field says it), no long sentences. All that goes in `descricao`.
 - A trecho (`pai`) keeps its parent's subject and differs by what it shows.
+- **Tags**: 1 or 2 paths of the existing tree (`grupo/subgrupo`: the counts are in `/api/banco`), the subject first
+  (`ferramentas/claude`, `projeto/interfaces`, `asimov/ofertas`) and, for a motion rendered into the bank, `motion/…`.
+  A new tag only when nothing fits, under an existing group. A trecho gets its own tags (what it shows), not only the parent's.
 
 ## Media that doesn't fit
 
