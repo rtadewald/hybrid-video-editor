@@ -107,9 +107,15 @@ h2{font-size:17px;font-weight:500;letter-spacing:-.2px}
 .abas button.ativa{background:var(--acento);color:#fff;box-shadow:0 4px 14px rgba(240,83,28,.28)}
 
 /* EDITOR: as etapas em cima; o vídeo e o painel da cena; embaixo, a linha do tempo */
-.editor{--alto-tempo:266px;--w-video:max(250px,calc((calc(100 * var(--vh)) - 400px) * .5625 + 10px));display:grid;grid-template-columns:var(--w-video) minmax(0,1fr);grid-template-rows:44px minmax(0,1fr) var(--alto-tempo);gap:16px;min-height:0}
+.editor{--alto-tempo:212px;--w-video:max(250px,calc((calc(100 * var(--vh)) - 400px) * .5625 + 10px));display:grid;grid-template-columns:var(--w-video) minmax(0,1fr);grid-template-rows:44px minmax(0,1fr) var(--alto-tempo);gap:16px;min-height:0}
 /* cada etapa com a sua disposição (a do 18): com a linha do tempo embaixo, ou com a linha vertical à esquerda */
 .editor.e-lado{grid-template-columns:minmax(340px,1fr) var(--w-video) clamp(280px,calc(22 * var(--vw)),360px)}
+.editor.e-inserts{grid-template-columns:var(--w-video) minmax(0,1fr) clamp(280px,calc(22 * var(--vw)),360px)}
+/* como no 19: o painel dos comentários desce até o fim, ao lado da linha do tempo */
+.editor:is(.e-inserts,.e-lado)>aside.lado:last-of-type{grid-column:-2;grid-row:2/4}
+.editor:is(.e-inserts,.e-lado)>.p-tempo{grid-column:1/-2}
+.colunas.duas{grid-template-columns:repeat(2,minmax(0,1fr))}
+.colunas.duas .coluna:first-child{padding-left:0;border-left:0}
 .editor.e-pre,.editor.e-direcao{grid-template-rows:44px minmax(0,1fr)}
 .editor.e-pre{--w-video:max(220px,calc((calc(100 * var(--vh)) - 390px) * .5625 + 10px));grid-template-columns:minmax(300px,min(calc(32 * var(--vw)),520px)) minmax(0,1fr) clamp(280px,calc(22 * var(--vw)),360px)}
 .editor.e-direcao{--w-video:max(250px,calc((calc(100 * var(--vh)) - 190px) * .5625 + 10px));grid-template-columns:minmax(300px,min(calc(34 * var(--vw)),500px)) minmax(0,1fr) clamp(300px,calc(24 * var(--vw)),400px)}
@@ -266,13 +272,24 @@ h2{font-size:17px;font-weight:500;letter-spacing:-.2px}
 .vazio-li{font-size:12.5px;color:var(--cinza);line-height:1.5;padding:4px 0;cursor:default;border:0}
 
 /* a linha do tempo: os atalhos em cima, as faixas embaixo */
-.p-tempo{grid-column:1/-1;display:grid;grid-template-columns:96px 1fr;grid-template-rows:auto 30px minmax(0,1fr);padding:6px 18px 10px 0}
+.p-tempo{grid-column:1/-1;display:grid;grid-template-columns:96px 1fr;grid-template-rows:44px minmax(0,1fr);padding:6px 18px 8px 0}
 .p-tempo>.controle{grid-column:1/-1;flex-wrap:nowrap;min-height:54px;margin:0 0 4px;padding:2px 0 8px 14px;border:0;border-radius:0;background:none;backdrop-filter:none;box-shadow:none;border-bottom:1px solid var(--sep,rgba(0,0,0,.07))}
-.linha-barra{grid-column:1/-1;display:flex;align-items:center;gap:18px;padding-left:20px;min-width:0}
+.linha-barra{grid-column:1/-1;display:flex;align-items:center;gap:14px;padding:0 0 6px 12px;min-width:0;border-bottom:1px solid var(--sep,rgba(0,0,0,.07));margin-bottom:2px}
+.linha-barra .transporte{display:flex;align-items:center;gap:2px;flex:none}
+.linha-barra .tocar{width:32px;height:32px}
+.linha-barra .tocar .ic{width:11px;height:11px}
+.linha-barra .passo{width:26px;height:26px}
+.linha-barra .passo .ic{width:15px;height:15px}
+.linha-barra .relogio{margin:0 4px 0 8px;font-size:13px}
+.linha-barra .relogio small{font-size:12px}
+.linha-barra .atalhos{flex:1;min-width:0}
+.linha-barra .zoom-tempo{margin-left:0;flex:none}
+.linha-barra .vels{margin-left:0}
+.linha-barra .icone-btn{flex:none}
 .linha-barra .rotulo{font-size:10.5px;letter-spacing:.5px;text-transform:uppercase;white-space:nowrap}
 .atalhos{display:flex;gap:14px;font-size:11.5px;color:var(--cinza);overflow:hidden;white-space:nowrap}
 .atalhos kbd{margin-left:6px;padding:1px 6px;border-radius:5px;background:#fff;border:1px solid rgba(0,0,0,.1);font:500 10.5px var(--fonte);color:var(--tinta)}
-.rotulos{display:grid;grid-template-rows:24px repeat(var(--n,5),1fr);padding-left:20px;font-size:11px;color:var(--cinza);letter-spacing:.4px;text-transform:uppercase}
+.rotulos{display:grid;grid-template-rows:20px repeat(var(--n,5),1fr);padding-left:20px;font-size:11px;color:var(--cinza);letter-spacing:.4px;text-transform:uppercase}
 .rotulos span{align-self:center}
 .rotulos::before{content:""}
 .pista-rolo{position:relative;overflow-x:auto;overflow-y:hidden;min-width:0;scrollbar-width:thin}
@@ -282,7 +299,7 @@ h2{font-size:17px;font-weight:500;letter-spacing:-.2px}
 .zoom-tempo button:hover{color:var(--tinta)}
 .zoom-tempo button.ativo{background:var(--tinta);color:var(--fundo-1,#fff)}
 select.vel{appearance:none;-webkit-appearance:none;border:0;cursor:pointer;text-align:center;font-weight:600;color:var(--tinta)}
-.pista{position:relative;display:grid;grid-template-rows:24px repeat(var(--n,5),1fr);cursor:pointer;user-select:none}
+.pista{position:relative;display:grid;grid-template-rows:20px repeat(var(--n,5),1fr);cursor:pointer;user-select:none}
 .regua{position:relative;font-size:11px;color:var(--cinza);font-variant-numeric:tabular-nums}
 .regua span{position:absolute;top:6px;transform:translateX(-50%)}
 .regua span:first-child{transform:none}

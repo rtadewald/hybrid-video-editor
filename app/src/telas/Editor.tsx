@@ -449,22 +449,25 @@ export default function Editor({ slug }: { slug?: string | null }) {
 
   // o controle do vídeo: nas etapas com a linha do tempo horizontal ele fica em cima dela, de ponta a ponta (como no 19)
   const temLinha = !['pre', 'direcao'].includes(etapa)
-  const controleVideo = ( // como no 19: « cena · ‹ quadro · tocar · quadro › · cena »; o tempo com décimos; a velocidade à vista
-  <div className="controle">
-      <button className="passo" title="Cena anterior (⇧←)" onClick={() => vivo.current.passo(-1, true)}><Icone nome="cena-ant" /></button>
-      <button className="passo" title="Quadro anterior (←)" onClick={() => vivo.current.passo(-1, false)}><Icone nome="quadro-ant" /></button>
-      <button className="tocar" aria-label={tocando ? 'Pausar' : 'Tocar'} title="Tocar (Espaço)" onClick={() => vivo.current.alternar()}>
-        {tocando ? <span className="pausa"><i /><i /></span> : <Icone nome="tocar" />}
-      </button>
-      <button className="passo" title="Próximo quadro (→)" onClick={() => vivo.current.passo(1, false)}><Icone nome="quadro-prox" /></button>
-      <button className="passo" title="Próxima cena (⇧→)" onClick={() => vivo.current.passo(1, true)}><Icone nome="cena-prox" /></button>
-      <span className="relogio">{decimos(t)} <small>/ {decimos(duracao)}</small></span>
-      <span className="vels">
-        {[0.5, 1, 1.5, 2].map((v) => <button key={v} className={vel === v ? 'ativa' : ''} title={`Velocidade ${String(v).replace('.', ',')}×`} onClick={() => setVel(v)}>{String(v).replace('.', ',')}×</button>)}
-      </span>
-      <button className="icone-btn sem-fundo" title="Tela cheia (F)" onClick={() => vivo.current.telaCheia()}><Icone nome="cheia" /></button>
-    </div>
-  )
+  // o controle do vídeo, como no 19: « cena · ‹ quadro · tocar · quadro › · cena », o tempo com décimos e a velocidade.
+  // Nas etapas com a linha do tempo horizontal ele divide a barra dela com os atalhos e o zoom (uma linha só)
+  const transporte = <>
+    <button className="passo" title="Cena anterior (⇧←)" onClick={() => vivo.current.passo(-1, true)}><Icone nome="cena-ant" /></button>
+    <button className="passo" title="Quadro anterior (←)" onClick={() => vivo.current.passo(-1, false)}><Icone nome="quadro-ant" /></button>
+    <button className="tocar" aria-label={tocando ? 'Pausar' : 'Tocar'} title="Tocar (Espaço)" onClick={() => vivo.current.alternar()}>
+      {tocando ? <span className="pausa"><i /><i /></span> : <Icone nome="tocar" />}
+    </button>
+    <button className="passo" title="Próximo quadro (→)" onClick={() => vivo.current.passo(1, false)}><Icone nome="quadro-prox" /></button>
+    <button className="passo" title="Próxima cena (⇧→)" onClick={() => vivo.current.passo(1, true)}><Icone nome="cena-prox" /></button>
+    <span className="relogio">{decimos(t)} <small>/ {decimos(duracao)}</small></span>
+  </>
+  const velocidade = <>
+    <span className="vels">
+      {[0.5, 1, 1.5, 2].map((v) => <button key={v} className={vel === v ? 'ativa' : ''} title={`Velocidade ${String(v).replace('.', ',')}×`} onClick={() => setVel(v)}>{String(v).replace('.', ',')}×</button>)}
+    </span>
+    <button className="icone-btn sem-fundo" title="Tela cheia (F)" onClick={() => vivo.current.telaCheia()}><Icone nome="cheia" /></button>
+  </>
+  const controleVideo = <div className="controle">{transporte}{velocidade}</div>
   const video = (
     <section className="p-video" data-surge>
       <div className="quadro" ref={quadro}>
@@ -577,15 +580,15 @@ export default function Editor({ slug }: { slug?: string | null }) {
   // a linha do tempo horizontal (Inserts, Transições, Áudio, Legenda): os atalhos em cima e as faixas da etapa
   const linhaDoTempo = (faixas: Faixa[]) => (
     <section className="painel p-tempo" data-surge style={{ '--n': faixas.length } as React.CSSProperties}>
-      {controleVideo}
       <div className="linha-barra">
-        <span className="rotulo">Linha do tempo</span>
+        <span className="transporte">{transporte}</span>
         <div className="atalhos">{ATALHOS[etapa].map(([k, a]) => <span key={k}>{a}<kbd>{k}</kbd></span>)}</div>
         <div className="zoom-tempo">
           <button title="Menos zoom" onClick={() => setZoom(Math.max(ajustado, pps / 1.6))}>−</button>
           <button title="Ajustar à largura" className={pps <= ajustado + 1e-6 ? 'ativo' : ''} onClick={() => setZoom(ajustado)}>Inteira</button>
           <button title="Mais zoom" onClick={() => setZoom(Math.min(200, pps * 1.6))}>+</button>
         </div>
+        {velocidade}
       </div>
       <div className="rotulos">{faixas.map(([f]) => <span key={f}>{f}</span>)}</div>
       <div className="pista-rolo" ref={refRolo}>
@@ -818,11 +821,11 @@ export default function Editor({ slug }: { slug?: string | null }) {
         {video}
         <section className="painel p-cena" data-surge>
           {tituloCena() ?? <header className="cena-topo"><h2 className="titulo-cena">Inserts</h2><span className="meta">sem cenas ainda</span></header>}
-          <div className="colunas">
+          <div className="colunas duas">
             {colunas.map(([rot, corpo]) => <div key={rot} className="coluna"><h3>{rot}</h3><div className="coluna-corpo">{corpo}</div></div>)}
-            <div className="coluna coms-col">{comentarios}</div>
           </div>
         </section>
+        <aside className="painel lado" data-surge>{comentarios}</aside>
         {linhaDoTempo([fComs, fCenas, fFala(), fSons, fTrilha])}
       </div>
     )
