@@ -29,7 +29,8 @@ const ETAPAS = [
 type Etapa = (typeof ETAPAS)[number][0]
 const ANTIGAS: Record<string, Etapa> = { transcricao: 'pre', cortes: 'pre', ajuste: 'pre' }
 const QUADRO = 1 / 30
-const VELOCIDADES = [0.5, 1, 1.25, 1.5, 1.75, 2]
+// o tempo como no 19: m:ss,d
+const decimos = (s: number) => { const d = Math.floor(Math.max(0, s) * 10 + 1e-6); return `${Math.floor(d / 600)}:${String(Math.floor(d / 10) % 60).padStart(2, '0')},${d % 10}` }
 const BASE = [['Espaço', 'tocar'], ['C', 'comentar / geral'], ['I O', 'trecho'], ['F', 'tela cheia'], ['⌘Z', 'desfazer'], ['⌘+ ⌘−', 'zoom']]
 const ATALHOS: Record<Etapa, string[][]> = {
   pre: [['Espaço', 'tocar'], ['↑ ↓', 'palavra'], ['⇧ ↑ ↓', 'frase'], ['← →', '0,5 s'], ['⇧ ← →', '5 s'], ['E', 'ouvir a emenda'], ['Esc', 'sair do corte'], ['⌘ roda', 'zoom']],
@@ -445,16 +446,19 @@ export default function Editor({ slug }: { slug?: string | null }) {
               t={t} tocando={tocando} velocidade={vel} onTempo={aoTempo} onFim={() => setTocando(false)} />
           : <div className="quadro-vazio">Carregando a prévia…</div>}
       </div>
+      {/* como no 19: « cena · ‹ quadro · tocar · quadro › · cena »; o tempo com décimos; a velocidade à vista */}
       <div className="controle">
-        <button className="tocar" aria-label={tocando ? 'Pausar' : 'Tocar'} onClick={() => vivo.current.alternar()}>
+        <button className="passo" title="Cena anterior (⇧←)" onClick={() => vivo.current.passo(-1, true)}><Icone nome="cena-ant" /></button>
+        <button className="passo" title="Quadro anterior (←)" onClick={() => vivo.current.passo(-1, false)}><Icone nome="quadro-ant" /></button>
+        <button className="tocar" aria-label={tocando ? 'Pausar' : 'Tocar'} title="Tocar (Espaço)" onClick={() => vivo.current.alternar()}>
           {tocando ? <span className="pausa"><i /><i /></span> : <Icone nome="tocar" />}
         </button>
-        <span className="relogio">{tempo(t)} <small>/ {tempo(duracao)}</small></span>
-        <input type="range" className="slider barra-tempo" min={0} max={duracao || 1} step={0.01} value={t}
-          style={{ '--p': pct(t) } as React.CSSProperties} onChange={(e) => ir(Number(e.target.value))} />
-        <select className="vel" title="Velocidade da prévia" value={vel} onChange={(e) => setVel(Number(e.target.value))}>
-          {VELOCIDADES.map((v) => <option key={v} value={v}>{String(v).replace('.', ',')}×</option>)}
-        </select>
+        <button className="passo" title="Próximo quadro (→)" onClick={() => vivo.current.passo(1, false)}><Icone nome="quadro-prox" /></button>
+        <button className="passo" title="Próxima cena (⇧→)" onClick={() => vivo.current.passo(1, true)}><Icone nome="cena-prox" /></button>
+        <span className="relogio">{decimos(t)} <small>/ {decimos(duracao)}</small></span>
+        <span className="vels">
+          {[0.5, 1, 1.5, 2].map((v) => <button key={v} className={vel === v ? 'ativa' : ''} title={`Velocidade ${String(v).replace('.', ',')}×`} onClick={() => setVel(v)}>{String(v).replace('.', ',')}×</button>)}
+        </span>
         <button className="icone-btn sem-fundo" title="Tela cheia (F)" onClick={() => vivo.current.telaCheia()}><Icone nome="cheia" /></button>
       </div>
       {pj.erro && <p className="aviso" onClick={pj.limparErro}>{pj.erro}</p>}

@@ -122,7 +122,7 @@ h2{font-size:17px;font-weight:500;letter-spacing:-.2px}
 .quadro{flex:1 1 0;min-height:0;width:100%;max-height:100%;border-radius:18px;background:#0e0e0e;padding:5px;box-shadow:0 20px 40px rgba(0,0,0,.12);display:grid;place-items:center}
 .quadro > *{max-width:100%;max-height:100%;aspect-ratio:9/16;height:100%}
 .quadro > img{width:100%;height:100%;object-fit:cover;object-position:top;border-radius:13px;display:block}
-.controle{flex:none;display:flex;align-items:center;gap:10px;height:48px;padding:0 8px 0 5px;border-radius:24px;background:var(--painel);backdrop-filter:blur(14px)}
+.controle{flex:none;display:flex;flex-wrap:wrap;align-items:center;gap:4px;row-gap:6px;min-height:52px;padding:6px 8px;border-radius:24px;background:var(--painel);backdrop-filter:blur(14px)}
 .tocar{width:38px;height:38px;border-radius:50%;display:grid;place-items:center;background:var(--tinta);color:#fff;flex:none;transition:background .2s}
 .tocar:hover{background:#2c2c2c}
 .tocar .ic{width:13px;height:13px;margin-left:2px}
@@ -240,7 +240,7 @@ h2{font-size:17px;font-weight:500;letter-spacing:-.2px}
 .caixa-com:focus-within{box-shadow:0 0 0 1px var(--acento),0 0 0 4px var(--acento-claro,rgba(240,83,28,.15))}
 .caixa-com.soltando{box-shadow:0 0 0 2px var(--acento)}
 .caixa-com.presa{border-color:var(--acento)}
-.caixa-topo{display:flex;align-items:center;gap:8px}
+.caixa-topo{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px;min-width:0}
 .caixa-topo .rot{font-size:10.5px;letter-spacing:.5px;text-transform:uppercase;color:var(--cinza)}
 .chip-tempo{height:22px;padding:0 9px;border-radius:11px;font-size:11.5px;font-weight:600;font-variant-numeric:tabular-nums;background:var(--acento-claro,rgba(240,83,28,.12));color:var(--acento-tx,var(--acento))}
 .chip-tempo.desligado{background:var(--sup,rgba(0,0,0,.05));color:var(--cinza);font-weight:500}
@@ -359,3 +359,15 @@ select.vel{appearance:none;-webkit-appearance:none;border:0;cursor:pointer;text-
 .presets-cena .preset small{display:none}
 .presets-cena .preset b{font-size:11.5px;white-space:normal;line-height:1.25;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
 .presets-cena .selo-padrao{position:absolute;z-index:2;top:8px;left:8px;padding:1px 6px;border-radius:8px;font-size:9.5px;background:rgba(0,0,0,.6);color:#fff;letter-spacing:.3px}
+
+/* o controle do vídeo como no 19 */
+.controle .passo{width:30px;height:30px;border-radius:15px;display:grid;place-items:center;color:var(--tinta);flex:none}
+.controle .passo:hover{background:var(--sup,rgba(0,0,0,.05))}
+.controle .passo .ic{width:17px;height:17px;stroke-width:1.8}
+.controle .tocar{margin:0 2px}
+.controle .relogio{margin-left:8px;font-size:14px;font-weight:600}
+.controle .relogio small{font-size:12.5px}
+.vels{margin-left:auto;display:flex;gap:2px;padding:3px;border-radius:16px;border:1px solid var(--painel-borda,rgba(0,0,0,.08));flex:none}
+.vels button{height:24px;padding:0 8px;border-radius:12px;font-size:11.5px;font-variant-numeric:tabular-nums;color:var(--cinza)}
+.vels button:hover{color:var(--tinta)}
+.vels button.ativa{background:var(--tinta);color:var(--fundo-1,#fff);font-weight:600}
