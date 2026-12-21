@@ -8,7 +8,7 @@ import { Previa } from '../previa/Previa'
 import { blocosDaLegenda } from '../previa/legenda'
 import type { BibliotecaPrevia, CenaApi, ProjetoApi } from '../previa/tipos'
 import { telaCheia as ehTelaCheia } from '../previa/adaptar'
-import { LinhaBruto, LinhaCenas, Roteiro, cortesDoBruto, mapas, type Corte, type Selecao } from './Linhas'
+import { JanelaDirecao, LinhaBruto, LinhaCenas, Roteiro, cortesDoBruto, mapas, type Corte, type Selecao } from './Linhas'
 import { CartaoPreset, type Preset } from './Presets'
 import './editor.css'
 
@@ -56,7 +56,7 @@ type Transicao = Item & { descricao?: string; url?: string; som?: { som: string 
 type Trilha = { codigo: string; id: string; nome: string; clima?: string; bpm?: number; duracao?: number; url: string }
 type Lut = { id: string; nome: string }
 type Exportacao = { estado: 'parada' | 'rodando' | 'pronta' | 'erro'; progresso?: number; arquivo?: string; erro?: string }
-type Ator = { x?: number; y?: number; escala?: number; dx?: number; dy?: number; zoom?: number }
+type Ator = { x?: number; y?: number; escala?: number; dx?: number; dy?: number; zoom?: number; cabeca?: boolean }
 type Faixa = [string, React.ReactNode, string?]
 type CfgSlider = { min: number; max: number; passo?: number; de: number; gravar: (v: number) => void; mostrar?: (v: number) => string }
 
@@ -65,6 +65,16 @@ const num = (x: number, casas = 2) => x.toFixed(casas).replace('.', ',')
 // Os dois controles do ator, conforme a disposição (os mesmos números que a prévia lê em `encaixe.ajustes.ator`): na
 // tela dividida, o deslocamento e o zoom sobre o enquadramento automático; no canto e na caixa, a altura e o tamanho.
 // O valor do slider cresce para a direita = mais alto / maior.
+/** O Encaixe por conceito: cada um junta as disposições do catálogo que são variações dele (a proporção, a forma do ator). */
+const CONCEITOS = [
+  { id: 'ator', nome: 'Só o ator', disps: ['full-ator'], padrao: 'full-ator' },
+  { id: 'dividida', nome: 'Tela dividida', disps: ['dividida-50-50', 'dividida-70-30'], padrao: 'dividida-50-50' },
+  { id: 'sobre', nome: 'Ator sobre o insert', disps: ['caixa', 'canto'], padrao: 'canto' },
+  { id: 'insert', nome: 'Só o insert', disps: ['insert-tela-cheia'], padrao: 'insert-tela-cheia' },
+  { id: 'comentario', nome: 'Comentário', disps: ['comentario'], padrao: 'comentario' },
+]
+const numero = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) ? v : undefined)
+
 function controlesDoAtor(disp: string) {
   if (disp.startsWith('dividida')) return {
     pos: { min: -0.15, max: 0.15, de: (a: Ator) => -(a.dy ?? 0), para: (v: number) => ({ dy: +(-v).toFixed(3) }) },
@@ -139,6 +149,8 @@ export default function Editor({ slug }: { slug?: string | null }) {
   // o clique no encaixe aparece na hora: o valor escolhido vale até o projeto recarregar (numa VSL longa, ~0,5 s)
   const [otimista, setOtimista] = useState<Record<string, string>>({})
   const [escolherSom, setEscolherSom] = useState(false)
+  const [abaIns, setAbaIns] = useState<'insert' | 'encaixe'>(() => (localStorage.getItem('inserts.aba') === 'encaixe' ? 'encaixe' : 'insert'))
+  const [verDirecao, setVerDirecao] = useState(false)
   useEffect(() => { setOtimista({}) }, [pj.dados])
   useEffect(() => {
     if (!verAtalhos) return
@@ -366,6 +378,9 @@ export default function Editor({ slug }: { slug?: string | null }) {
   const disps = Object.fromEntries((catalogo?.formatos[pr.formato ?? '9:16']?.disposicoes ?? []).map((x) => [x.id, x]))
   const nomeTra = Object.fromEntries((transicoes ?? []).map((x) => [x.codigo, x.nome]))
   const nomeSom = Object.fromEntries(((sonsBib ?? []) as unknown as Item[]).map((x) => [x.codigo, x.nome]))
+  // o nome de qualquer código da biblioteca (a direção completa mostra os nomes, não só os códigos)
+  const nomesBib = new Map<string, string>(([banco, motions, presets, transicoes, sonsBib] as unknown as (Item[] | undefined)[]).flatMap((l) => (l ?? []).map((x): [string, string] => [x.codigo, x.nome])))
+  const nomeDe = (cod: string) => nomesBib.get(cod) ?? nomesBib.get(cod.split('.')[0])
   const iniDe = Object.fromEntries(d.palavras.map((w) => [w.id, w.ini]))
   const ajustesLeg = d.legenda?.ajustes ?? {}
   const pct = (s: number) => `${(s / (duracao || 1)) * 100}%`
@@ -774,27 +789,33 @@ export default function Editor({ slug }: { slug?: string | null }) {
 
   // INSERTS (o desenho do Rodrigo): o vídeo à esquerda | o painel da cena em três colunas; a linha do tempo
   if (etapa === 'inserts') {
-    const colunas: [string, React.ReactNode][] = (() => {
-      if (!atual) return []
-      // a disposição troca daqui também (não só na Direção): numa cena só com o ator, escolher uma com insert abre as opções
-      // os sons de apoio da cena (além dos que o preset já toca): ouvir, tirar e pôr um na palavra da agulha
+    // INSERTS em duas abas: Insert (qual mídia, o preset e os controles dele, os sons) e Encaixe (como o ator e o insert
+    // dividem a tela: o conceito à esquerda e os controles dele à direita)
+    const painelCena = (() => {
+      if (!atual) return <p className="sub">Este vídeo ainda não tem cenas: o Claude escreve a direção.</p>
+      const disp = otimista[`d${atual.n}`] ?? atual.disposicao
+      const aj = (atual.encaixe.ajustes ?? {}) as Record<string, unknown>
+      const ator = (aj.ator ?? {}) as Ator
+      const comRecorte = Object.values((d as unknown as { fontes?: Record<string, { recorte?: string | null }> }).fontes ?? {}).some((f) => f.recorte)
+      const mudarDisp = (v: string) => { setOtimista((o) => ({ ...o, [`d${atual.n}`]: v })); cmd(['cena', atual.n, 'disposicao', v]) }
+      const gravarAtor = (x: Ator) => cmd(['cena', atual.n, 'ajuste', 'ator', JSON.stringify(x)])
+      const temInsert = !!disps[disp]?.aceita?.length
+
+      // ---- os sons de apoio da cena (além dos que o preset já toca): ouvir, tirar e pôr um na palavra da agulha
       const somBib = (sonsBib ?? []) as unknown as { codigo: string; nome: string; familia?: string; url?: string }[]
       const urlSom = Object.fromEntries(somBib.map((x) => [x.codigo, x.url]))
       const textoDe = Object.fromEntries(d.palavras.map((w) => [w.id, w.texto]))
       const naCena = agora && agora.ini >= atual.ini - 0.01 && agora.ini < atual.fim
       const ondeSom = naCena ? agora!.id : atual.palavras[0]
-      const doPreset = (() => {
-        if (['insert-tela-cheia', 'canto', 'caixa'].includes(atual.disposicao) && ehTelaCheia(atual as unknown as CenaApi)) return []
-        const pad = atual.encaixe_linha?.padrao ?? ''
-        const cod = atual.encaixe.preset ?? pad
-        const r = ((presets ?? []) as unknown as Preset[]).find((x) => x.codigo === cod)?.receita
-        return [...new Set(((r as { sons?: { momento: string }[] } | undefined)?.sons ?? []).map((x) => x.momento))]
-      })()
+      const cheiaMidia = ['insert-tela-cheia', 'canto', 'caixa'].includes(disp) && !(atual.opcoes?.[atual.escolhida] as { motion?: string } | undefined)?.motion && (atual.opcoes_info?.[atual.escolhida]?.midias?.length ?? 0) > 0
+      const cheio = cheiaMidia && (otimista[`c${atual.n}`] ? otimista[`c${atual.n}`] === 'cheio' : ehTelaCheia(atual as unknown as CenaApi))
+      const pad = atual.encaixe_linha?.padrao ?? ''
+      const porCod = new Map(((presets ?? []) as unknown as Preset[]).map((x) => [x.codigo, x]))
+      const doPreset = cheio ? [] : [...new Set(((porCod.get(atual.encaixe.preset ?? pad)?.receita as { sons?: { momento: string }[] } | undefined)?.sons ?? []).map((x) => x.momento))]
       const familias = [...new Set(somBib.map((x) => x.familia || 'Outros'))]
       const blocoSons = (
         <div className="bloco sons-cena">
-          <label className="rotulo">Sons</label>
-          {doPreset.length > 0 && <p className="sub">O preset já toca os seus ({doPreset.join(', ')}).</p>}
+          <label className="rotulo">Sons{doPreset.length > 0 && <small> · o preset já toca os seus ({doPreset.join(', ')})</small>}</label>
           <div className="sons-lista">
             {atual.enriquecimento.sons.map((x, k) => (
               <span key={k} className="som-chip">
@@ -823,34 +844,29 @@ export default function Editor({ slug }: { slug?: string | null }) {
           )}
         </div>
       )
-      const pilulaDisp = pilulas('', Object.values(disps).map((x) => [x.id, x.nome]), otimista[`d${atual.n}`] ?? atual.disposicao, (v) => { setOtimista((o) => ({ ...o, [`d${atual.n}`]: v })); cmd(['cena', atual.n, 'disposicao', v]) })
-      if (!disps[atual.efetiva?.disposicao ?? atual.disposicao]?.aceita?.length) return [['Opções', <p className="sub">Esta cena é só o ator. Escolha ao lado uma disposição com insert e depois a mídia (do banco ou pelo Claude).</p>], ['Encaixe', <>{pilulaDisp}{blocoSons}</>]]
-      const ctl = controlesDoAtor(atual.disposicao)
-      const ator = ((atual.encaixe.ajustes ?? {}).ator ?? {}) as Ator
-      const cheiaMidia = ['insert-tela-cheia', 'canto', 'caixa'].includes(otimista[`d${atual.n}`] ?? atual.disposicao) && !(atual.opcoes?.[atual.escolhida] as { motion?: string } | undefined)?.motion && (atual.opcoes_info?.[atual.escolhida]?.midias?.length ?? 0) > 0
-      const cheio = otimista[`c${atual.n}`] ? otimista[`c${atual.n}`] === 'cheio' : ehTelaCheia(atual as unknown as CenaApi)
-      const permitidos = atual.encaixe_linha?.permitidos ?? []
-      const presetV = atual.encaixe.preset ?? 'padrao'
-      return [
-        ['Opções', <>{atual.opcoes.length ? (
-          <div className="opcoes">
-            {atual.opcoes.map((o, i) => {
-              const info = atual.opcoes_info?.[i]
-              const mini = info?.midias[0]?.miniatura
-              return (
-                <button key={i} className={`opcao${atual.escolhida === i ? ' ativa' : ''}`} disabled={travado}
-                  title={info?.midias.map((m) => `${m.codigo} · ${m.nome}`).join('\n') || info?.motion?.nome || o.aparece || ''}
-                  onClick={() => atual.escolhida !== i && cmd(['cena', atual.n, 'opcao', i + 1])}>
-                  <span className="miniatura">
-                    {mini ? <img src={mini} alt="" /> : <span className={`diagrama ${DIAGRAMA[o.disposicao ?? atual.disposicao] ?? 'dcheia'}`}><i /><i /><i /></span>}
-                  </span>
-                  <span className="rot">{i === 0 ? 'Recomendada' : `Alternativa ${i}`}</span>
-                  <span className="cods">{info?.midias.map((m) => <Cod key={m.codigo} c={m.codigo} nome={m.nome} />)}{info?.motion && <Cod c={info.motion.codigo} nome={info.motion.nome} />}</span>
-                </button>
-              )
-            })}
-          </div>
-        ) : <p className="sub">Esperando a mídia.</p>}
+
+      // ---- aba Insert
+      const opcoes = (
+        <>
+          {atual.opcoes.length ? (
+            <div className="opcoes">
+              {atual.opcoes.map((o, i) => {
+                const info = atual.opcoes_info?.[i]
+                const mini = info?.midias[0]?.miniatura
+                return (
+                  <button key={i} className={`opcao${atual.escolhida === i ? ' ativa' : ''}`} disabled={travado}
+                    title={info?.midias.map((m) => `${m.codigo} · ${m.nome}`).join('\n') || info?.motion?.nome || o.aparece || ''}
+                    onClick={() => atual.escolhida !== i && cmd(['cena', atual.n, 'opcao', i + 1])}>
+                    <span className="miniatura">
+                      {mini ? <img src={mini} alt="" /> : <span className={`diagrama ${DIAGRAMA[o.disposicao ?? atual.disposicao] ?? 'dcheia'}`}><i /><i /><i /></span>}
+                    </span>
+                    <span className="rot">{i === 0 ? 'Recomendada' : `Alternativa ${i}`}</span>
+                    <span className="cods">{info?.midias.map((m) => <Cod key={m.codigo} c={m.codigo} nome={m.nome} />)}{info?.motion && <Cod c={info.motion.codigo} nome={info.motion.nome} />}</span>
+                  </button>
+                )
+              })}
+            </div>
+          ) : <p className="sub">Esperando a mídia.</p>}
           <button className="btn-claro escolher-banco" disabled={travado} onClick={() => setDoBanco('')}><Icone nome="mais" />Escolher do banco</button>
           {doBanco != null && <MarcarDoBanco titulo={`Opções da cena ${atual.n}`} acao="Usar" banco={banco ?? []} motions={(motions ?? []) as unknown as Marcavel[]}
             onFim={async (cods) => {
@@ -861,48 +877,132 @@ export default function Editor({ slug }: { slug?: string | null }) {
               for (const c of cods) await pj.comando(['cena', atual.n, 'opcao', `+${c}`])
               await pj.comando(['cena', atual.n, 'opcao', k])
             }} />}
-        </>],
-        ['Encaixe', <>
-          {pilulaDisp}
-          {/* o insert no quadro todo (tela cheia, Caixa, Canto) com mídia: em card (o preset) ou cheio (a mídia no quadro todo); sem escolha, a em pé vai cheia */}
-          {cheiaMidia && pilulas('', [['card', 'Card'], ['cheio', 'Tela cheia']], cheio ? 'cheio' : 'card', (v) => { setOtimista((o) => ({ ...o, [`c${atual.n}`]: v })); cmd(['cena', atual.n, 'ajuste', 'cheio', v === 'cheio' ? 'true' : 'false']) })}
-          {permitidos.length > 0 && !(cheiaMidia && cheio) && (() => {
-            // os presets com a prévia (a ref parada; o mock anima ao passar o mouse), como na página Presets
-            const pad = atual.encaixe_linha?.padrao ?? ''
-            const escolhido = otimista[`p${atual.n}`] ?? (presetV === 'padrao' ? pad : presetV)
-            const porCod = new Map(((presets ?? []) as unknown as Preset[]).map((x) => [x.codigo, x]))
-            const atorP = atual.disposicao === 'dividida-50-50' ? 0.5 : atual.disposicao === 'dividida-70-30' ? 0.3 : 0
-            return (
-              <div className="bloco">
-                <label className="rotulo">Preset</label>
-                <div className="presets-cena">
-                  {[pad, ...permitidos.filter((c) => c !== pad)].filter(Boolean).map((c) => (
-                    <button key={c} disabled={travado} onClick={() => { if (c === escolhido) return; setOtimista((o) => ({ ...o, [`p${atual.n}`]: c })); cmd(['cena', atual.n, 'preset', c === pad ? 'padrao' : c]) }}>
-                      <CartaoPreset p={porCod.get(c)} codigo={c} padrao={c === escolhido} ator={atorP} />
-                      {c === pad && <span className="selo-padrao">padrão</span>}
-                    </button>
-                  ))}
-                </div>
+        </>
+      )
+      const permitidos = atual.encaixe_linha?.permitidos ?? []
+      const presetV = atual.encaixe.preset ?? 'padrao'
+      const escolhido = otimista[`p${atual.n}`] ?? (presetV === 'padrao' ? pad : presetV)
+      const atorP = disp.startsWith('dividida') ? 1 - (numero(aj.proporcao) ?? (disp === 'dividida-70-30' ? 0.7 : 0.5)) : 0
+      const mexido = ['zoom', 'x', 'y'].some((k) => aj[k] != null)
+      const ladoInsert = (
+        <>
+          {/* o insert no quadro todo (tela cheia, Caixa, Canto) com mídia: em card (o preset) ou cheio; sem escolha, a em pé vai cheia */}
+          {cheiaMidia && pilulas('Mostrar', [['card', 'Em card (preset)'], ['cheio', 'Tela cheia']], cheio ? 'cheio' : 'card', (v) => { setOtimista((o) => ({ ...o, [`c${atual.n}`]: v })); cmd(['cena', atual.n, 'ajuste', 'cheio', v === 'cheio' ? 'true' : 'false']) })}
+          {permitidos.length > 0 && !cheio && (
+            <div className="bloco">
+              <label className="rotulo">Preset<small> · {porCod.get(escolhido)?.nome ?? escolhido} · {permitidos.length} para esta disposição</small></label>
+              <div className="presets-cena presets-faixa">
+                {[pad, ...permitidos.filter((c) => c !== pad)].filter(Boolean).map((c) => (
+                  <button key={c} disabled={travado} onClick={() => { if (c === escolhido) return; setOtimista((o) => ({ ...o, [`p${atual.n}`]: c })); cmd(['cena', atual.n, 'preset', c === pad ? 'padrao' : c]) }}>
+                    <CartaoPreset p={porCod.get(c)} codigo={c} padrao={c === escolhido} ator={atorP} />
+                    {c === pad && <span className="selo-padrao">padrão</span>}
+                  </button>
+                ))}
               </div>
-            )
-          })()}
-          {ctl && sliderAtor(`pos-${atual.n}`, 'Posição do ator', ctl.pos, ator, atual.n, ['Mais baixo', 'Mais alto'])}
-          {ctl && sliderAtor(`tam-${atual.n}`, 'Tamanho do ator', ctl.tam, ator, atual.n, ['Menor', 'Maior'])}
-          {ctl && Object.keys(ator).length > 0 && <button className="btn-claro" disabled={travado} onClick={() => cmd(['cena', atual.n, 'ajuste', 'ator', '-'])}>Voltar ao enquadramento automático</button>}
+            </div>
+          )}
+          {temInsert && (
+            <div className="controles">
+              <span className="controles-titulo">Ajuste do insert{mexido && <button className="link" disabled={travado} onClick={async () => { for (const k of ['zoom', 'x', 'y']) if (aj[k] != null) await pj.comando(['cena', atual.n, 'ajuste', k, '-']) }}>voltar ao do preset</button>}</span>
+              {deslizar(`izoom-${atual.n}`, 'Zoom', { min: 0.6, max: 1.8, passo: 0.01, de: numero(aj.zoom) ?? 1, gravar: (v) => cmd(['cena', atual.n, 'ajuste', 'zoom', v.toFixed(3)]), mostrar: (v) => `${Math.round(v * 100)}%` })}
+              <div className="duas-lado">
+                {deslizar(`ix-${atual.n}`, 'Posição X', { min: -40, max: 40, passo: 0.5, de: numero(aj.x) ?? 0, gravar: (v) => cmd(['cena', atual.n, 'ajuste', 'x', v.toFixed(1)]), mostrar: (v) => `${v > 0 ? '+' : ''}${Math.round(v)}%` })}
+                {deslizar(`iy-${atual.n}`, 'Posição Y', { min: -40, max: 40, passo: 0.5, de: numero(aj.y) ?? 0, gravar: (v) => cmd(['cena', atual.n, 'ajuste', 'y', v.toFixed(1)]), mostrar: (v) => `${v > 0 ? '+' : ''}${Math.round(v)}%` })}
+              </div>
+            </div>
+          )}
           {blocoSons}
-        </>],
-      ]
+        </>
+      )
+
+      // ---- aba Encaixe: os conceitos e os controles do escolhido
+      const conceito = CONCEITOS.find((k) => k.disps.includes(disp)) ?? CONCEITOS[0]
+      const conceitos = (
+        <div className="conceitos">
+          {CONCEITOS.filter((k) => k.disps.some((x) => disps[x])).map((k) => (
+            <button key={k.id} className={`conceito${k.id === conceito.id ? ' ativo' : ''}`} disabled={travado} onClick={() => k.id !== conceito.id && mudarDisp(k.padrao)}>
+              <i className={`mini-conceito m-${k.id}`}><b /><b /></i>
+              <span>{k.nome}</span>
+            </button>
+          ))}
+        </div>
+      )
+      const ctl = controlesDoAtor(disp)
+      const voltarAtor = ctl && Object.keys(ator).length > 0 && <button className="btn-claro" disabled={travado} onClick={() => cmd(['cena', atual.n, 'ajuste', 'ator', '-'])}>Voltar ao enquadramento automático</button>
+      const semRecorte = <p className="sub">A cabeça saindo pede o recorte do ator, que ainda não existe neste vídeo.</p>
+      const ladoEncaixe = (() => {
+        if (conceito.id === 'dividida') {
+          const prop = numero(aj.proporcao) ?? (disp === 'dividida-70-30' ? 0.7 : 0.5)
+          return <>
+            {deslizar(`prop-${atual.n}`, 'O insert ocupa', {
+              min: 0.4, max: 0.75, passo: 0.01, de: prop, mostrar: (v) => `${Math.round(v * 100)}% da altura`,
+              // a proporção é livre; a disposição (e os presets dela) segue a mais perto: 50/50 até 60%, 70/30 dali em diante
+              gravar: async (v) => { if (travado) return; const alvo = v >= 0.6 ? 'dividida-70-30' : 'dividida-50-50'; if (alvo !== disp) await pj.comando(['cena', atual.n, 'disposicao', alvo]); await pj.comando(['cena', atual.n, 'ajuste', 'proporcao', v.toFixed(2)]) },
+            }, ['Menos', 'Mais'])}
+            {comRecorte ? pilulas('Cabeça do ator', [['dentro', 'Dentro da área dele'], ['sai', 'Saindo por cima do insert']], ator.cabeca ? 'sai' : 'dentro', (v) => gravarAtor({ ...ator, cabeca: v === 'sai' })) : semRecorte}
+            {ctl && sliderAtor(`tam-${atual.n}`, 'Zoom do ator', ctl.tam, ator, atual.n, ['Menor', 'Maior'])}
+            {ctl && sliderAtor(`pos-${atual.n}`, 'Altura do ator', ctl.pos, ator, atual.n, ['Mais baixo', 'Mais alto'])}
+            {voltarAtor}
+          </>
+        }
+        if (conceito.id === 'sobre') {
+          const modo = disp === 'canto' ? (comRecorte ? 'recortado' : 'canto') : 'caixa'
+          const e = (ator.escala as number | undefined) ?? { caixa: 0.41, recortado: 0.46, canto: 0.34 }[modo]
+          const xs = { esquerda: modo === 'recortado' ? e / 2 - 0.02 : e / 2 + 0.04, meio: 0.5, direita: modo === 'recortado' ? 1 - e / 2 + 0.02 : 1 - e / 2 - 0.04 }
+          const x = (ator.x as number | undefined) ?? (modo === 'caixa' ? 0.5 : xs.direita)
+          const lado = x < 0.4 ? 'esquerda' : x > 0.6 ? 'direita' : 'meio'
+          return <>
+            {pilulas('Ator', [['caixa', 'Numa caixa'], ['canto', comRecorte ? 'Recortado' : 'No canto']], disp, mudarDisp)}
+            {pilulas('Lado', [['esquerda', 'Esquerda'], ['meio', 'Meio'], ['direita', 'Direita']], lado, (v) => gravarAtor({ ...ator, x: +xs[v as keyof typeof xs].toFixed(3) }))}
+            {ctl && sliderAtor(`tam-${atual.n}`, 'Tamanho', ctl.tam, ator, atual.n, ['Menor', 'Maior'])}
+            {ctl && sliderAtor(`pos-${atual.n}`, 'Altura', ctl.pos, ator, atual.n, ['Mais baixo', 'Mais alto'])}
+            {disp === 'caixa' && (comRecorte ? pilulas('Cabeça', [['dentro', 'Dentro da caixa'], ['sai', 'Saindo por cima']], ator.cabeca === false ? 'dentro' : 'sai', (v) => gravarAtor({ ...ator, cabeca: v === 'sai' })) : semRecorte)}
+            {voltarAtor}
+          </>
+        }
+        if (conceito.id === 'insert') return cheiaMidia
+          ? pilulas('Mostrar', [['card', 'Em card (preset)'], ['cheio', 'Tela cheia']], cheio ? 'cheio' : 'card', (v) => { setOtimista((o) => ({ ...o, [`c${atual.n}`]: v })); cmd(['cena', atual.n, 'ajuste', 'cheio', v === 'cheio' ? 'true' : 'false']) })
+          : <p className="sub">Sem o ator: a mídia ou o motion na tela toda.</p>
+        if (conceito.id === 'comentario') return <p className="sub">O card do comentário de um seguidor em cima, o ator embaixo.</p>
+        return <p className="sub">O ator na tela toda, sem insert. Escolha outro conceito ao lado para pôr um insert nesta cena.</p>
+      })()
+
+      return (
+        <>
+          <header className="ins-topo">
+            <span className="seg-abas" role="tablist">
+              {([['insert', 'Insert'], ['encaixe', 'Encaixe']] as const).map(([k, r]) => (
+                <button key={k} role="tab" className={abaIns === k ? 'ativo' : ''} onClick={() => { setAbaIns(k); localStorage.setItem('inserts.aba', k) }}>{r}</button>
+              ))}
+            </span>
+            <span className="meta">Cena {atual.n} · {nomeDisp(disp)}{numero(aj.proporcao) ? ` ${Math.round(numero(aj.proporcao)! * 100)}%` : ''}</span>
+            <span className="setas">
+              <button title="Cena anterior (⇧←)" onClick={() => vivo.current.passo(-1, true)}><Icone nome="seta" className="esq" /></button>
+              <button title="Próxima cena (⇧→)" onClick={() => vivo.current.passo(1, true)}><Icone nome="seta" className="dir" /></button>
+            </span>
+            <span className="estica" />
+            <button className="btn-claro ver-direcao" onClick={() => setVerDirecao(true)}><Icone nome="texto" />Ver direção</button>
+          </header>
+          {abaIns === 'insert'
+            ? <div className="ins-corpo">
+                <div className="ins-esq">{temInsert ? opcoes : <p className="sub">Esta cena é só o ator. <button className="link" onClick={() => { setAbaIns('encaixe'); localStorage.setItem('inserts.aba', 'encaixe') }}>Escolha no Encaixe</button> como o insert entra.</p>}</div>
+                <div className="ins-dir">{temInsert ? ladoInsert : blocoSons}</div>
+              </div>
+            : <div className="ins-corpo">
+                <div className="ins-esq">{conceitos}</div>
+                <div className="ins-dir"><h3 className="titulo-conceito">{conceito.nome}</h3>{ladoEncaixe}</div>
+              </div>}
+        </>
+      )
     })()
     return (
       <div className={`editor e-inserts${layoutIns === 'alto' ? ' alto' : layoutIns === 'solto' ? ' solto' : ''}`}>
         {topo}
         {video}
         <section className="painel p-cena" data-surge>
-          {!atual && <header className="cena-topo"><h2 className="titulo-cena">Inserts</h2><span className="meta">sem cenas ainda</span></header>}
-          <div className="colunas duas">
-            {colunas.map(([rot, corpo]) => <div key={rot} className="coluna"><h3>{rot}</h3><div className="coluna-corpo">{corpo}</div></div>)}
-          </div>
+          {painelCena}
         </section>
+        {verDirecao && <JanelaDirecao cenas={cenas} palavras={d.palavras} t={t} tocando={tocando} atual={atual} nomeDisp={nomeDisp} onIr={ir} nome={nomeDe} onFechar={() => setVerDirecao(false)} />}
         {layoutIns !== 'solto' && <aside className="painel lado" data-surge>{comentarios}</aside>}
         {linhaDoTempo([fComs, fCenas, fFala(), fSons, fTrilha])}
         {layoutIns === 'solto' && <>

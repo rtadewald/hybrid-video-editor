@@ -177,8 +177,11 @@ export function adaptar(dados: ProjetoApi, bib: BibliotecaPrevia): Montagem {
     .filter((c) => c.ini != null && c.fim != null && c.fim > c.ini)
     .map((c) => {
       const disposicao = c.efetiva?.disposicao ?? c.disposicao
-      const d = DISPOSICOES[disposicao] ?? DISPOSICOES['full-ator']
       const aj = c.encaixe?.ajustes ?? {}
+      // a tela dividida na proporção que o criador escolheu (`ajustes.proporcao`: a fração do insert, 0,4 a 0,75)
+      const d0 = DISPOSICOES[disposicao] ?? DISPOSICOES['full-ator']
+      const prop = numero(aj.proporcao)
+      const d: Disposicao = prop && disposicao.startsWith('dividida') ? { ...d0, divisao: metade(Math.min(Math.max(prop, 0.3), 0.8)) } : d0
       const ator = aj.ator && typeof aj.ator === 'object' ? (aj.ator as AjusteAtor) : null
       const ini = c.ini!
       const fim = c.fim!
@@ -190,8 +193,11 @@ export function adaptar(dados: ProjetoApi, bib: BibliotecaPrevia): Montagem {
         d,
         insert: d.divisao || !d.ator ? insertDa(c, d, bib) : null,
         ajuste: { zoom: numero(aj.zoom), x: numero(aj.x), y: numero(aj.y) },
-        // com o recorte do ator pronto: o canto vira só a pessoa (sem o cenário) e, na caixa, a cabeça sai por cima dela
-        ajusteAtor: d.modo ? { ...(ator ?? {}), modo: d.modo === 'canto' && comRecorte ? 'recortado' : d.modo, ...(d.modo === 'caixa' && comRecorte ? { cabeca: true } : {}) } : ator,
+        // com o recorte do ator pronto: o canto vira só a pessoa (sem o cenário); na caixa a cabeça sai por cima dela (a não
+        // ser que o criador a ponha para dentro) e, na tela dividida, sai por cima do insert se ele pedir (`ator.cabeca`)
+        ajusteAtor: d.modo
+          ? { ...(ator ?? {}), modo: d.modo === 'canto' && comRecorte ? 'recortado' : d.modo, cabeca: d.modo === 'caixa' && comRecorte && (ator?.cabeca ?? true) }
+          : ator && { ...ator, cabeca: !!(comRecorte && d.divisao?.modo === 'metade' && ator.cabeca) },
         fala: palavras.filter((w) => w.ini >= ini - 0.01 && w.ini < fim).map((w) => ({ texto: w.texto, ini: +(w.ini - ini).toFixed(3), fim: +(w.fim - ini).toFixed(3) })),
       }
     })

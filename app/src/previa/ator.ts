@@ -20,7 +20,7 @@ type Sequencia = { saidaParaFonte: (s: number) => number }
  *    ombros enquadrados dentro (`escala` = a largura da caixa). */
 export type ModoAtor = 'janela' | 'recortado' | 'canto' | 'caixa'
 /** `topo`: na janela, onde ela começa dentro do quadro do ator (fração; padrão `TOPO_JANELA`): mais baixo, só a cabeça sai. */
-/** `cabeca`: na caixa, com o recorte do ator, o rosto sobe e a cabeça sai por cima dela (a pessoa recortada por cima). */
+/** `cabeca`: com o recorte do ator, a cabeça sai por cima: da caixa, ou do limite da tela dividida (a pessoa recortada por cima). */
 export type AjusteAtor = { modo?: ModoAtor; x?: number; y?: number; escala?: number; dx?: number; dy?: number; zoom?: number; topo?: number; cabeca?: boolean }
 export type Rosto = { cx: number; cy: number; w: number; h: number }
 /** `topo`: na janela, onde ela começa dentro do quadro do ator (fração); `raio`: o raio dos cantos (fração da largura
@@ -90,7 +90,9 @@ export function geometriaDoAtor(d: Divisao | null, aj: AjusteAtor | null | undef
     const m = metadeSemDeslocamento(d, aj, rosto)
     // o ator sempre cobre a área dele: embaixo (de f a 1 na altura) ou, deitado, à direita (de f a 1 na largura)
     const [xMax, yMax] = QUADRO.deitado ? [d.f, 0] : [0, d.f]
-    return { modo: 'metade', s: m.s, tx: limite(m.tx + (aj?.dx ?? 0), 1 - m.s, xMax), ty: limite(m.ty + (aj?.dy ?? 0), 1 - m.s, yMax) }
+    // a cabeça saindo por cima do insert (com o recorte do ator): o ator sobe um quinto da área dele
+    const sobe = aj?.cabeca && !QUADRO.deitado ? 0.2 * (1 - d.f) : 0
+    return { modo: 'metade', s: m.s, tx: limite(m.tx + (aj?.dx ?? 0), 1 - m.s, xMax), ty: limite(m.ty + (aj?.dy ?? 0) - sobe, 1 - m.s, yMax) }
   }
   const modo = aj?.modo ?? 'janela'
   const p = PADRAO_MODO[modo]

@@ -358,27 +358,35 @@ type PropsCenas = {
   cenas: Cena[]; palavras: Palavra[]; comentarios: Comentario[]; duracao: number; t: number; tocando: boolean; atual?: Cena
   nomeDisp: (id: string) => string; travado: boolean
   onIr: (t: number) => void; onInicio: (n: number, palavra: string) => void
+  /** O nome de um código (mídia, motion, preset, transição, som), para o modo Completo. */
+  nome?: (codigo: string) => string | undefined
 }
 
 // O roteiro da direção, no formato do criador: cada cena é "[Disposição: o que aparece]" e, embaixo, "0.1s: “a fala”"
 // (o tempo é o começo da fala no vídeo cortado). No modo Completo, dentro dos colchetes entram também a mídia (ou o
 // motion), o preset, a transição de entrada e os sons. Enquanto toca, a palavra que o ator diz marca-se uma a uma; só o
 // bloco da cena atual recebe o tempo (os outros ficam parados).
-const BlocoRoteiro = memo(function BlocoRoteiro({ c, ws, t, ativa, completo, nomeDisp, onIr, refAtiva }: {
+const BlocoRoteiro = memo(function BlocoRoteiro({ c, ws, t, ativa, completo, nomeDisp, onIr, refAtiva, nome }: {
   c: Cena; ws: Palavra[]; t: number; ativa: boolean; completo: boolean; nomeDisp: (id: string) => string
-  onIr: (t: number) => void; refAtiva?: React.Ref<HTMLDivElement>
+  onIr: (t: number) => void; refAtiva?: React.Ref<HTMLDivElement>; nome?: (codigo: string) => string | undefined
 }) {
   const ef = c.efetiva ?? c
   const op = c.opcoes?.[c.escolhida ?? 0]
   const texto = (id: string) => ws.find((w) => w.id === id)?.texto ?? id
   const extras: [string, string][] = []
   if (completo) {
-    if (op?.midias?.length) extras.push(['Mídia usada', op.midias.join(', ')])
-    else if (op?.motion) extras.push(['Motion usado', op.motion + (op.campos && Object.keys(op.campos).length ? ` (${Object.entries(op.campos).map(([k, v]) => `${k}: ${v}`).join(', ')})` : '')])
+    const nm = (cod: string) => { const n = nome?.(cod); return n ? `${n} (${cod})` : cod }
+    const aj = ((c.encaixe as { ajustes?: Record<string, unknown> } | undefined)?.ajustes ?? {})
+    if (op?.midias?.length) extras.push(['Mídia usada', op.midias.map(nm).join(', ')])
+    else if (op?.motion) extras.push(['Motion usado', nm(op.motion) + (op.campos && Object.keys(op.campos).length ? ` (${Object.entries(op.campos).map(([k, v]) => `${k}: ${v}`).join(', ')})` : '')])
     else if (ef.disposicao !== 'full-ator') extras.push(['Mídia usada', 'nenhuma'])
-    if (c.encaixe?.preset) extras.push(['Preset', c.encaixe.preset])
-    if (c.enriquecimento?.entrada) extras.push(['Transição de entrada', c.enriquecimento.entrada])
-    for (const s of c.enriquecimento?.sons ?? []) extras.push(['Som', `${s.som} em “${texto(s.palavra)}”`])
+    if (typeof aj.cheio === 'boolean') extras.push(['Mostrar', aj.cheio ? 'tela cheia' : 'em card'])
+    if (typeof aj.proporcao === 'number') extras.push(['O insert ocupa', `${Math.round(aj.proporcao * 100)}%`])
+    const pad = (c as { encaixe_linha?: { padrao?: string } }).encaixe_linha?.padrao
+    if (op?.midias?.length && aj.cheio !== true && (c.encaixe?.preset || pad)) extras.push(['Preset', c.encaixe?.preset ? nm(c.encaixe.preset) : `${nm(pad!)}, o padrão`])
+    if (c.enriquecimento?.entrada) extras.push(['Transição de entrada', nm(c.enriquecimento.entrada)])
+    for (const s of c.enriquecimento?.sons ?? []) extras.push(['Som', `${nm(s.som)} em “${texto(s.palavra)}”`])
+    extras.push(['Duração', `${(c.fim - c.ini).toFixed(1).replace('.', ',')} s`])
   }
   return (
     <div ref={refAtiva} className={`rd-bloco${ativa ? ' ativa' : ''}${t >= c.fim ? ' passou' : ''}`} onClick={() => onIr(c.ini + 0.001)}>
@@ -411,8 +419,48 @@ function RoteiroCenas(p: PropsCenas & { completo: boolean }) {
       {p.cenas.map((c, i) => {
         const at = c.n === n
         const tc = at ? p.t : p.t >= c.fim ? Infinity : -1
-        return <BlocoRoteiro key={c.n} c={c} ws={porCena[i]} t={tc} ativa={at} completo={p.completo} nomeDisp={p.nomeDisp} onIr={p.onIr} refAtiva={at ? ativa : undefined} />
+        return <BlocoRoteiro key={c.n} c={c} ws={porCena[i]} t={tc} ativa={at} completo={p.completo} nomeDisp={p.nomeDisp} onIr={p.onIr} refAtiva={at ? ativa : undefined} nome={p.nome} />
       })}
+    </div>
+  )
+}
+
+/** A direção do vídeo numa janela (o botão "Ver direção" do Inserts): só a direção, ou completa (a mídia, o preset, os
+ *  sons, a entrada e quanto dura cada cena). Clicar numa cena leva a agulha para ela. */
+export function JanelaDirecao(p: Pick<PropsCenas, 'cenas' | 'palavras' | 't' | 'tocando' | 'atual' | 'nomeDisp' | 'onIr' | 'nome'> & { onFechar: () => void }) {
+  const [completo, setCompleto] = useState(() => localStorage.getItem('direcao.janela') !== 'roteiro')
+  const [copiado, setCopiado] = useState(false)
+  const { onFechar } = p
+  useEffect(() => {
+    const esc = (e: KeyboardEvent) => { if (e.key === 'Escape') { e.stopPropagation(); onFechar() } }
+    addEventListener('keydown', esc, true)
+    return () => removeEventListener('keydown', esc, true)
+  }, [onFechar])
+  const modo = (c: boolean) => { setCompleto(c); localStorage.setItem('direcao.janela', c ? 'completo' : 'roteiro') }
+  // o texto no formato do criador, para colar no chat
+  const copiar = () => {
+    const txt = p.cenas.map((c) => {
+      const ef = c.efetiva ?? c
+      const ws = p.palavras.filter((w) => w.ini >= c.ini - 1e-4 && w.ini < c.fim - 1e-4)
+      return `[${p.nomeDisp(ef.disposicao)}${ef.aparece ? `: ${ef.aparece}` : ''}]\n${(ws[0]?.ini ?? c.ini).toFixed(1)}s: “${ws.map((w) => w.texto).join(' ')}”`
+    }).join('\n\n')
+    navigator.clipboard?.writeText(txt); setCopiado(true); setTimeout(() => setCopiado(false), 1400)
+  }
+  return (
+    <div className="modal-fundo" onClick={onFechar}>
+      <div className="modal painel janela-direcao" onClick={(e) => e.stopPropagation()}>
+        <header>
+          <h2>Direção</h2>
+          <span className="seg-abas">
+            <button className={completo ? '' : 'ativo'} onClick={() => modo(false)}>Só a direção</button>
+            <button className={completo ? 'ativo' : ''} onClick={() => modo(true)}>Completa</button>
+          </span>
+          <span className="estica" />
+          <button className="btn-claro" onClick={copiar}>{copiado ? 'Copiado ✓' : 'Copiar'}</button>
+          <button className="icone-btn sem-fundo" title="Fechar (Esc)" onClick={onFechar}><Icone nome="fechar" /></button>
+        </header>
+        <RoteiroCenas {...p} comentarios={[]} duracao={0} travado onInicio={() => {}} completo={completo} onIr={(t) => p.onIr(t)} />
+      </div>
     </div>
   )
 }
