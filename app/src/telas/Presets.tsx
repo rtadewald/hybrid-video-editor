@@ -135,10 +135,12 @@ export default function Presets() {
   )
 }
 
-export function CartaoPreset({ p, codigo, padrao, fora, acoes, ator }: { p?: Preset; codigo: string; padrao?: boolean; fora?: boolean; acoes?: ReactNode; ator: number }) {
+export function CartaoPreset({ p: p0, codigo, padrao, fora, acoes, ator, soMock }: { p?: Preset; codigo: string; padrao?: boolean; fora?: boolean; acoes?: ReactNode; ator: number; soMock?: boolean }) {
   // a ref (o trecho do vídeo de onde o preset saiu) parada no quadro do meio; ao passar o mouse, o mock da receita
-  // anima por cima, do começo. Sem ref, o mock fica à vista e só anima no mouse.
+  // anima por cima, do começo. Sem ref, o mock fica à vista e só anima no mouse. `soMock` (o encaixe do Editor): sempre
+  // o mock, a ref fica para a página Presets
   const [sobre, setSobre] = useState(false)
+  const p = soMock && p0 ? { ...p0, previa: undefined } : p0
   return (
     <div className={`preset${padrao ? ' padrao' : ''}${fora ? ' fora' : ''}${sobre ? ' sobre' : ''}`} title={p?.descricao} onMouseEnter={() => setSobre(true)} onMouseLeave={() => setSobre(false)}>
       <div className="quadro-preset">

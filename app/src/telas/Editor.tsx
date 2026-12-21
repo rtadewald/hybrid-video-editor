@@ -121,7 +121,7 @@ function controlesDoAtor(disp: string) {
   return null
 }
 
-export default function Editor({ slug }: { slug?: string | null }) {
+export default function Editor({ slug, ativo = true }: { slug?: string | null; ativo?: boolean }) {
   const pj = useProjeto(slug ?? null)
   const catalogo = useApi<Catalogo>('catalogo').dados
   const banco = useApi<Midia[]>('banco').dados
@@ -141,6 +141,10 @@ export default function Editor({ slug }: { slug?: string | null }) {
   const agulhaSalva = useRef(t)
   useEffect(() => { if (slug && Math.abs(t - agulhaSalva.current) >= 0.25) { agulhaSalva.current = t; localStorage.setItem(`agulha.${slug}`, t.toFixed(2)) } }, [t, slug])
   const [tocando, setTocando] = useState(false)
+  // escondido (outra página à vista): para de tocar e não ouve o teclado
+  const ativoVivo = useRef(ativo)
+  ativoVivo.current = ativo
+  useEffect(() => { if (!ativo) setTocando(false) }, [ativo])
   const [vel, setVel] = useState(1)
   // a linha do tempo com zoom: em vídeo longo, ajustar à largura apertava 500 cenas em 1.800 px; o padrão é no mínimo
   // 8 px por segundo, com rolagem lateral que acompanha a agulha (− e + mudam, ⤢ ajusta à largura)
@@ -187,7 +191,7 @@ export default function Editor({ slug }: { slug?: string | null }) {
   const [verMidia, setVerMidia] = useState<string | null>(null)
   const [escolherSom, setEscolherSom] = useState(false)
   const [verDirecao, setVerDirecao] = useState(false)
-  useEffect(() => { setOtimista({}) }, [pj.dados])
+  useEffect(() => { setOtimista({}) }, [pj.dados, pj.lido])
   useEffect(() => {
     if (!verAtalhos) return
     const esc = (e: KeyboardEvent) => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); setVerAtalhos(false) } }
@@ -334,6 +338,7 @@ export default function Editor({ slug }: { slug?: string | null }) {
   }
   useEffect(() => {
     const tecla = (e: KeyboardEvent) => {
+      if (!ativoVivo.current) return
       if ((e.metaKey || e.ctrlKey) && !e.altKey && !e.shiftKey && /^[1-9]$/.test(e.key)) { e.preventDefault(); vivo.current.etapa(+e.key - 1); return }
       if (emCampo(e.target, e.key)) { if (e.key === 'Escape') (e.target as HTMLElement).blur(); return }
       if (e.key === 'Escape') { vivo.current.esc(); return }
@@ -987,7 +992,7 @@ export default function Editor({ slug }: { slug?: string | null }) {
                 if (c === escolhido) return
                 setOtimista((o) => ({ ...o, [`p${atual.n}`]: c })); await pj.comando(['cena', atual.n, 'preset', c === pad ? 'padrao' : c])
               }}>
-                <CartaoPreset p={porCod.get(c)} codigo={c} padrao={!cheio && c === escolhido} ator={atorP} />
+                <CartaoPreset p={porCod.get(c)} codigo={c} padrao={!cheio && c === escolhido} ator={atorP} soMock />
                 {c === pad && <span className="selo-padrao">padrão</span>}
               </button>
             ))}

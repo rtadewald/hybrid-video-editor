@@ -1,6 +1,6 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { memo, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import Icone from './Icone'
-import Editor from './telas/Editor'
+import EditorTela from './telas/Editor'
 import Projetos from './telas/Projetos'
 import Banco from './telas/Banco'
 import Presets from './telas/Presets'
@@ -33,6 +33,8 @@ type Resumo = { slug: string; nome: string }
 // os projetos abertos ficam no navegador (localStorage), como no 18
 const lerAbertos = (chave = 'abertos'): string[] => { try { return [...new Set<string>(JSON.parse(localStorage.getItem(chave) ?? '[]'))] } catch { return [] } }
 
+// o Editor só se redesenha pelo que é dele (o projeto, o tempo): a lateral mudando não o arrasta junto
+const Editor = memo(EditorTela)
 const BIBLIOTECAS: Record<string, () => React.JSX.Element> = { projetos: Projetos, banco: Banco, presets: Presets, motions: Motions, transicoes: Transicoes, sons: Sons, calibragem: Calibragem, referencias: Referencias, lixeira: Lixeira }
 
 // A rota: #<tela>, ou #editor/<slug> para abrir um projeto.
@@ -168,7 +170,10 @@ export default function App() {
         </span>
       </nav>
       <div className="pagina" ref={pagina}>
-        {tela === 'editor' ? <Editor key={slug ?? 'nenhum'} slug={slug} /> : (() => { const Tela = BIBLIOTECAS[tela]; return <Tela key={tela} /> })()}
+        {/* o Editor fica montado (escondido) enquanto se vê outra página: voltar ao projeto é na hora, sem buscar e montar
+            de novo uma VSL de 500 cenas; um projeto por vez (abrir outro troca) */}
+        {slug && <div style={{ display: tela === 'editor' ? 'contents' : 'none' }}><Editor key={slug} slug={slug} ativo={tela === 'editor'} /></div>}
+        {tela === 'editor' ? !slug && <Editor slug={null} ativo /> : (() => { const Tela = BIBLIOTECAS[tela]; return <Tela key={tela} /> })()}
       </div>
     </div>
   )

@@ -42,16 +42,18 @@ const PADRAO_MODO: Record<ModoAtor, { x: number; y: number; escala: number }> = 
 const CAIXA = { rosto: 0.5, olhos: 0.45, olhosCabeca: 0.14, raio: 0.09 }
 const TOPO_JANELA = (0.72 - 0.45) / 0.55 // a janela começa a 49% do ator encolhido
 const RAIO = 0.07
-const REGRA = { olhos: 0.4, folga: 0.06, rosto: 0.3, zoomMax: 1.6 }
+const REGRA = { olhos: 0.4, folga: 0.06, zoomMax: 1.6 }
 /** O zoom manual da tela dividida, um fator sobre o automático (igual em `inserts._LIMITES_ATOR`). */
 export const ZOOM = { min: 1 / REGRA.zoomMax, max: REGRA.zoomMax }
 const limite = (v: number, a: number, b: number) => Math.min(Math.max(v, a), b)
 
-/** O enquadramento automático da tela dividida: o ator cobre a área de baixo (de `f` a 1) e o rosto fica bem posto. */
+/** O enquadramento automático da tela dividida: o ator cobre a área de baixo (de `f` a 1) no tamanho em que foi gravado
+ *  (sem ampliar: a cabeça, os ombros e o peito, como num Reel dividido), só deslocado para o rosto ficar bem posto. O
+ *  zoom é do criador (o "Zoom no ator"). */
 function enquadrar(f: number, r: Rosto | null): { s: number; tx: number; ty: number } {
   if (!r || r.h <= 0) return { s: 1, tx: 0, ty: f / 2 } // sem rosto medido: como antes (o ator desce metade do insert)
   const area = 1 - f
-  const s = limite((REGRA.rosto * area) / r.h, 1, REGRA.zoomMax)
+  const s = 1
   const olhos = r.cy - 0.15 * r.h // os olhos, um pouco acima do centro da caixa do rosto
   const tx = limite(0.5 - s * r.cx, 1 - s, 0)
   let ty = f + REGRA.olhos * area - s * olhos

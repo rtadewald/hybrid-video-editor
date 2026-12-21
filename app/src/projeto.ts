@@ -57,8 +57,15 @@ export function ouvirEventos(f: Ouvinte) {
   return () => { ouvintes.delete(f) }
 }
 
+// o último projeto lido de cada slug (e o texto dele): abrir de novo mostra na hora, e a resposta igual à de antes (o aviso
+// de um arquivo que não mudou o que se vê, a ação recusada) não redesenha o Editor
+const lidos = new Map<string, { texto: string; dados: Dados }>()
+
 export function useProjeto(slug: string | null) {
-  const [dados, setDados] = useState<Dados | null>(null)
+  const [dados, setDados] = useState<Dados | null>(() => (slug && lidos.get(slug)?.dados) || null)
+  // conta as leituras pedidas por uma ação (mesmo as que voltam iguais): o Editor limpa o que mostrou antes da resposta
+  const [lido, setLido] = useState(0)
+  const depoisDeAcao = useRef(false)
   const [erro, setErro] = useState<string | null>(null)
   // um pedido por vez: o fim de uma ação e o evento do arquivo pedem o projeto quase juntos; o segundo pedido só marca
   // que falta recarregar, e sai um só depois do que está em voo (numa VSL longa, cada um são 2,6 MB)
@@ -69,21 +76,30 @@ export function useProjeto(slug: string | null) {
     const v = { slug, em: true, falta: false }
     voo.current = v
     // o erro de uma ação fica à vista até a próxima dar certo
-    pedir(`projetos/${encodeURIComponent(slug)}`).then((d) => { if (voo.current === v) setDados(d) }).catch((e) => setErro(String(e.message ?? e)))
+    fetch(`/api/projetos/${encodeURIComponent(slug)}`).then(async (r) => {
+      const texto = await r.text()
+      if (!r.ok) throw new Error((() => { try { return JSON.parse(texto).erro } catch { return null } })() ?? `O servidor respondeu ${r.status}`)
+      if (voo.current !== v) return
+      if (depoisDeAcao.current) { depoisDeAcao.current = false; setLido((n) => n + 1) }
+      if (lidos.get(slug)?.texto === texto) return
+      const d = JSON.parse(texto) as Dados
+      lidos.set(slug, { texto, dados: d })
+      setDados(d)
+    }).catch((e) => setErro(String(e.message ?? e)))
       .finally(() => { v.em = false; if (voo.current === v && v.falta) carregar() })
   }, [slug])
-  useEffect(() => { setDados(null); carregar() }, [carregar])
+  useEffect(() => { setDados((slug && lidos.get(slug)?.dados) || null); carregar() }, [carregar, slug])
   useEffect(() => ouvirEventos((e) => { if (e.slug === slug) carregar() }), [slug, carregar])
   const acao = useCallback(async (f: () => Promise<unknown>) => {
-    try { await f(); setErro(null) } catch (e) { setErro(String((e as Error).message)) } finally { carregar() }
+    try { await f(); setErro(null) } catch (e) { setErro(String((e as Error).message)) } finally { depoisDeAcao.current = true; carregar() }
   }, [carregar])
   const s = encodeURIComponent(slug ?? '')
   return {
-    dados, erro, limparErro: () => setErro(null),
+    dados, lido, erro, limparErro: () => setErro(null),
     comando: (args: (string | number)[]) => acao(() => pedir(`projetos/${s}/comando`, 'POST', { args: args.map(String) })),
     // um comando que pode ser recusado sem virar erro na tela (tentar uma opção, depois a próxima): devolve o motivo ou null
     tentar: (args: (string | number)[]) => pedir(`projetos/${s}/comando`, 'POST', { args: args.map(String) })
-      .then(() => { setErro(null); return null }, (e) => String((e as Error).message)).finally(carregar),
+      .then(() => { setErro(null); return null }, (e) => String((e as Error).message)).finally(() => { depoisDeAcao.current = true; carregar() }),
     mostrarErro: setErro,
     desfazer: () => acao(() => pedir(`projetos/${s}/desfazer`, 'POST')),
     voltarVersao: (n: number) => acao(() => pedir(`projetos/${s}/versoes/${n}/voltar`, 'POST')),
@@ -112,7 +128,16 @@ export function useVivo<T>(caminho: string | null, ms = 3000) {
     if (!caminho) { setDados(null); return }
     let vivo = true
     setDados((cache.get(caminho) as T) ?? null)
-    const ler = () => fetch(`/api/${caminho}`).then((r) => (r.ok ? r.json() : Promise.reject())).then((d) => { cache.set(caminho, d); if (vivo) { setDados(d); setErro(false) } }).catch(() => vivo && setErro(true))
+    // a resposta igual à anterior não vira estado novo: o estado do Claude, lido a cada 3 s na lateral, redesenhava o App
+    // (e o Editor inteiro com ele) toda vez, mesmo parado
+    let antes = ''
+    const ler = () => fetch(`/api/${caminho}`).then((r) => (r.ok ? r.text() : Promise.reject())).then((texto) => {
+      if (vivo) setErro(false)
+      if (texto === antes) return
+      antes = texto
+      const d = JSON.parse(texto)
+      cache.set(caminho, d); if (vivo) setDados(d)
+    }).catch(() => vivo && setErro(true))
     ler()
     const i = setInterval(ler, ms)
     const parar = ouvirEventos(ler)
