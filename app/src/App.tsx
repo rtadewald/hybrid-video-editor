@@ -140,6 +140,16 @@ export default function App() {
                 ))}
               </div>
             ) })()}
+            {id === 'projetos' && recolhida && abertos.length > 0 && (
+              // recolhida: cada projeto aberto numa bolinha com as iniciais (o nome no title), como abas
+              <div className="nav-mini">
+                {abertos.map((s) => (
+                  <a key={s} href={`#editor/${encodeURIComponent(s)}`} title={nome(s)} className={tela === 'editor' && s === slug ? 'ativo' : ''}>
+                    {iniciais(nome(s))}
+                  </a>
+                ))}
+              </div>
+            )}
             {id === 'projetos' && !recolhida && abertos.length > 0 && (
               <div className="nav-abertos">
                 {abertos.map((s) => (
@@ -178,4 +188,11 @@ function useAbertos(colecao: 'calibragem' | 'referencias', chave: string) {
     nome: (id: string) => lista?.find((e) => e.id === id)?.nome ?? id,
     fechar: (id: string) => { setAbertos((a) => a.filter((x) => x !== id)); if (id === atual) location.hash = colecao },
   }
+}
+
+// "VSL FIA 19" → "V19"; "Teste do motor" → "TM": as letras das palavras (sem as curtas) e o número, se houver
+function iniciais(nome: string) {
+  const num = /\d+/.exec(nome)?.[0] ?? ''
+  const letras = nome.split(/\s+/).filter((w) => w.length > 2 && !/^\d/.test(w)).map((w) => w[0].toUpperCase())
+  return (num ? letras.slice(0, 1).join('') + num : letras.slice(0, 2).join('')) || nome.slice(0, 2)
 }

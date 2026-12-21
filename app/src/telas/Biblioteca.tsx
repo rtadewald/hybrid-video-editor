@@ -12,10 +12,11 @@ type Props = {
   busca?: string; onBusca?: (v: string) => void
   topo?: ReactNode            // o que vai ao lado da busca (o seletor 9:16/16:9 dos Presets)
   lado?: ReactNode            // o painel de detalhe à direita
+  esquerda?: ReactNode        // a coluna de filtros à esquerda (a árvore de tags, como no 19)
   children: ReactNode
 }
 
-export default function Biblioteca({ titulo, filtros, busca, onBusca, topo, lado, children }: Props) {
+export default function Biblioteca({ titulo, filtros, busca, onBusca, topo, lado, esquerda, children }: Props) {
   return (
     <div className={`biblioteca${lado ? ' com-lado' : ''}`}>
       <header className="b-topo" data-surge>
@@ -25,7 +26,9 @@ export default function Biblioteca({ titulo, filtros, busca, onBusca, topo, lado
           {onBusca && <label className="busca"><Icone nome="busca" /><input value={busca} onChange={(e) => onBusca(e.target.value)} placeholder={`Buscar em ${titulo.toLowerCase()}…`} /></label>}
         </div>
       </header>
-      <main className="p-conteudo">{children}</main>
+      {esquerda
+        ? <div className="b-meio"><aside className="b-esquerda" data-surge>{esquerda}</aside><main className="p-conteudo">{children}</main></div>
+        : <main className="p-conteudo">{children}</main>}
       {lado}
     </div>
   )
@@ -117,5 +120,31 @@ export function Modal({ midia, onFechar, children }: { midia?: ReactNode; onFech
         <div className="mi-dados p-detalhe">{children}</div>
       </div>
     </div>
+  )
+}
+
+// A árvore de tags (como no 19): as raízes com a contagem e, abaixo da escolhida, os filhos, em todos os níveis
+// ("ferramentas" › "ferramentas/claude" › "ferramentas/claude/code"). Clicar escolhe e abre; clicar de novo fecha.
+export const temTag = (tags: string[] | undefined, t: string) => !t || (tags ?? []).some((x) => x === t || x.startsWith(t + '/'))
+export function ArvoreTags({ itens, tag, onTag, total }: { itens: { tags?: string[] }[]; tag: string; onTag: (t: string) => void; total?: number }) {
+  const n = new Map<string, number>()
+  for (const m of itens) for (const t of new Set((m.tags ?? []).flatMap((t) => t.split('/').map((_, i, p) => p.slice(0, i + 1).join('/'))))) n.set(t, (n.get(t) ?? 0) + 1)
+  const filhos = (pai: string) => [...n].filter(([t]) => (pai ? t.startsWith(pai + '/') && t.split('/').length === pai.split('/').length + 1 : !t.includes('/'))).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
+  const aberto = (t: string) => tag === t || tag.startsWith(t + '/')
+  const nivel = (pai: string, prof: number): ReactNode => filhos(pai).map(([t, k]) => (
+    <div key={t} className="no-tag">
+      <button className={`filtro-tag${tag === t ? ' ativo' : ''}`} style={{ paddingLeft: 12 + prof * 14 }} onClick={() => onTag(tag === t ? pai : t)}>
+        {filhos(t).length > 0 && <i className={`seta-tag${aberto(t) ? ' aberta' : ''}`}>›</i>}
+        <span>{t.slice(pai ? pai.length + 1 : 0)}</span><i className="conta">{k}</i>
+      </button>
+      {aberto(t) && nivel(t, prof + 1)}
+    </div>
+  ))
+  return (
+    <nav className="arvore-tags">
+      <small className="rotulo-tags">Tags</small>
+      <button className={`filtro-tag${tag === '' ? ' ativo' : ''}`} onClick={() => onTag('')}><span>Todas</span><i className="conta">{total ?? itens.length}</i></button>
+      {nivel('', 0)}
+    </nav>
   )
 }

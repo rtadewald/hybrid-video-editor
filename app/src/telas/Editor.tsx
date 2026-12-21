@@ -1,4 +1,4 @@
-import { Cod, casa } from './Biblioteca'
+import { ArvoreTags, Cod, casa, temTag } from './Biblioteca'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import Icone from '../Icone'
@@ -127,6 +127,18 @@ export default function Editor({ slug }: { slug?: string | null }) {
   const [editando, setEditando] = useState<{ id: string; texto: string } | null>(null)
   const [ampliado, setAmpliado] = useState<string | null>(null) // o print (ou vídeo) aberto grande
   const [soltando, setSoltando] = useState(false)
+  const [verAtalhos, setVerAtalhos] = useState(false)
+  const [cheia, setCheia] = useState(false)
+  const [layoutIns, setLayoutIns] = useState<'alto' | 'atual'>(() => (localStorage.getItem('inserts.layout') === 'alto' ? 'alto' : 'atual'))
+  // o clique no encaixe aparece na hora: o valor escolhido vale até o projeto recarregar (numa VSL longa, ~0,5 s)
+  const [otimista, setOtimista] = useState<Record<string, string>>({})
+  useEffect(() => { setOtimista({}) }, [pj.dados])
+  useEffect(() => {
+    if (!verAtalhos) return
+    const esc = (e: KeyboardEvent) => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); setVerAtalhos(false) } }
+    addEventListener('keydown', esc, true)
+    return () => removeEventListener('keydown', esc, true)
+  }, [verAtalhos])
   const [arrobaEm, setArrobaEm] = useState<number | null>(null) // onde o @ foi digitado (o Marcar do banco aberto)
   const [verAplicados, setVerAplicados] = useState(false) // os já aplicados somem, como as versões do 19 fazem
   const [rascunho, setRascunho] = useState<{ chave: string; v: string } | null>(null)
@@ -247,8 +259,9 @@ export default function Editor({ slug }: { slug?: string | null }) {
     dividir: () => { if (etapa === 'direcao' && atual && agora && agora.id !== atual.palavras[0] && agora.ini > atual.ini) cmd(['cena', atual.n, 'dividir', agora.id]) },
     juntar: () => { if (etapa === 'direcao' && atual && atual.n < cenas.length) cmd(['cena', atual.n, 'juntar']) },
     desfazer: () => { if (!travado && d?.historico) pj.desfazer() },
-    telaCheia: () => { const el = quadro.current; if (!el) return; if (document.fullscreenElement) document.exitFullscreen(); else el.requestFullscreen?.().catch(() => {}) },
-    esc: () => { setMenu(null); setCortando(false); if (ampliado) setAmpliado(null); else if (entrada != null || nova.preso) soltar() },
+    // tela cheia do próprio app (o vídeo cobre a janela; F ou Esc sai): o fullscreen do navegador não vale em toda janela
+    telaCheia: () => setCheia((v) => !v),
+    esc: () => { if (cheia) { setCheia(false); return } setMenu(null); setCortando(false); if (ampliado) setAmpliado(null); else if (entrada != null || nova.preso) soltar() },
     // a caixa de comentário: C desliga/religa o tempo (e foca); I marca o começo de um trecho; O o fim (e foca)
     tempoCom: () => alternarTempo(),
     entrada: () => { setNova((n) => ({ ...n, preso: false, geral: false, fim: null })); setEntrada(tVivo.current) },
@@ -308,6 +321,16 @@ export default function Editor({ slug }: { slug?: string | null }) {
       </nav>
       {d && (
         <div className="e-acoes">
+          {etapa === 'inserts' && (
+            // dois arranjos da aba Inserts: o vídeo alto à esquerda, de cima a baixo (o resto ao lado), ou o atual
+            <span className="seg-layout" role="group" aria-label="Arranjo">
+              {([['alto', 'Vídeo alto à esquerda'], ['atual', 'Linha do tempo embaixo de tudo']] as const).map(([k, t]) => (
+                <button key={k} className={layoutIns === k ? 'ativo' : ''} title={t} onClick={() => { setLayoutIns(k); localStorage.setItem('inserts.layout', k) }}>
+                  <i className={`mini-layout ${k}`}><b /><b /><b /></i>
+                </button>
+              ))}
+            </span>
+          )}
           {travado && <span className="travado"><i className="ponto" />Claude editando{d.trava?.detalhe ? ` · ${d.trava.detalhe}` : ''}</span>}
           <button className="icone-btn" title="Desfazer (⌘Z)" disabled={travado || !d.historico} onClick={() => pj.desfazer()}><Icone nome="desfazer" /></button>
           {d.versoes.length > 0 && (
@@ -465,16 +488,21 @@ export default function Editor({ slug }: { slug?: string | null }) {
     <span className="vels">
       {[0.5, 1, 1.5, 2].map((v) => <button key={v} className={vel === v ? 'ativa' : ''} title={`Velocidade ${String(v).replace('.', ',')}×`} onClick={() => setVel(v)}>{String(v).replace('.', ',')}×</button>)}
     </span>
-    <button className="icone-btn sem-fundo" title="Tela cheia (F)" onClick={() => vivo.current.telaCheia()}><Icone nome="cheia" /></button>
   </>
-  const controleVideo = <div className="controle">{transporte}{velocidade}</div>
+  const telaCheia = <button className="icone-btn sem-fundo btn-cheia" title="Tela cheia (F)" onClick={() => vivo.current.telaCheia()}><Icone nome="cheia" /></button>
+  const controleVideo = <div className="controle">{transporte}{velocidade}{telaCheia}</div>
   const video = (
-    <section className="p-video" data-surge>
+    <section className={`p-video${cheia ? ' cheia' : ''}`} data-surge>
       <div className="quadro" ref={quadro}>
         {bibPrevia
           ? <Previa dados={d as unknown as ProjetoApi} biblioteca={bibPrevia}
               t={t} tocando={tocando} velocidade={vel} onTempo={aoTempo} onFim={() => setTocando(false)} />
           : <div className="quadro-vazio">Carregando a prévia…</div>}
+        {/* em cima do vídeo: o play no meio (some tocando, volta ao passar o mouse) e a tela cheia no canto */}
+        <button className={`sobre-tocar${tocando ? ' tocando' : ''}`} aria-label={tocando ? 'Pausar' : 'Tocar'} title="Tocar (Espaço)" onClick={() => vivo.current.alternar()}>
+          {tocando ? <span className="pausa"><i /><i /></span> : <Icone nome="tocar" />}
+        </button>
+        <button className="sobre-cheia" title={cheia ? 'Sair da tela cheia (Esc)' : 'Tela cheia (F)'} onClick={() => vivo.current.telaCheia()}><Icone nome="cheia" /></button>
       </div>
       {!temLinha && controleVideo}
       {pj.erro && <p className="aviso" onClick={pj.limparErro}>{pj.erro}</p>}
@@ -581,14 +609,21 @@ export default function Editor({ slug }: { slug?: string | null }) {
   const linhaDoTempo = (faixas: Faixa[]) => (
     <section className="painel p-tempo" data-surge style={{ '--n': faixas.length } as React.CSSProperties}>
       <div className="linha-barra">
-        <span className="transporte">{transporte}</span>
-        <div className="atalhos">{ATALHOS[etapa].map(([k, a]) => <span key={k}>{a}<kbd>{k}</kbd></span>)}</div>
+        <span className="transporte">{transporte}{velocidade}{telaCheia}</span>
+        <span className="estica" />
+        <button className="btn-atalhos" title="Ver os atalhos" onClick={() => setVerAtalhos(true)}>Atalhos</button>
+        {verAtalhos && createPortal(
+          <div className="janela-fundo" onMouseDown={() => setVerAtalhos(false)}>
+            <div className="janela-atalhos painel" onMouseDown={(e) => e.stopPropagation()}>
+              <header><h2>Atalhos</h2><button className="icone-btn sem-fundo" title="Fechar (Esc)" onClick={() => setVerAtalhos(false)}><Icone nome="fechar" /></button></header>
+              <ul>{ATALHOS[etapa].map(([k, a]) => <li key={k}><span>{a}</span><kbd>{k}</kbd></li>)}</ul>
+            </div>
+          </div>, document.body)}
         <div className="zoom-tempo">
           <button title="Menos zoom" onClick={() => setZoom(Math.max(ajustado, pps / 1.6))}>−</button>
           <button title="Ajustar à largura" className={pps <= ajustado + 1e-6 ? 'ativo' : ''} onClick={() => setZoom(ajustado)}>Inteira</button>
           <button title="Mais zoom" onClick={() => setZoom(Math.min(200, pps * 1.6))}>+</button>
         </div>
-        {velocidade}
       </div>
       <div className="rotulos">{faixas.map(([f]) => <span key={f}>{f}</span>)}</div>
       <div className="pista-rolo" ref={refRolo}>
@@ -731,13 +766,15 @@ export default function Editor({ slug }: { slug?: string | null }) {
   if (etapa === 'inserts') {
     const colunas: [string, React.ReactNode][] = (() => {
       if (!atual) return []
-      if (!disps[atual.efetiva?.disposicao ?? atual.disposicao]?.aceita?.length) return [['Opções', <p className="sub">Esta cena é só o ator. Dê a ela uma disposição com insert na Direção.</p>], ['Encaixe', null]]
+      // a disposição troca daqui também (não só na Direção): numa cena só com o ator, escolher uma com insert abre as opções
+      const pilulaDisp = pilulas('Disposição', Object.values(disps).map((x) => [x.id, x.nome]), otimista[`d${atual.n}`] ?? atual.disposicao, (v) => { setOtimista((o) => ({ ...o, [`d${atual.n}`]: v })); cmd(['cena', atual.n, 'disposicao', v]) })
+      if (!disps[atual.efetiva?.disposicao ?? atual.disposicao]?.aceita?.length) return [['Opções', <p className="sub">Esta cena é só o ator. Escolha ao lado uma disposição com insert e depois a mídia (do banco ou pelo Claude).</p>], ['Encaixe', pilulaDisp]]
       const ctl = controlesDoAtor(atual.disposicao)
       const ator = ((atual.encaixe.ajustes ?? {}).ator ?? {}) as Ator
       const permitidos = atual.encaixe_linha?.permitidos ?? []
       const presetV = atual.encaixe.preset ?? 'padrao'
       return [
-        ['Opções', <>{doBanco != null ? null : atual.opcoes.length ? (
+        ['Opções', <>{atual.opcoes.length ? (
           <div className="opcoes">
             {atual.opcoes.map((o, i) => {
               const info = atual.opcoes_info?.[i]
@@ -756,43 +793,23 @@ export default function Editor({ slug }: { slug?: string | null }) {
             })}
           </div>
         ) : <p className="sub">Esperando a mídia.</p>}
-          {doBanco == null
-            ? <button className="btn-claro escolher-banco" disabled={travado} onClick={() => setDoBanco('')}><Icone nome="mais" />Escolher do banco</button>
-            : (() => {
-              // à mão: uma mídia do banco vira uma alternativa nova da cena e já fica escolhida
-              const lista = (banco ?? []).filter((m) => casa(doBanco, m.codigo, m.nome, m.descricao, ...(m.tags ?? []))).slice(0, 60)
-              const usar = async (c: string) => {
-                setDoBanco(null)
-                await pj.comando(['cena', atual.n, 'opcao', `+${c}`])
-                await pj.comando(['cena', atual.n, 'opcao', atual.opcoes.length + 1])
-              }
-              return (
-                <div className="seletor-banco">
-                  <div className="seletor-topo">
-                    <input autoFocus value={doBanco} onChange={(e) => setDoBanco(e.target.value)} placeholder="Buscar no banco (nome, tag, código)…"
-                      onKeyDown={(e) => { if (e.key === 'Escape') setDoBanco(null) }} />
-                    <button className="btn-claro" onClick={() => setDoBanco(null)}>Fechar</button>
-                  </div>
-                  <div className="seletor-grade">
-                    {lista.map((m) => (
-                      <button key={m.codigo} title={`${m.codigo} · ${m.nome}${m.descricao ? `\n${m.descricao}` : ''}`} onClick={() => usar(m.codigo)}>
-                        <span className="miniatura">{m.miniatura ? <img src={m.miniatura} alt="" loading="lazy" /> : null}</span>
-                        <small>{m.nome}</small>
-                        <span className="cod">{m.codigo}</span>
-                      </button>
-                    ))}
-                    {lista.length === 0 && <p className="sub">Nada no banco com “{doBanco}”.</p>}
-                  </div>
-                </div>
-              )
-            })()}
+          <button className="btn-claro escolher-banco" disabled={travado} onClick={() => setDoBanco('')}><Icone nome="mais" />Escolher do banco</button>
+          {doBanco != null && <MarcarDoBanco titulo={`Opções da cena ${atual.n}`} acao="Usar" banco={banco ?? []} motions={(motions ?? []) as unknown as Marcavel[]}
+            onFim={async (cods) => {
+              // à mão: cada mídia (ou motion) escolhida vira uma alternativa nova da cena; a primeira já fica escolhida
+              setDoBanco(null)
+              if (!cods?.length) return
+              const k = atual.opcoes.length + 1
+              for (const c of cods) await pj.comando(['cena', atual.n, 'opcao', `+${c}`])
+              await pj.comando(['cena', atual.n, 'opcao', k])
+            }} />}
         </>],
         ['Encaixe', <>
-          {pilulas('Disposição', Object.values(disps).map((x) => [x.id, x.nome]), atual.disposicao, (v) => cmd(['cena', atual.n, 'disposicao', v]))}
+          {pilulaDisp}
           {permitidos.length > 0 && (() => {
             // os presets com a prévia (a ref parada; o mock anima ao passar o mouse), como na página Presets
             const pad = atual.encaixe_linha?.padrao ?? ''
-            const escolhido = presetV === 'padrao' ? pad : presetV
+            const escolhido = otimista[`p${atual.n}`] ?? (presetV === 'padrao' ? pad : presetV)
             const porCod = new Map(((presets ?? []) as unknown as Preset[]).map((x) => [x.codigo, x]))
             const atorP = atual.disposicao === 'dividida-50-50' ? 0.5 : atual.disposicao === 'dividida-70-30' ? 0.3 : 0
             return (
@@ -800,7 +817,7 @@ export default function Editor({ slug }: { slug?: string | null }) {
                 <label className="rotulo">Preset</label>
                 <div className="presets-cena">
                   {[pad, ...permitidos.filter((c) => c !== pad)].filter(Boolean).map((c) => (
-                    <button key={c} disabled={travado} onClick={() => c !== escolhido && cmd(['cena', atual.n, 'preset', c === pad ? 'padrao' : c])}>
+                    <button key={c} disabled={travado} onClick={() => { if (c === escolhido) return; setOtimista((o) => ({ ...o, [`p${atual.n}`]: c })); cmd(['cena', atual.n, 'preset', c === pad ? 'padrao' : c]) }}>
                       <CartaoPreset p={porCod.get(c)} codigo={c} padrao={c === escolhido} ator={atorP} />
                       {c === pad && <span className="selo-padrao">padrão</span>}
                     </button>
@@ -816,7 +833,7 @@ export default function Editor({ slug }: { slug?: string | null }) {
       ]
     })()
     return (
-      <div className="editor e-inserts">
+      <div className={`editor e-inserts${layoutIns === 'alto' ? ' alto' : ''}`}>
         {topo}
         {video}
         <section className="painel p-cena" data-surge>
@@ -986,32 +1003,37 @@ export default function Editor({ slug }: { slug?: string | null }) {
 // O Marcar do banco (o @ do comentário), como no 19: as abas Banco e Motions, a busca e a grade; marca vários e devolve
 // os códigos. Esc ou Cancelar fecha sem marcar.
 type Marcavel = { codigo: string; nome?: string; id?: string; descricao?: string; tags?: string[]; miniatura?: string | null; previa?: string | null }
-function MarcarDoBanco({ banco, motions, onFim }: { banco: Marcavel[]; motions: Marcavel[]; onFim: (cods: string[] | null) => void }) {
+function MarcarDoBanco({ banco, motions, onFim, titulo = 'Marcar do banco', acao = 'Marcar' }: { banco: Marcavel[]; motions: Marcavel[]; onFim: (cods: string[] | null) => void; titulo?: string; acao?: string }) {
   const [aba, setAba] = useState<'banco' | 'motions'>(() => (localStorage.getItem('marcar.aba') === 'motions' ? 'motions' : 'banco'))
   const [busca, setBusca] = useState('')
   const [sel, setSel] = useState<string[]>([])
+  const [tag, setTag] = useState('')
   useEffect(() => {
     const esc = (e: KeyboardEvent) => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); onFim(null) } }
     addEventListener('keydown', esc, true)
     return () => removeEventListener('keydown', esc, true)
   }, [onFim])
-  const lista = (aba === 'banco' ? banco : motions).filter((m) => casa(busca, m.codigo, m.nome, m.id, m.descricao, ...(m.tags ?? []))).slice(0, 150)
+  const daAba = aba === 'banco' ? banco : motions
+  const lista = daAba.filter((m) => temTag(m.tags, tag) && casa(busca, m.codigo, m.nome, m.id, m.descricao, ...(m.tags ?? []))).slice(0, 180)
+  const comTags = daAba.some((m) => m.tags?.length)
   const trocar = (c: string) => setSel((s) => (s.includes(c) ? s.filter((x) => x !== c) : [...s, c]))
   return createPortal(
     <div className="janela-fundo" onMouseDown={() => onFim(null)}>
       <div className="janela-marcar painel" onMouseDown={(e) => e.stopPropagation()}>
         <header>
-          <h2>Marcar do banco</h2>
+          <h2>{titulo}</h2>
           <div className="pilulas">
-            {(['banco', 'motions'] as const).map((k) => <button key={k} className={aba === k ? 'ativa' : ''} onClick={() => { setAba(k); localStorage.setItem('marcar.aba', k) }}>{k === 'banco' ? 'Banco' : 'Motions'}</button>)}
+            {(['banco', 'motions'] as const).map((k) => <button key={k} className={aba === k ? 'ativa' : ''} onClick={() => { setAba(k); setTag(''); localStorage.setItem('marcar.aba', k) }}>{k === 'banco' ? 'Banco' : 'Motions'}</button>)}
           </div>
-          <input autoFocus value={busca} onChange={(e) => setBusca(e.target.value)} placeholder="Buscar (nome, tag, código)…"
+          <input autoFocus type="search" name="busca-banco" autoComplete="off" data-1p-ignore data-lpignore="true" value={busca} onChange={(e) => setBusca(e.target.value)} placeholder="Buscar (nome, tag, código)…"
             onKeyDown={(e) => { if (e.key === 'Enter' && sel.length) onFim(sel) }} />
           <span className="acoes">
             <button className="btn-claro" onClick={() => onFim(null)}>Cancelar</button>
-            <button className="btn-preto" disabled={!sel.length} onClick={() => onFim(sel)}>{sel.length ? `Marcar ${sel.length}` : 'Marcar'}</button>
+            <button className="btn-preto" disabled={!sel.length} onClick={() => onFim(sel)}>{sel.length ? `${acao} ${sel.length}` : acao}</button>
           </span>
         </header>
+        <div className={`marcar-corpo${comTags ? ' com-tags' : ''}`}>
+        {comTags && <aside className="b-esquerda"><ArvoreTags itens={daAba} tag={tag} onTag={setTag} /></aside>}
         <div className="marcar-grade">
           {lista.map((m) => (
             <button key={m.codigo} className={sel.includes(m.codigo) ? 'marcado' : ''} title={`${m.codigo} · ${m.nome ?? m.id}${m.descricao ? `\n${m.descricao}` : ''}`} onClick={() => trocar(m.codigo)}>
@@ -1024,6 +1046,7 @@ function MarcarDoBanco({ banco, motions, onFim }: { banco: Marcavel[]; motions: 
             </button>
           ))}
           {lista.length === 0 && <p className="sub">Nada com “{busca}”.</p>}
+        </div>
         </div>
       </div>
     </div>, document.body)

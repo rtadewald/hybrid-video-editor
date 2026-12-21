@@ -1,6 +1,6 @@
 // O projeto aberto, como a API entrega (servidor/api.md), e o que a interface faz com ele: recarregar quando um
 // arquivo muda (eventos do servidor), mandar comandos do criador e mexer nos comentários.
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { cache } from './api'
 
 export type MidiaInfo = { codigo: string; nome: string; tipo: string; formato?: string; duracao?: number; miniatura?: string; url?: string }
@@ -60,9 +60,17 @@ export function ouvirEventos(f: Ouvinte) {
 export function useProjeto(slug: string | null) {
   const [dados, setDados] = useState<Dados | null>(null)
   const [erro, setErro] = useState<string | null>(null)
+  // um pedido por vez: o fim de uma ação e o evento do arquivo pedem o projeto quase juntos; o segundo pedido só marca
+  // que falta recarregar, e sai um só depois do que está em voo (numa VSL longa, cada um são 2,6 MB)
+  const voo = useRef<{ slug: string | null; em: boolean; falta: boolean }>({ slug: null, em: false, falta: false })
   const carregar = useCallback(() => {
     if (!slug) return
-    pedir(`projetos/${encodeURIComponent(slug)}`).then((d) => { setDados(d) }) // o erro de uma ação fica à vista até a próxima dar certo.catch((e) => setErro(String(e.message ?? e)))
+    if (voo.current.slug === slug && voo.current.em) { voo.current.falta = true; return }
+    const v = { slug, em: true, falta: false }
+    voo.current = v
+    // o erro de uma ação fica à vista até a próxima dar certo
+    pedir(`projetos/${encodeURIComponent(slug)}`).then((d) => { if (voo.current === v) setDados(d) }).catch((e) => setErro(String(e.message ?? e)))
+      .finally(() => { v.em = false; if (voo.current === v && v.falta) carregar() })
   }, [slug])
   useEffect(() => { setDados(null); carregar() }, [carregar])
   useEffect(() => ouvirEventos((e) => { if (e.slug === slug) carregar() }), [slug, carregar])

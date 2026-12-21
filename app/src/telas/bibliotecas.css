@@ -234,3 +234,18 @@ button.item{text-align:left}
 .ed-erro{margin:0;color:#e5533d;font-size:12.5px}
 .md-editando textarea,.ed-enriquecimento textarea{height:auto;min-height:88px;padding-top:8px;padding-bottom:8px}
 .ex-usados figure.em-pe{width:58%}
+
+/* a coluna da esquerda: a árvore de tags, como no 19 */
+.b-meio{grid-row:2;grid-column:1;display:grid;grid-template-columns:230px minmax(0,1fr);gap:18px;min-height:0}
+.b-meio>.p-conteudo{grid-row:auto}
+.b-esquerda{min-height:0;overflow:auto;scrollbar-width:thin;padding:10px 8px;border-radius:20px;background:var(--painel);backdrop-filter:blur(14px)}
+.arvore-tags{display:flex;flex-direction:column;gap:1px}
+.rotulo-tags{padding:2px 12px 6px;font-size:10.5px;color:var(--cinza);letter-spacing:.5px;text-transform:uppercase}
+.filtro-tag{display:flex;align-items:center;gap:6px;width:100%;height:30px;padding:0 10px 0 12px;border-radius:15px;font-size:12.5px;text-align:left;transition:background .15s}
+.filtro-tag span{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.filtro-tag:hover{background:rgba(255,255,255,.7)}
+.filtro-tag.ativo{background:var(--acento);color:#fff}
+.filtro-tag.ativo .conta{color:rgba(255,255,255,.6)}
+.seta-tag{font-style:normal;width:10px;flex:none;color:var(--suave);transition:transform .15s;display:inline-block}
+.seta-tag.aberta{transform:rotate(90deg)}
+.filtro-tag:not(:has(.seta-tag)) span{margin-left:16px}
