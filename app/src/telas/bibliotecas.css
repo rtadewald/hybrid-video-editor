@@ -27,6 +27,11 @@
 .projeto .capa{position:relative;overflow:hidden}
 .projeto .capa img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:top}
 .projeto .tag{position:absolute;top:8px;left:8px}
+.secao-projetos{display:flex;flex-direction:column;gap:12px}
+.eyebrow-secao{margin:0;padding:0 4px;font-size:11px;font-weight:600;letter-spacing:.6px;text-transform:uppercase;color:var(--cinza)}
+.pe-projeto{display:flex;align-items:center;gap:8px;padding:0 12px 0 0;min-width:0}
+.pe-projeto .txt{display:flex;flex-direction:column;gap:4px;min-width:0;flex:1}
+.chip-duracao{flex:none;height:24px;padding:0 9px;border-radius:12px;display:grid;place-items:center;background:var(--tinta);color:var(--fundo-1,#fff);font-size:12px;font-weight:600;font-variant-numeric:tabular-nums}
 .projeto .pend{position:absolute;top:8px;right:8px;height:22px;min-width:22px;padding:0 7px;border-radius:11px;background:var(--acento);color:#fff;font-size:11px;font-weight:600;display:grid;place-items:center}
 
 /* o detalhe à direita (Banco) */
