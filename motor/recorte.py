@@ -5,7 +5,7 @@ suavizada no tempo (sem tremer), vira uma borda definida e um desfoque leve (a b
 Saídas em `midia/recorte/`:
 - `<fonte>_mascara.mp4`: a máscara em cinza (branco = pessoa), do tamanho do proxy;
 - `<fonte>_pessoa.webm`: só a pessoa, com transparência (VP9 com alfa), 540 px de largura, para a prévia ao vivo;
-- `<fonte>_pessoa_hd.webm`: o mesmo sobre o bruto 9:16, 1080 px, para a exportação.
+- `<fonte>_pessoa_hd.webm`: o mesmo sobre o bruto 9:16, 1080 px, feito na exportação (`hd`).
 Importado por ferramentas/preparar.py (o mediapipe vem das dependências dele)."""
 import shutil
 import subprocess
@@ -96,22 +96,33 @@ def _pessoa(video: Path, mascara: Path, destino: Path, largura: int) -> None:
     """Só a pessoa, com transparência, em VP9 com alfa (o navegador toca por cima do insert)."""
     _ffmpeg(['-i', str(video), '-i', str(mascara), '-filter_complex',
              f'[0:v]scale={largura}:-2[v0];[1:v]format=gray,scale={largura}:-2[m];[v0][m]alphamerge,format=yuva420p[v]',
-             '-map', '[v]', '-an', '-c:v', 'libvpx-vp9', '-b:v', '1.5M' if largura <= 720 else '4M', '-deadline', 'realtime',
+             '-map', '[v]', '-an', '-c:v', 'libvpx-vp9', '-b:v', '1.5M' if largura <= 720 else '3M', '-deadline', 'realtime',
              '-cpu-used', '8', '-row-mt', '1', '-auto-alt-ref', '0', str(destino)], f'pessoa {largura}px')
 
 
 def fazer(pasta: Path, fonte: dict, progresso=None) -> dict:
-    """O recorte de uma fonte do projeto (precisa do proxy). Devolve os campos para a fonte no projeto.json."""
+    """O recorte de uma fonte do projeto (precisa do proxy): a máscara e a pessoa de 540 px (a prévia). O de 1080 px só sai
+    na exportação (`hd`): num bruto longo ele é pesado, e só vale se alguma cena usa a Caixa ou o Canto."""
     if not fonte.get('proxy'):
         raise RuntimeError('o proxy do vídeo ainda não existe')
     fid = fonte['id']
     dest = pasta / 'midia' / 'recorte'
     dest.mkdir(parents=True, exist_ok=True)
-    mascara, pessoa, hd = dest / f'{fid}_mascara.mp4', dest / f'{fid}_pessoa.webm', dest / f'{fid}_pessoa_hd.webm'
-    _mascara(pasta / fonte['proxy'], mascara, (lambda f: progresso(f * 0.7)) if progresso else None)
-    _pessoa(pasta / fonte['proxy'], mascara, pessoa, 540)
-    if progresso:
-        progresso(0.8)
-    _pessoa(pasta / fonte['arquivo'], mascara, hd, min(1080, fonte.get('largura') or 1080))
-    rel = lambda p: str(p.relative_to(pasta))  # noqa: E731
-    return {'mascara': rel(mascara), 'recorte': rel(pessoa), 'recorte_hd': rel(hd)}
+    mascara, pessoa = dest / f'{fid}_mascara.mp4', dest / f'{fid}_pessoa.webm'
+    _mascara(pasta / fonte['proxy'], mascara, (lambda f: progresso(f * 0.85)) if progresso else None)
+    tmp = pessoa.with_name(pessoa.stem + '.parte.webm')
+    _pessoa(pasta / fonte['proxy'], mascara, tmp, 540)
+    tmp.replace(pessoa)  # o arquivo final só aparece pronto (a prévia passa a usá-lo quando ele existe)
+    return {'mascara': str(mascara.relative_to(pasta)), 'recorte': str(pessoa.relative_to(pasta))}
+
+
+def hd(pasta: Path, fonte: dict) -> bool:
+    """A pessoa de 1080 px sobre o bruto 9:16, para a exportação, se já há a máscara e ainda não há o HD."""
+    dest = pasta / 'midia' / 'recorte'
+    mascara, saida = dest / f'{fonte["id"]}_mascara.mp4', dest / f'{fonte["id"]}_pessoa_hd.webm'
+    if not mascara.is_file() or saida.is_file():
+        return False
+    tmp = saida.with_name(saida.stem + '.parte.webm')
+    _pessoa(pasta / fonte['arquivo'], mascara, tmp, min(1080, fonte.get('largura') or 1080))
+    tmp.replace(saida)
+    return True

@@ -160,6 +160,13 @@ def main() -> None:
         progresso(p, estado='rodando', progresso=round(0.9 * feitos / total['n'], 3))
 
     try:
+        # a pessoa recortada de 1080 px (motor/recorte.py), se alguma cena põe o ator recortado (Caixa ou Canto)
+        cenas = (ler_json(p / 'cenas.json', {}) or {}).get('cenas') or []
+        if any(c.get('disposicao') in ('caixa', 'canto') for c in cenas):
+            from motor import recorte
+            for f in proj.get('fontes') or []:
+                if recorte.hd(p, f):
+                    print(f'recorte do ator em 1080 px: {f["id"]}', flush=True)
         duracao, sons = asyncio.run(fotografar(args.slug, n, args.fps, args.escala, saida, cache, args.abas, avancou))
         progresso(p, estado='rodando', progresso=0.9)
         wav = cache / 'audio.wav'
