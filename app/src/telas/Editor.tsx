@@ -1016,8 +1016,7 @@ function MarcarDoBanco({ banco, motions, onFim, titulo = 'Marcar do banco', acao
           <div className="pilulas">
             {(['banco', 'motions'] as const).map((k) => <button key={k} className={aba === k ? 'ativa' : ''} onClick={() => { setAba(k); setTag(''); localStorage.setItem('marcar.aba', k) }}>{k === 'banco' ? 'Banco' : 'Motions'}</button>)}
           </div>
-          <input autoFocus type="search" name="busca-banco" autoComplete="off" data-1p-ignore data-lpignore="true" value={busca} onChange={(e) => setBusca(e.target.value)} placeholder="Buscar (nome, tag, código)…"
-            onKeyDown={(e) => { if (e.key === 'Enter' && sel.length) onFim(sel) }} />
+          <CampoBusca valor={busca} onValor={setBusca} placeholder="Buscar (nome, tag, código)…" onEnter={() => { if (sel.length) onFim(sel) }} />
           <span className="acoes">
             <button className="btn-claro" onClick={() => onFim(null)}>Cancelar</button>
             <button className="btn-preto" disabled={!sel.length} onClick={() => onFim(sel)}>{sel.length ? `${acao} ${sel.length}` : acao}</button>
@@ -1041,4 +1040,18 @@ function MarcarDoBanco({ banco, motions, onFim, titulo = 'Marcar do banco', acao
         </div>
       </div>
     </div>, document.body)
+}
+
+/** Um campo de busca que não é um <input>: o Senhas do iCloud (e outros gerenciadores) tomam o único campo de texto de
+ *  uma janela por um login e ignoram `autocomplete="off"`; uma caixa editável com papel de busca eles não tocam. */
+function CampoBusca({ valor, onValor, placeholder, onEnter }: { valor: string; onValor: (v: string) => void; placeholder: string; onEnter?: () => void }) {
+  const ref = useRef<HTMLDivElement>(null)
+  useEffect(() => { ref.current?.focus() }, [])
+  useEffect(() => { const el = ref.current; if (el && el.textContent !== valor) el.textContent = valor }, [valor])
+  return (
+    <div ref={ref} className="campo-busca" role="searchbox" aria-label={placeholder} contentEditable="plaintext-only" suppressContentEditableWarning
+      spellCheck={false} data-vazio={valor ? undefined : ''} data-placeholder={placeholder}
+      onInput={(e) => onValor((e.currentTarget.textContent ?? '').replace(/\n/g, ' '))}
+      onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); onEnter?.() } }} />
+  )
 }

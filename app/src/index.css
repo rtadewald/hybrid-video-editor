@@ -393,12 +393,12 @@ select.vel{appearance:none;-webkit-appearance:none;border:0;cursor:pointer;text-
 .ver-aplicados:hover{color:var(--tinta);background:var(--sup,rgba(0,0,0,.05))}
 .coms-bloco>h3{display:flex;align-items:baseline;gap:8px}
 .janela-fundo{position:fixed;inset:0;z-index:90;display:grid;place-items:center;background:rgba(0,0,0,.45);backdrop-filter:blur(3px)}
-.janela-marcar{width:min(1100px,92vw);height:min(760px,86vh);display:flex;flex-direction:column;gap:14px;padding:20px 22px;border-radius:24px;background:var(--fundo-1,#fff)}
+.janela-marcar{width:min(1480px,95vw);height:min(1000px,92vh);display:flex;flex-direction:column;gap:14px;padding:20px 22px;border-radius:24px;background:var(--fundo-1,#fff)}
 .janela-marcar header{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
 .janela-marcar h2{margin:0;font-size:18px;font-weight:500}
 .janela-marcar header input{flex:1;min-width:200px;height:34px;padding:0 14px;border-radius:17px;border:1px solid var(--painel-borda,rgba(0,0,0,.1));background:var(--sup,#fff);color:var(--tinta);font:inherit;font-size:13px}
 .janela-marcar .acoes{display:flex;gap:8px}
-.marcar-grade{min-height:0;overflow:auto;display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:14px;align-content:start;scrollbar-width:thin}
+.marcar-grade{min-height:0;overflow:auto;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:16px;align-content:start;scrollbar-width:thin}
 .marcar-grade>button{display:flex;flex-direction:column;gap:4px;text-align:left;min-width:0}
 .marcar-grade .miniatura{width:100%;aspect-ratio:16/10}
 .marcar-grade .miniatura video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
@@ -502,3 +502,6 @@ select.vel{appearance:none;-webkit-appearance:none;border:0;cursor:pointer;text-
 .quadro:not(:hover) .barra-video{opacity:1}
 .quadro>.barra-video .tocar{border:0;box-shadow:none}
 .quadro>.palco-video{margin-bottom:auto}
+.campo-busca{flex:1;min-width:200px;height:34px;line-height:32px;padding:0 14px;border-radius:17px;border:1px solid var(--painel-borda,rgba(0,0,0,.1));background:var(--sup,#fff);color:var(--tinta);font-size:13px;white-space:nowrap;overflow:hidden;outline:none;cursor:text}
+.campo-busca:focus{border-color:var(--acento)}
+.campo-busca[data-vazio]::before{content:attr(data-placeholder);color:var(--cinza);pointer-events:none}
