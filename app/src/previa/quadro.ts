@@ -5,8 +5,3 @@
  *  motion dividido, 1080×960: o motion cabe nela sem sobra), e o ator à direita, enquadrado pelo rosto. */
 export const QUADRO = { deitado: false }
 export const LADO = (9 / 8) * (9 / 16)
-/** Largura ÷ altura do quadro. */
-export const larguraAltura = () => (QUADRO.deitado ? 16 / 9 : 9 / 16)
-/** Deitado, os elementos (lettering, card do print, ManyChat) vão numa coluna 9:16 da altura do quadro: o tamanho deles
- *  acompanha a altura, como nos Reels, e não a largura. A largura da coluna, em fração da largura do quadro. */
-export const COLUNA = (9 / 16) / (16 / 9)

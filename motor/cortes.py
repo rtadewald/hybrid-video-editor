@@ -20,7 +20,6 @@ SILENCIO_DENTRO = 0.18
 ALCANCE = 0.25  # s: o quanto a voz pode ir além da borda que o transcritor deu para a palavra
 FIM_MAIS_JUSTO = 4  # dB: no fim, a cauda e o ar depois da palavra saem antes (o começo guarda o ataque da palavra)
 ABAIXO_DO_PICO = 26  # dB abaixo do pico da palavra: daí para baixo não é mais voz
-VELOCIDADE = (1.0, 1.5)
 
 
 

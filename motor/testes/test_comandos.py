@@ -226,30 +226,22 @@ def test_mover_a_troca_entre_cenas(ed, pasta):
 REG_TRA = {'TRA-01': {'tipo': 'transicao', 'id': 'seco'}, 'TRA-02': {'tipo': 'transicao', 'id': 'clique'},
            'TRA-03': {'tipo': 'transicao', 'id': 'luz'}, 'TRA-04': {'tipo': 'transicao', 'id': 'zoom'},
            'TRA-05': {'tipo': 'transicao', 'id': 'corte-seco'}}
-INFO_TRA = {'seco': {'efeito': {'tipo': 'seco'}}, 'corte-seco': {'efeito': {'tipo': 'seco'}},
-            'clique': {'efeito': {'tipo': 'seco'}, 'som': {'som': 'click'}},
-            'luz': {'efeito': {'tipo': 'luz'}, 'som': {'som': 'click'}}, 'zoom': {'efeito': {'tipo': 'zoom'}}}
 
 
-def _auto(cortes, ordem):
+def _auto(cortes):
     from motor.biblioteca import transicoes_automaticas
-    return transicoes_automaticas(cortes, REG_TRA, ordem, INFO_TRA)
+    return transicoes_automaticas(cortes, REG_TRA)
 
 
 def test_automatica_e_o_corte_seco_e_a_escolha_fica():
-    ordem = {'familia:ator>dividida': {'ids': ['clique', 'seco', 'luz'], 'favoritas': 2}}
     cortes = [('full-ator', 'dividida-50-50', None), ('dividida-50-50', 'full-ator', 'TRA-03'),
               ('full-ator', 'canto', 'TRA-05'), ('caixa', 'full-ator', None)]
     # o par não decide mais (21/12): sem escolha, o corte seco; a especial escolhida fica; o corte seco escolhido é None
-    assert _auto(cortes, ordem) == [None, 'TRA-03', None, None]
+    assert _auto(cortes) == [None, 'TRA-03', None, None]
 
 
-def test_ed_transicoes_auto_so_preenche_o_que_ninguem_escolheu(ed, pasta, monkeypatch):
-    from motor import biblioteca
+def test_ed_transicoes_auto_so_preenche_o_que_ninguem_escolheu(ed, pasta):
     reg = {**REG_TRA}
-    monkeypatch.setattr(biblioteca, '_ordem_das_transicoes', lambda: {'familia:ator>dividida': {'ids': ['clique'], 'favoritas': 1},
-                                                                       'familia:dividida>ator': {'ids': ['luz'], 'favoritas': 1}})
-    monkeypatch.setattr(biblioteca, '_transicoes_da_biblioteca', lambda: INFO_TRA)
 
     def rodar(*args, autor='claude', a_pedido=False):
         return executar(pasta, list(args), autor, a_pedido, reg)

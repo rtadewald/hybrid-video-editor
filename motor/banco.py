@@ -299,7 +299,7 @@ def aparar(codigo: str, inicio: float, fim: float, executar: bool = True) -> dic
         raise Recusa('Intervalo curto demais.')
     if a <= 0.001 and b >= dur - 0.001:
         raise Recusa('O intervalo é o vídeo inteiro: nada a aparar.')
-    us, reg = usos(), biblioteca.codigos()
+    us = usos()
     filhos = [(d.name, item(d.name)) for d in BANCO.iterdir() if (d / 'item.json').is_file() and item(d.name).get('pai') == pid]
     fora = []
     for fid, f in filhos:

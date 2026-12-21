@@ -99,19 +99,13 @@ def resolver(codigo: str) -> str:
     return '\n'.join(x for x in linhas if x)
 
 
-# ---------------------------------------------------------------- a transição padrão de cada par (do 18: transicoes.py)
+# ---------------------------------------------------------------- os grupos das disposições (do 18: transicoes.py)
 
 # o grupo de cada disposição, a unidade das favoritas de `transicoes/ordem.json` (o 18: ator = Full ator; dividida = tela
 # dividida, comentário e o "ator embaixo", que lá era uma divisão da tela dividida — aqui a Caixa e o Canto; cheia = o
 # insert sem o ator)
 FAMILIA = {'full-ator': 'ator', 'dividida-50-50': 'dividida', 'dividida-70-30': 'dividida', 'comentario': 'dividida',
            'caixa': 'dividida', 'canto': 'dividida', 'insert-tela-cheia': 'cheia'}
-
-
-def transicao_do_par(de: str, para: str, registro: dict | None = None) -> str | None:
-    """O código da 1ª favorita do grupo do par (`familia:<de>><para>` em `transicoes/ordem.json`); sem favorita, o corte
-    seco (None). É o 1º corte de um par nas transições automáticas (`transicoes_automaticas`)."""
-    return transicoes_automaticas([(de, para, None)], registro)[0]
 
 
 # ---------------------------------------------------------------- os motivos das transições especiais
@@ -134,29 +128,13 @@ def familia_do_par(de: str, para: str) -> str:
     return f'familia:{FAMILIA.get(de, "ator")}>{FAMILIA.get(para, "ator")}'
 
 
-def _ordem_das_transicoes() -> dict:
-    """A ordem e as favoritas de cada par (`transicoes/ordem.json`, da página Transições)."""
-    return ler_json(BIBLIOTECA / 'transicoes' / 'ordem.json', {}) or {}
-
-
-def _transicoes_da_biblioteca() -> dict[str, dict]:
-    """id → o JSON de cada transição (o efeito e o som), para saber quais têm efeito visual."""
-    out = {}
-    for f in (BIBLIOTECA / 'transicoes').glob('*.json'):
-        d = ler_json(f, {}) or {}
-        if 'efeito' in d:
-            out[f.stem] = d
-    return out
-
-
-def transicoes_automaticas(cortes: list[tuple[str, str, str | None]], registro: dict | None = None,
-                           ordem: dict | None = None, info: dict[str, dict] | None = None) -> list[str | None]:
+def transicoes_automaticas(cortes: list[tuple[str, str, str | None]], registro: dict | None = None) -> list[str | None]:
     """A transição de cada corte do vídeo, em ordem: a escolhida (o 3º item do corte, um código TRA-…) ou, sem escolha
     (None), o corte seco (None). Cada corte é (disposição de onde sai, disposição para onde vai, escolha).
 
     Desde 21/12 (Rodrigo) o par não decide mais: o seco é o padrão de todo corte, e as transições especiais (com efeito
     ou som) são escolhidas pelo contexto do texto (fecha um ponto, virada, revelação, lista, CTA), aprendido nos cortes
-    marcados na Calibragem (`transicoes_md`, ferramentas/calibragem.py). `ordem` e `info` ficam pela assinatura."""
+    marcados na Calibragem (`transicoes_md`, ferramentas/calibragem.py)."""
     registro = codigos() if registro is None else registro
     id_de = {k: v['id'] for k, v in registro.items() if v.get('tipo') == 'transicao'}
     return [None if not escolha or id_de.get(escolha) == 'corte-seco' else escolha for _, _, escolha in cortes]

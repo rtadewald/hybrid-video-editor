@@ -33,7 +33,6 @@ export type Rosto = { cx: number; cy: number; w: number; h: number }
 export type Aberto = { R: number; x: number }
 export type Geometria = { modo: 'metade' | ModoAtor; s: number; tx: number; ty: number; aberto?: Aberto; topo?: number; raio?: number; borda?: number; caixa?: { x: number; y: number; w: number; h: number } }
 
-export const NOME_MODO: Record<ModoAtor, string> = { janela: 'Janela', recortado: 'Recortado', canto: 'Canto', caixa: 'Caixa' }
 /** As posições de fábrica de cada modo (centro e tamanho, frações do quadro). A janela é a de antes da P5: o ator a 55%,
  *  apoiado embaixo, com a janela começando em 72% do quadro. */
 const PADRAO_MODO: Record<ModoAtor, { x: number; y: number; escala: number }> = {
@@ -47,8 +46,6 @@ const CAIXA = { rosto: 0.5, olhos: 0.45, olhosCabeca: 0.14, raio: 0.09 }
 const TOPO_JANELA = (0.72 - 0.45) / 0.55 // a janela começa a 49% do ator encolhido
 const RAIO = 0.07
 const REGRA = { olhos: 0.4, folga: 0.06, zoomMax: 1.6 }
-/** O zoom manual da tela dividida, um fator sobre o automático (igual em `inserts._LIMITES_ATOR`). */
-export const ZOOM = { min: 1 / REGRA.zoomMax, max: REGRA.zoomMax }
 const limite = (v: number, a: number, b: number) => Math.min(Math.max(v, a), b)
 
 /** O enquadramento automático da tela dividida: o ator cobre a área de baixo (de `f` a 1) no tamanho em que foi gravado
@@ -152,9 +149,6 @@ function caixaDoAtor(aj: AjusteAtor | null | undefined, rosto: Rosto | null): Ge
   return { modo: 'caixa', s, tx, ty, caixa: { x, y, w, h }, raio: QUADRO.deitado ? 0.035 : CAIXA.raio, ...(QUADRO.deitado ? { borda: 0.0006 } : {}) }
 }
 
-/** Onde fica o alto da cabeça do ator no "ator embaixo" (fração do quadro): na janela e no recortado, a ~10% do topo do
- *  quadro do ator encolhido; no canto, o topo da caixa. O card do comentário e a legenda desviam por aqui. */
-export const topoDoAtor = (g: Geometria) => (g.caixa ? g.caixa.y : g.ty + (g.modo === 'canto' ? 0 : 0.1 * g.s))
 
 // ---------------------------------------------------------------- o rosto medido (rosto.py)
 

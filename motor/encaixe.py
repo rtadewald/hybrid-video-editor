@@ -34,13 +34,30 @@ def classificar(largura: float, altura: float) -> str:
     return 'paisagem' if r > 1.2 else 'retrato' if r < 0.85 else 'quadrado'
 
 
+_MEDIDAS: dict = {}
+
+
+def _medidas(i: str) -> tuple[float, float] | None:
+    """A largura e a altura do item.json, guardadas até ele mudar (o detalhe de uma VSL pergunta centenas de vezes)."""
+    arq = BIBLIOTECA / 'banco' / i / 'item.json'
+    try:
+        data = arq.stat().st_mtime_ns
+    except OSError:
+        return None
+    if (g := _MEDIDAS.get(i)) and g[0] == data:
+        return g[1]
+    m = ler_json(arq, {}) or {}
+    v = (m['largura'], m['altura']) if m.get('largura') and m.get('altura') else None
+    _MEDIDAS[i] = (data, v)
+    return v
+
+
 def formato_da_midia(codigo: str, registro: dict | None = None) -> str | None:
     """`paisagem`, `retrato`, `quadrado` ou `None` (sem item.json com as medidas). Um trecho usa as medidas do pai."""
     r = (biblioteca.codigos() if registro is None else registro).get(codigo) or {}
     for i in (r.get('id'), r.get('pai')):
-        m = ler_json(BIBLIOTECA / 'banco' / i / 'item.json', {}) if i else {}
-        if m and m.get('largura') and m.get('altura'):
-            return classificar(m['largura'], m['altura'])
+        if i and (v := _medidas(i)):
+            return classificar(*v)
     return None
 
 

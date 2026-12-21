@@ -9,6 +9,7 @@ a interface das mudanças (SSE). Só biblioteca padrão.
     uv run servidor/servidor.py [porta]
 """
 import base64
+import gzip
 import json
 import math
 import mimetypes
@@ -29,8 +30,8 @@ from urllib.parse import parse_qs, unquote, urlparse
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from motor import banco as banco_m, biblioteca, comandos, encaixe  # noqa: E402
 from motor.base import BIBLIOTECA, PROJETOS, RAIZ, Recusa, ffmpeg, gravar_json, ler_json  # noqa: E402
-from motor.projeto import (Projeto, catalogo, desfazer, efetiva, historico, validar_comentarios, versoes,  # noqa: E402
-                           voltar_versao)
+from motor.projeto import (Projeto, catalogo, desfazer, efetiva, ultimo_do_historico, validar_comentarios,  # noqa: E402
+                           versoes, voltar_versao)
 
 PORTA = 8724
 LIXEIRA = RAIZ / 'lixeira'
@@ -64,11 +65,20 @@ def _medidas(arq: str) -> tuple[int, int]:
         _MEDIDAS[arq] = (w, h)
     return _MEDIDAS[arq]
 
-def url(caminho: Path | None) -> str | None:
-    """A URL `/midia/…` de um arquivo de projetos/ ou biblioteca/ (ou `None` se não existe)."""
-    if not caminho or not Path(caminho).exists():
+_RAIZ_STR = str(RAIZ) + os.sep
+
+
+def url(caminho: Path | str | None) -> str | None:
+    """A URL `/midia/…` de um arquivo de projetos/ ou biblioteca/ (ou `None` se não existe). Em texto, não em Path: o
+    detalhe de uma VSL chama isto mil vezes, e o pathlib era metade do tempo dele."""
+    if not caminho:
         return None
-    return '/midia/' + Path(caminho).relative_to(RAIZ).as_posix()
+    s = os.fspath(caminho)
+    if not os.path.exists(s):
+        return None
+    if s.startswith(_RAIZ_STR):
+        return '/midia/' + s[len(_RAIZ_STR):].replace(os.sep, '/')
+    return '/midia/' + Path(s).resolve().relative_to(RAIZ).as_posix()
 
 
 def _iso(ts: float) -> str:
@@ -120,10 +130,36 @@ def lista_projetos() -> list[dict]:
     return sorted(out, key=lambda x: x['atualizado'], reverse=True)
 
 
+_MIDIAS: dict = {}
+
+
+def _data(arq: str) -> int | None:
+    try:
+        return os.stat(arq).st_mtime_ns
+    except OSError:
+        return None
+
+
 def midia_info(codigo: str) -> dict:
-    """O que a interface mostra de uma mídia do banco (um trecho usa o arquivo do pai, cortado com `#t=ini,fim`)."""
-    r = biblioteca.codigos().get(codigo) or {}
-    i = r.get('id')
+    """O que a interface mostra de uma mídia do banco. Guardada por código enquanto os arquivos de que ela depende (o
+    item.json, o do pai, o vídeo e a miniatura) não mudam: o detalhe de uma VSL pede a mesma mídia centenas de vezes, e
+    reler os JSONs a cada uma levava metade do tempo dele. O cache de exportação (que muda à parte) é conferido sempre."""
+    i = (biblioteca.codigos().get(codigo) or {}).get('id')
+    g = _MIDIAS.get(codigo)
+    if not (g and g[0] == i and g[2] == tuple(map(_data, g[1]))):
+        info, base_id, a, deps = _midia_info(codigo, i)
+        g = _MIDIAS[codigo] = (i, deps, tuple(map(_data, deps)), info, base_id, a)
+    info, base_id, a = g[3], g[4], g[5]
+    exp = None
+    # o cache de exportação (motor/banco.py), se já há um que cobre o que a mídia toca: o render usa ele, no quadro exato
+    if base_id and (achado := banco_m.cache_para(base_id, a)):
+        exp = {'url': url(achado[2]), 'desde': achado[0], 'ate': achado[1]}
+    return {**info, 'exportacao': exp}
+
+
+def _midia_info(codigo: str, i: str | None) -> tuple[dict, str | None, float, tuple[str, ...]]:
+    """A mídia lida do disco (um trecho usa o arquivo do pai, cortado com `#t=ini,fim`), sem o cache de exportação; e o
+    id do vídeo de base com o ponto de partida (para o cache de exportação) e os arquivos de que a resposta depende."""
     m = ler_json(BIBLIOTECA / 'banco' / i / 'item.json', {}) if i else {}
     m = m or {}
     pai = ler_json(BIBLIOTECA / 'banco' / m['pai'] / 'item.json', {}) or {} if m.get('pai') else {}
@@ -136,17 +172,14 @@ def midia_info(codigo: str) -> dict:
         duracao = round(m['fim'] - m['inicio'], 3)
         if u:
             u += f'#t={m["inicio"]},{m["fim"]}'
-    # o cache de exportação (motor/banco.py), se já há um que cobre o que a mídia toca: o render usa ele, no quadro exato
-    exp = None
-    if (base.get('tipo') or m.get('tipo')) == 'video' and base.get('id'):
-        a = float(m.get('inicio') or 0) if m.get('pai') else 0.0
-        if (achado := banco_m.cache_para(base['id'], a)):
-            exp = {'url': url(achado[2]), 'desde': achado[0], 'ate': achado[1]}
-    return {'codigo': codigo, 'id': i, 'nome': m.get('nome') or codigo, 'tipo': m.get('tipo') or base.get('tipo'),
+    video = (base.get('tipo') or m.get('tipo')) == 'video' and base.get('id')
+    deps = tuple(str(x) for x in (BIBLIOTECA / 'banco' / (i or '-') / 'item.json', BIBLIOTECA / 'banco' / (m.get('pai') or '-') / 'item.json',
+                                  arquivo, BIBLIOTECA / 'banco' / (i or '-') / 'miniatura.jpg'))
+    info = {'codigo': codigo, 'id': i, 'nome': m.get('nome') or codigo, 'tipo': m.get('tipo') or base.get('tipo'),
             'formato': m.get('formato') or base.get('formato'), 'duracao': duracao,
             'largura': m.get('largura') or base.get('largura'), 'altura': m.get('altura') or base.get('altura'),
-            'recorte': m.get('recorte'), 'exportacao': exp,
-            'miniatura': url(BIBLIOTECA / 'banco' / i / 'miniatura.jpg') if i else None, 'url': u}
+            'recorte': m.get('recorte'), 'miniatura': url(BIBLIOTECA / 'banco' / i / 'miniatura.jpg') if i else None, 'url': u}
+    return info, base['id'] if video else None, float(m.get('inicio') or 0) if m.get('pai') else 0.0, deps
 
 
 def _ler_motion(arq: Path) -> dict:
@@ -240,10 +273,9 @@ def detalhe(slug: str) -> dict:
     # a transcrição inteira do bruto, com o que ficou (etapas Transcrição e Cortes); `t`: o instante na saída
     transcricao = [{'id': w['id'], 'texto': w['texto'], 'inicio': w.get('inicio'), 'fim': w.get('fim'),
                     'fica': w['id'] in t_de, 't': t_de.get(w['id'])} for w in ws]
-    hist = historico(pasta)
     return {'slug': slug, 'transcricao': transcricao, 'projeto': p['projeto'], 'cortes': p['cortes'], 'legenda': p['legenda'], 'comentarios': comentarios,
             'duracao': tempo.total, 'clipes': clipes, 'fontes': fontes, 'palavras': palavras, 'cenas': cenas,
-            'versoes': versoes(pasta), 'historico': hist[-1]['n'] if hist else 0, 'trava': p['projeto'].get('trava')}
+            'versoes': versoes(pasta), 'historico': ultimo_do_historico(pasta), 'trava': p['projeto'].get('trava')}
 
 
 def _travado(pasta: Path) -> None:
@@ -1051,7 +1083,11 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header('Cache-Control', 'no-store')
 
     def _json(self, dados, status=200):
-        corpo = json.dumps(dados, ensure_ascii=False).encode()
+        corpo = json.dumps(dados, ensure_ascii=False, separators=(',', ':')).encode()
+        # comprimido quando vale a pena: o projeto de uma VSL são ~2,7 MB, refeitos a cada mudança (pela rede, no celular)
+        gz = len(corpo) > 4096 and 'gzip' in (self.headers.get('Accept-Encoding') or '')
+        if gz:
+            corpo = gzip.compress(corpo, compresslevel=4)
         self.send_response(status)
         self.send_header('Content-Type', 'application/json; charset=utf-8')
         self.send_header('Content-Length', str(len(corpo)))
@@ -1090,6 +1126,9 @@ class Handler(BaseHTTPRequestHandler):
         except Exception as e:  # noqa: BLE001 — a interface mostra a mensagem em vez de ficar sem resposta
             self._json({'erro': f'{type(e).__name__}: {e}'}, 500)
 
+        if gz:
+            self.send_header('Content-Encoding', 'gzip')
+            self.send_header('Vary', 'Accept-Encoding')
     def do_OPTIONS(self):
         self.send_response(204)
         self._cabecalhos_comuns()

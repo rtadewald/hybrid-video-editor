@@ -418,6 +418,26 @@ def historico(pasta: Path) -> list[dict]:
     return [json.loads(x) for x in arq.read_text(encoding='utf-8').splitlines() if x.strip()]
 
 
+def ultimo_do_historico(pasta: Path) -> int:
+    """O número do último comando, lido só do fim do arquivo (o app só precisa dele; ler o histórico inteiro de uma VSL a
+    cada recarga custava). Uma linha pode ser grande (as mudanças de um comando): lê de trás até achar a linha inteira."""
+    arq = Path(pasta) / 'historico.jsonl'
+    try:
+        with arq.open('rb') as f:
+            fim = f.seek(0, 2)
+            pedaco, pos = b'', fim
+            while pos > 0:
+                pos = max(0, pos - 65536)
+                f.seek(pos)
+                pedaco = f.read(fim - pos)
+                corpo = pedaco.rstrip()
+                if pos == 0 or b'\n' in corpo:
+                    return json.loads(corpo.rsplit(b'\n', 1)[-1])['n'] if corpo else 0
+    except OSError:
+        return 0
+    return 0
+
+
 def _registrar(pasta: Path, linha: dict) -> dict:
     arq = Path(pasta) / 'historico.jsonl'
     n = 0
