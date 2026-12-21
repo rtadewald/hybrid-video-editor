@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react'
 import Icone from '../Icone'
 import { useApi } from '../api'
-import Biblioteca, { ArvoreTags, Aviso, Grupo, Previa, casa, ehVideo, segundos, useLote, Cod, Modal } from './Biblioteca'
+import Biblioteca, { ArvoreTags, useTagLembrada, Aviso, Grupo, Previa, casa, ehVideo, segundos, useLote, Cod, Modal } from './Biblioteca'
 
 // Banco: as mídias dos inserts (centenas). Filtros por estado e pela árvore de tags ("ferramentas/claude" mora dentro
 // de "ferramentas"); busca por nome, descrição e código; o detalhe num modal ao clicar.
@@ -16,7 +16,7 @@ const temTag = (m: Midia, t: string) => !t || (m.tags ?? []).some((x) => x === t
 export default function Banco() {
   const api = useApi<Midia[]>('banco')
   const [estado, setEstado] = useState<Filtro>('tudo')
-  const [tag, setTag] = useState('')
+  const [tag, setTag] = useTagLembrada('banco')
   const [busca, setBusca] = useState('')
   const [aberta, setAberta] = useState<string | null>(null)
   const todas = useMemo(() => api.dados ?? [], [api.dados])

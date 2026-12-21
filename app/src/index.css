@@ -110,7 +110,7 @@ h2{font-size:17px;font-weight:500;letter-spacing:-.2px}
 .editor{--alto-tempo:176px;--w-video:max(250px,calc((calc(100 * var(--vh)) - 400px) * .5625 + 10px));display:grid;grid-template-columns:var(--w-video) minmax(0,1fr);grid-template-rows:44px minmax(0,1fr) var(--alto-tempo);gap:16px;min-height:0}
 /* cada etapa com a sua disposição (a do 18): com a linha do tempo embaixo, ou com a linha vertical à esquerda */
 .editor.e-lado{grid-template-columns:minmax(340px,1fr) var(--w-video) clamp(280px,calc(22 * var(--vw)),360px)}
-.editor.e-inserts{grid-template-columns:var(--w-video) minmax(0,1fr) clamp(280px,calc(22 * var(--vw)),360px)}
+.editor.e-inserts{--w-video:max(250px,calc((calc(100 * var(--vh)) - 306px) * .5625 + 10px));grid-template-columns:var(--w-video) minmax(0,1fr) clamp(280px,calc(22 * var(--vw)),360px)}
 /* como no 19: o painel dos comentários desce até o fim, ao lado da linha do tempo */
 .editor:is(.e-inserts,.e-lado)>aside.lado:last-of-type{grid-column:-2;grid-row:2/4}
 .editor:is(.e-inserts,.e-lado)>.p-tempo{grid-column:1/-2}
@@ -435,7 +435,7 @@ select.vel{appearance:none;-webkit-appearance:none;border:0;cursor:pointer;text-
 .sobre-cheia .ic{width:16px;height:16px}
 .quadro:hover .sobre-cheia,.p-video.cheia .sobre-cheia{opacity:1}
 /* Inserts, arranjo "alto": o vídeo 9:16 de cima a baixo à esquerda; cena, comentários e linha do tempo no resto */
-.editor.e-inserts.alto{--w-video:calc((calc(100 * var(--vh)) - 110px) * .5625);grid-template-columns:var(--w-video) minmax(0,1fr) clamp(280px,calc(22 * var(--vw)),360px)}
+.editor.e-inserts.alto{--w-video:calc((calc(100 * var(--vh)) - 114px) * .5625 + 10px);grid-template-columns:var(--w-video) minmax(0,1fr) clamp(280px,calc(22 * var(--vw)),360px)}
 .editor.e-inserts.alto>.p-video{grid-column:1;grid-row:2/4}
 .editor.e-inserts.alto>.p-cena{grid-column:2;grid-row:2}
 .editor.e-inserts.alto>aside.lado{grid-column:3;grid-row:2}

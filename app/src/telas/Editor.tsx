@@ -1,4 +1,4 @@
-import { ArvoreTags, Cod, casa, temTag } from './Biblioteca'
+import { ArvoreTags, Cod, casa, temTag, useTagLembrada } from './Biblioteca'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import Icone from '../Icone'
@@ -998,13 +998,17 @@ function MarcarDoBanco({ banco, motions, onFim, titulo = 'Marcar do banco', acao
   const [aba, setAba] = useState<'banco' | 'motions'>(() => (localStorage.getItem('marcar.aba') === 'motions' ? 'motions' : 'banco'))
   const [busca, setBusca] = useState('')
   const [sel, setSel] = useState<string[]>([])
-  const [tag, setTag] = useState('')
+  const [tagBanco, setTagBanco] = useTagLembrada('banco')
+  const [tagMotions, setTagMotions] = useTagLembrada('motions')
+  const [tag, setTag] = aba === 'banco' ? [tagBanco, setTagBanco] : [tagMotions, setTagMotions]
   useEffect(() => {
     const esc = (e: KeyboardEvent) => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); onFim(null) } }
     addEventListener('keydown', esc, true)
     return () => removeEventListener('keydown', esc, true)
   }, [onFim])
-  const daAba = aba === 'banco' ? banco : motions
+  // os motions renderizados que moram no banco (tag motion/…) vão para a aba Motions, não para os inserts
+  const ehMotion = (m: Marcavel) => temTag(m.tags, 'motion')
+  const daAba = aba === 'banco' ? banco.filter((m) => !ehMotion(m)) : [...motions, ...banco.filter(ehMotion)]
   const lista = daAba.filter((m) => temTag(m.tags, tag) && casa(busca, m.codigo, m.nome, m.id, m.descricao, ...(m.tags ?? []))).slice(0, 180)
   const comTags = daAba.some((m) => m.tags?.length)
   const trocar = (c: string) => setSel((s) => (s.includes(c) ? s.filter((x) => x !== c) : [...s, c]))
@@ -1014,7 +1018,7 @@ function MarcarDoBanco({ banco, motions, onFim, titulo = 'Marcar do banco', acao
         <header>
           <h2>{titulo}</h2>
           <div className="pilulas">
-            {(['banco', 'motions'] as const).map((k) => <button key={k} className={aba === k ? 'ativa' : ''} onClick={() => { setAba(k); setTag(''); localStorage.setItem('marcar.aba', k) }}>{k === 'banco' ? 'Banco' : 'Motions'}</button>)}
+            {(['banco', 'motions'] as const).map((k) => <button key={k} className={aba === k ? 'ativa' : ''} onClick={() => { setAba(k); localStorage.setItem('marcar.aba', k) }}>{k === 'banco' ? 'Banco' : 'Motions'}</button>)}
           </div>
           <CampoBusca valor={busca} onValor={setBusca} placeholder="Buscar (nome, tag, código)…" onEnter={() => { if (sel.length) onFim(sel) }} />
           <span className="acoes">

@@ -125,16 +125,27 @@ export function Modal({ midia, onFechar, children }: { midia?: ReactNode; onFech
 
 // A árvore de tags (como no 19): as raízes com a contagem e, abaixo da escolhida, os filhos, em todos os níveis
 // ("ferramentas" › "ferramentas/claude" › "ferramentas/claude/code"). Clicar escolhe e abre; clicar de novo fecha.
+/** A tag escolhida, lembrada por lugar (`banco`: a página Banco e a aba Banco do modal; `motions`: a aba Motions). */
+export function useTagLembrada(lugar: string): [string, (t: string) => void] {
+  const [t, setT] = useState(() => localStorage.getItem(`tag.${lugar}`) ?? '')
+  return [t, (v: string) => { localStorage.setItem(`tag.${lugar}`, v); setT(v) }]
+}
 export const temTag = (tags: string[] | undefined, t: string) => !t || (tags ?? []).some((x) => x === t || x.startsWith(t + '/'))
 export function ArvoreTags({ itens, tag, onTag, total }: { itens: { tags?: string[] }[]; tag: string; onTag: (t: string) => void; total?: number }) {
   const n = new Map<string, number>()
   for (const m of itens) for (const t of new Set((m.tags ?? []).flatMap((t) => t.split('/').map((_, i, p) => p.slice(0, i + 1).join('/'))))) n.set(t, (n.get(t) ?? 0) + 1)
   const filhos = (pai: string) => [...n].filter(([t]) => (pai ? t.startsWith(pai + '/') && t.split('/').length === pai.split('/').length + 1 : !t.includes('/'))).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
-  const aberto = (t: string) => tag === t || tag.startsWith(t + '/')
+  // as abertas ficam lembradas (o modal e a página Banco dividem): abrir uma não fecha a outra; a seta abre e fecha, o
+  // nome escolhe (e abre); o caminho até a escolhida fica sempre aberto
+  const [abertas, setAbertas] = useState<string[]>(() => { try { return JSON.parse(localStorage.getItem('tags.abertas') ?? '[]') } catch { return [] } })
+  const mudarAbertas = (f: (a: string[]) => string[]) => setAbertas((a) => { const n = f(a); localStorage.setItem('tags.abertas', JSON.stringify(n)); return n })
+  const aberto = (t: string) => abertas.includes(t) || tag.startsWith(t + '/')
+  const alternar = (t: string) => mudarAbertas((a) => (a.includes(t) ? a.filter((x) => x !== t && !x.startsWith(t + '/')) : [...a, t]))
   const nivel = (pai: string, prof: number): ReactNode => filhos(pai).map(([t, k]) => (
     <div key={t} className="no-tag">
-      <button className={`filtro-tag${tag === t ? ' ativo' : ''}`} style={{ paddingLeft: 12 + prof * 14 }} onClick={() => onTag(tag === t ? pai : t)}>
-        {filhos(t).length > 0 && <i className={`seta-tag${aberto(t) ? ' aberta' : ''}`}>›</i>}
+      <button className={`filtro-tag${tag === t ? ' ativo' : ''}`} style={{ paddingLeft: 12 + prof * 14 }}
+        onClick={() => { if (tag !== t && filhos(t).length) mudarAbertas((a) => (a.includes(t) ? a : [...a, t])); onTag(tag === t ? pai : t) }}>
+        {filhos(t).length > 0 && <i className={`seta-tag${aberto(t) ? ' aberta' : ''}`} onClick={(e) => { e.stopPropagation(); alternar(t) }}>›</i>}
         <span>{t.slice(pai ? pai.length + 1 : 0)}</span><i className="conta">{k}</i>
       </button>
       {aberto(t) && nivel(t, prof + 1)}
