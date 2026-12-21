@@ -82,6 +82,8 @@ export type Montagem = {
 }
 
 const db = (x: number | undefined) => Math.pow(10, (x ?? 0) / 20)
+/** O nível da fala (dBFS, percentil 90 em janelas de 50 ms) nas referências do 18: os sons de apoio foram medidos para ela. */
+const VOZ_REF = -14
 
 /** A proporção (largura ÷ altura) de uma mídia: pelas medidas, ou pelo formato ("16:10"); sem nada, 16:9. */
 function aspecto(m: MidiaApi): number {
@@ -261,8 +263,12 @@ export function adaptar(dados: ProjetoApi, bib: BibliotecaPrevia): Montagem {
   }
   const url = new Map(bib.sons.map((s) => [s.id, s.url]))
   const porCodigo = new Map(bib.sons.map((s) => [s.codigo, s.id]))
-  const ganhoPresets = db(pj.audio?.niveis?.presets)
-  const ganhoTransicoes = db((pj.audio?.niveis as { transicoes?: number } | undefined)?.transicoes)
+  // os sons de apoio na mesma relação com a voz que nas referências (do 18: sons.fator_da_voz): numa voz mais baixa
+  // (−26 dB numa VSL contra −14 dB das referências), tudo desce junto; numa mais alta, sobe (de 0,1× a 3×)
+  const nivelVoz = (pj.audio as { nivel_voz?: { db?: number } } | undefined)?.nivel_voz?.db
+  const fatorVoz = nivelVoz == null ? 1 : Math.min(Math.max(Math.pow(10, (nivelVoz - VOZ_REF) / 20), 0.1), 3)
+  const ganhoPresets = db(pj.audio?.niveis?.presets) * fatorVoz
+  const ganhoTransicoes = db((pj.audio?.niveis as { transicoes?: number } | undefined)?.transicoes) * fatorVoz
   const sons: SomNoTempo[] = []
   const com = (e: EventoSom | null) => {
     const u = e && url.get(e.som)
