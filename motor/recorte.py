@@ -1,7 +1,8 @@
 """O recorte do ator (do 18: backend/app/recorte_ator.py): só a pessoa, sem o cenário, quadro a quadro, para a cabeça e
 os ombros passarem por cima do insert (a Caixa e a dividida 70/30 com a cabeça saindo da área do ator; o Canto vira o
-ator recortado, sem fundo). O segmentador de selfie do MediaPipe (local) roda sobre o proxy, reduzido; a confiança é
-suavizada no tempo (sem tremer), vira uma borda definida e um desfoque leve (a borda macia que mistura com o insert).
+ator recortado, sem fundo). O segmentador de selfie do MediaPipe (local) roda sobre o proxy, reduzido, duas vezes
+por quadro (o quadro inteiro para o corpo e o quadrado de cima para a cabeça: `_rampa_topo`); a confiança é suavizada no tempo (sem tremer), vira uma borda definida e um desfoque leve (a borda
+macia que mistura com o insert).
 Saídas em `midia/recorte/`:
 - `<fonte>_mascara.mp4`: a máscara em cinza (branco = pessoa), do tamanho do proxy;
 - `<fonte>_pessoa.webm`: só a pessoa, com transparência (VP9 com alfa), 540 px de largura, para a prévia ao vivo;
@@ -10,6 +11,7 @@ Importado por ferramentas/preparar.py (o mediapipe vem das dependências dele)."
 import shutil
 import subprocess
 import tempfile
+from contextlib import ExitStack
 from pathlib import Path
 
 from .base import BIBLIOTECA, inspecionar
@@ -42,8 +44,34 @@ def _ffmpeg(args: list[str], etapa: str) -> None:
         raise RuntimeError(f'ffmpeg ({etapa}) falhou: {r.stderr.strip()[-300:]}')
 
 
+def _rampa_topo(w: int, h: int, np):
+    """O peso do quadrado de cima (w × w) em cada linha dele: 1 até dois terços e cai a 0 no fim, onde o quadro inteiro
+    assume. O modelo lê um quadrado: o 9:16 inteiro espremido nele perde a forma da cabeça, e o cenário claro logo acima
+    dela (um vão entre as árvores, o céu) vira pessoa; no quadrado de cima a cabeça chega com a proporção certa. O corpo
+    fica com o quadro inteiro: num quadrado só do tronco, sem o rosto, o modelo perde a pessoa. None num quadro deitado
+    (só o quadro inteiro, como antes)."""
+    if h <= w:
+        return None
+    return np.clip((w - np.arange(w)) / (0.35 * w), 0, 1).astype(np.float32)[:, None]
+
+
+def _sem_ilhas(a, cv2, np):
+    """Tira as manchas soltas (um pedaço de folha ou de céu longe da pessoa): fica a maior área (com a borda macia
+    dela) e o que tiver ao menos 15% dela (uma mão que entra separada pela borda); o resto, com a borda macia em volta, vira fundo."""
+    n, rotulos, stats, _ = cv2.connectedComponentsWithStats((a > 0.05).astype(np.uint8), connectivity=8)
+    if n <= 2:
+        return a
+    areas = stats[1:, cv2.CC_STAT_AREA]
+    soltas = np.flatnonzero(areas < 0.15 * areas.max()) + 1
+    if not len(soltas):
+        return a
+    fora = cv2.dilate(np.isin(rotulos, soltas).astype(np.uint8), np.ones((7, 7), np.uint8)).astype(bool)
+    return np.where(fora, 0, a)
+
+
 def _mascara(proxy: Path, destino: Path, progresso=None) -> None:
     """A máscara quadro a quadro, no tamanho e no ritmo do proxy (um quadro de máscara para cada quadro dele)."""
+    import cv2  # vem com o mediapipe
     import mediapipe as mp
     import numpy as np
     from mediapipe.tasks.python import BaseOptions, vision
@@ -58,6 +86,7 @@ def _mascara(proxy: Path, destino: Path, progresso=None) -> None:
     total = max(int(info['duracao'] * n_fps), 1)
     opcoes = vision.ImageSegmenterOptions(base_options=BaseOptions(model_asset_path=str(MODELO)),
                                           running_mode=vision.RunningMode.VIDEO, output_confidence_masks=True)
+    rampa = _rampa_topo(w, h, np)
     with tempfile.TemporaryFile() as erros:
         le = subprocess.Popen(['ffmpeg', '-v', 'error', '-i', str(proxy), '-vf', f'scale={w}:{h}', '-f', 'rawvideo',
                                '-pix_fmt', 'rgb24', '-'], stdout=subprocess.PIPE, stderr=erros)
@@ -69,15 +98,26 @@ def _mascara(proxy: Path, destino: Path, progresso=None) -> None:
         anterior = None
         q = 0
         try:
-            with _calado(), vision.ImageSegmenter.create_from_options(opcoes) as seg:
+            with _calado(), ExitStack() as pilha:
+                # um segmentador para cada leitura (no modo vídeo, cada um acompanha a sua no tempo)
+                novo = lambda: pilha.enter_context(vision.ImageSegmenter.create_from_options(opcoes))
+                todo, topo = novo(), (novo() if rampa is not None else None)
+
+                def confianca(seg, rgb):
+                    img = mp.Image(image_format=mp.ImageFormat.SRGB, data=np.ascontiguousarray(rgb))
+                    r = seg.segment_for_video(img, int(q * 1000 / n_fps))
+                    return np.array(np.squeeze(r.confidence_masks[0].numpy_view()))
                 while True:
                     buf = le.stdout.read(w * h * 3)
                     if len(buf) < w * h * 3:
                         break
-                    img = mp.Image(image_format=mp.ImageFormat.SRGB, data=np.frombuffer(buf, np.uint8).reshape(h, w, 3))
-                    conf = seg.segment_for_video(img, int(q * 1000 / n_fps)).confidence_masks[0].numpy_view()
+                    quadro = np.frombuffer(buf, np.uint8).reshape(h, w, 3)
+                    conf = confianca(todo, quadro)
+                    if topo is not None:
+                        conf[:w] = confianca(topo, quadro[:w]) * rampa + conf[:w] * (1 - rampa)
                     anterior = conf if anterior is None else 0.6 * conf + 0.4 * anterior
-                    a = np.clip((anterior - 0.35) / 0.3, 0, 1)
+                    # o limiar firme (0,5 a 0,8) não deixa o que encosta na cabeça (um guarda-chuva, folhas) virar calombo
+                    a = _sem_ilhas(np.clip((anterior - 0.5) / 0.3, 0, 1), cv2, np)
                     sai.stdin.write((a * 255).astype(np.uint8).tobytes())
                     q += 1
                     if progresso and q % 240 == 0:
@@ -113,6 +153,7 @@ def fazer(pasta: Path, fonte: dict, progresso=None) -> dict:
     tmp = pessoa.with_name(pessoa.stem + '.parte.webm')
     _pessoa(pasta / fonte['proxy'], mascara, tmp, 540)
     tmp.replace(pessoa)  # o arquivo final só aparece pronto (a prévia passa a usá-lo quando ele existe)
+    (dest / f'{fid}_pessoa_hd.webm').unlink(missing_ok=True)  # o HD de antes é da máscara velha: a exportação refaz
     return {'mascara': str(mascara.relative_to(pasta)), 'recorte': str(pessoa.relative_to(pasta))}
 
 

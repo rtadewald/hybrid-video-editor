@@ -4,7 +4,7 @@
 # ///
 """O recorte do ator de um projeto (motor/recorte.py): a máscara e só a pessoa, com transparência, de cada fonte com
 proxy (o de 1080 px sai na exportação). Com ele, a prévia e a exportação põem o Canto sem o cenário e, na Caixa, a cabeça saindo por cima. O preparo
-roda isto sozinho em segundo plano ao terminar; para um projeto de antes, rode à mão (~0,5 s por segundo de vídeo).
+roda isto sozinho em segundo plano ao terminar; para um projeto de antes, rode à mão (~0,4 s por segundo de vídeo).
 
     uv run ferramentas/recorte.py <slug> [--refazer]
 """
