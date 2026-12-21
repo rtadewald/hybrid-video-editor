@@ -7,7 +7,7 @@ import { emCampo, palavraEm, tempo, useProjeto, useVivo, type Cena, type Palavra
 import { Previa } from '../previa/Previa'
 import { blocosDaLegenda } from '../previa/legenda'
 import type { BibliotecaPrevia, CenaApi, ProjetoApi } from '../previa/tipos'
-import { telaCheia as ehTelaCheia } from '../previa/adaptar'
+import { telaCheia as ehTelaCheia, proporcaoFixa } from '../previa/adaptar'
 import { JanelaDirecao, LinhaBruto, LinhaCenas, Roteiro, cortesDoBruto, mapas, type Corte, type Selecao } from './Linhas'
 import { CartaoPreset, type Preset } from './Presets'
 import './editor.css'
@@ -966,7 +966,7 @@ export default function Editor({ slug }: { slug?: string | null }) {
       const permitidos = atual.encaixe_linha?.permitidos ?? []
       const presetV = atual.encaixe.preset ?? 'padrao'
       const escolhido = otimista[`p${atual.n}`] ?? (presetV === 'padrao' ? pad : presetV)
-      const atorP = disp.startsWith('dividida') ? 1 - (numero(aj.proporcao) ?? (disp === 'dividida-70-30' ? 0.7 : 0.5)) : 0
+      const atorP = disp.startsWith('dividida') ? 1 - proporcaoFixa(numero(aj.proporcao) ?? (disp === 'dividida-70-30' ? 0.7 : 0.5)) : 0
       const mexido = ['zoom', 'x', 'y'].some((k) => aj[k] != null)
       const porCheio = (v: boolean) => { setOtimista((o) => ({ ...o, [`c${atual.n}`]: v ? 'cheio' : 'card' })); return pj.comando(['cena', atual.n, 'ajuste', 'cheio', String(v)]) }
       // os presets numa faixa; quando o insert ocupa o quadro todo, o primeiro cartão é a Tela cheia (a mídia sem preset)
@@ -1101,14 +1101,17 @@ export default function Editor({ slug }: { slug?: string | null }) {
       const voltarAtor = ctl && Object.keys(ator).length > 0 && <button className="zerar" disabled={travado} title="Voltar ao enquadramento automático" onClick={() => cmd(['cena', atual.n, 'ajuste', 'ator', '-'])}><Icone nome="desfazer" /></button>
       const ladoEncaixe = (() => {
         if (conceito.id === 'dividida') {
-          const prop = numero(aj.proporcao) ?? (disp === 'dividida-70-30' ? 0.7 : 0.5)
+          // três proporções fixas (o insert em cima: 50, 60 ou 70%); a disposição (e os presets dela) segue a mais perto:
+          // 50/50 na de 50%, 70/30 nas outras. Na tela dividida a cabeça não sai por cima: isso é do Sobre.
+          const prop = proporcaoFixa(numero(aj.proporcao) ?? (disp === 'dividida-70-30' ? 0.7 : 0.5))
+          const PROPS: [string, string][] = [['0.5', '50/50'], ['0.6', '60/40'], ['0.7', '70/30']]
           return <>
-            {deslizar(`prop-${atual.n}`, 'O insert ocupa', {
-              min: 0.4, max: 0.75, passo: 0.01, de: prop, mostrar: (v) => `${Math.round(v * 100)}%`,
-              // a proporção é livre; a disposição (e os presets dela) segue a mais perto: 50/50 até 60%, 70/30 dali em diante
-              gravar: async (v) => { if (travado) return; const alvo = v >= 0.6 ? 'dividida-70-30' : 'dividida-50-50'; if (alvo !== disp) await pj.comando(['cena', atual.n, 'disposicao', alvo]); await pj.comando(['cena', atual.n, 'ajuste', 'proporcao', v.toFixed(2)]) },
+            {pilulas('Proporção', PROPS, String(prop), async (v) => {
+              if (travado) return
+              const alvo = +v >= 0.6 ? 'dividida-70-30' : 'dividida-50-50'
+              if (alvo !== disp) await pj.comando(['cena', atual.n, 'disposicao', alvo])
+              await pj.comando(['cena', atual.n, 'ajuste', 'proporcao', v])
             })}
-            {comRecorte && pilulas('Cabeça', [['dentro', 'Dentro'], ['sai', 'Saindo']], ator.cabeca ? 'sai' : 'dentro', (v) => gravarAtor({ ...ator, cabeca: v === 'sai' }))}
             <div className="duas-lado">
               {ctl && sliderAtor(`tam-${atual.n}`, 'Zoom no ator', ctl.tam, ator, atual.n)}
               {ctl && sliderAtor(`pos-${atual.n}`, 'Altura', ctl.pos, ator, atual.n)}

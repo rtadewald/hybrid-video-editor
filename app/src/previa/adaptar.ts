@@ -117,6 +117,10 @@ function midiaPrevia(m: MidiaApi): MidiaPrevia {
 
 /** O insert da cena: as mídias da opção escolhida, encaixadas pelo preset (o escolhido ou o padrão da tabela de encaixe;
  *  sem nenhum, o encaixe simples), ou o motion com os campos. */
+/** A tela dividida em três proporções fixas (a fração do insert): 50/50, 60/40 e 70/30. Uma `proporcao` livre de antes
+ *  vai para a mais perto. */
+export const proporcaoFixa = (v: number) => [0.5, 0.6, 0.7].reduce((a, b) => (Math.abs(b - v) < Math.abs(a - v) ? b : a))
+
 /** O insert que ocupa o quadro todo (Insert tela cheia, Caixa, Canto) em card (o preset desenha a mídia numa janela) ou cheio (a mídia cobre o quadro todo, sem preset):
  *  o que o criador escolheu (`encaixe.ajustes.cheio`); sem escolha, a mídia em pé (9:16) vai cheia, como no 18, e a
  *  deitada, em card. */
@@ -178,10 +182,10 @@ export function adaptar(dados: ProjetoApi, bib: BibliotecaPrevia): Montagem {
     .map((c) => {
       const disposicao = c.efetiva?.disposicao ?? c.disposicao
       const aj = c.encaixe?.ajustes ?? {}
-      // a tela dividida na proporção que o criador escolheu (`ajustes.proporcao`: a fração do insert, 0,4 a 0,75)
+      // a tela dividida na proporção que o criador escolheu (`ajustes.proporcao`: 0,5, 0,6 ou 0,7, a fração do insert)
       const d0 = DISPOSICOES[disposicao] ?? DISPOSICOES['full-ator']
       const prop = numero(aj.proporcao)
-      const d: Disposicao = prop && disposicao.startsWith('dividida') ? { ...d0, divisao: metade(Math.min(Math.max(prop, 0.3), 0.8)) } : d0
+      const d: Disposicao = prop && disposicao.startsWith('dividida') ? { ...d0, divisao: metade(proporcaoFixa(prop)) } : d0
       const ator = aj.ator && typeof aj.ator === 'object' ? (aj.ator as AjusteAtor) : null
       const ini = c.ini!
       const fim = c.fim!
@@ -194,10 +198,10 @@ export function adaptar(dados: ProjetoApi, bib: BibliotecaPrevia): Montagem {
         insert: d.divisao || !d.ator ? insertDa(c, d, bib) : null,
         ajuste: { zoom: numero(aj.zoom), x: numero(aj.x), y: numero(aj.y) },
         // com o recorte do ator pronto: o canto vira só a pessoa (sem o cenário); na caixa a cabeça sai por cima dela (a não
-        // ser que o criador a ponha para dentro) e, na tela dividida, sai por cima do insert se ele pedir (`ator.cabeca`)
+        // ser que o criador a ponha para dentro). Na tela dividida a cabeça nunca sai: o ator fica na área dele
         ajusteAtor: d.modo
           ? { ...(ator ?? {}), modo: d.modo === 'canto' && comRecorte ? 'recortado' : d.modo, cabeca: d.modo === 'caixa' && comRecorte && (ator?.cabeca ?? true) }
-          : ator && { ...ator, cabeca: !!(comRecorte && d.divisao?.modo === 'metade' && ator.cabeca) },
+          : ator && { ...ator, cabeca: false },
         fala: palavras.filter((w) => w.ini >= ini - 0.01 && w.ini < fim).map((w) => ({ texto: w.texto, ini: +(w.ini - ini).toFixed(3), fim: +(w.fim - ini).toFixed(3) })),
       }
     })

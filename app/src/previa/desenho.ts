@@ -261,8 +261,9 @@ export function insertNoLugar(p: { midias: MidiaPrevia[]; rel: number; dur: numb
       estilo: areaDoInsert(p.divisao),
       filhos: [
         // corte seco: a mídia já entra inteira (a entrada da cena, se houver, é a do Entrada; antes havia um "Surgir" do
-        // preto que piscava na tela cheia)
-        { chave: `moldura${k}`, classe: 'absolute inset-0', estilo: { visibility: 'visible' }, filhos: [{ chave: 'ajuste', classe: 'size-full', estilo: mexe, filhos: [midia(p.midias[k], k, rel - k * parte)] }] },
+        // preto que piscava na tela cheia). `inherit`, nunca `visible`: a cena seguinte é montada antes numa camada escondida
+        // (visibility: hidden), e um filho `visible` furaria a camada e cobriria a cena atual
+        { chave: `moldura${k}`, classe: 'absolute inset-0', estilo: { visibility: 'inherit' }, filhos: [{ chave: 'ajuste', classe: 'size-full', estilo: mexe, filhos: [midia(p.midias[k], k, rel - k * parte)] }] },
         // a mídia seguinte da sequência, já carregada e parada no começo, escondida: a troca não espera a busca
         k + 1 < n && !MODO.exato && { chave: `moldura${k + 1}`, classe: 'absolute inset-0', estilo: { visibility: 'hidden' }, filhos: [{ chave: 'ajuste', classe: 'size-full', estilo: mexe, filhos: [midia(p.midias[k + 1], k + 1, 0, false, true)] }] },
       ].filter(Boolean) as V[],

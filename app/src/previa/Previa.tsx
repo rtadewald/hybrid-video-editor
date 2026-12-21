@@ -456,9 +456,8 @@ function estiloDoAtor(c: CenaMontada, rosto: Rosto | null, m: Montagem, lw: numb
   const quadro = { left: pct(g.tx), top: pct(g.ty), width: pct(g.s), height: pct(g.s) }
   if (g.modo === 'metade') {
     const f = c.d.divisao!.f
-    // a cabeça saindo por cima do insert: a pessoa recortada só acima do limite (embaixo dele, o ator inteiro já aparece)
-    const pessoa = c.ajusteAtor?.cabeca && !m.deitado ? { recorte: `inset(0 0 ${pct(1 - f)} 0)` } : undefined
-    return { mostrar: true, por_cima: false, recorte: m.deitado ? `inset(0 0 0 ${pct(f)})` : `inset(${pct(f)} 0 0 0)`, quadro, pessoa }
+    // o ator só na área dele, abaixo (ou, deitado, à direita) do limite
+    return { mostrar: true, por_cima: false, recorte: m.deitado ? `inset(0 0 0 ${pct(f)})` : `inset(${pct(f)} 0 0 0)`, quadro }
   }
   // recortado (o canto com a máscara): só a pessoa, sem o cenário; o ator inteiro some (segue tocando: é o relógio e a voz)
   if (g.modo === 'recortado') return { mostrar: false, por_cima: true, recorte: undefined, quadro, pessoa: {} }
