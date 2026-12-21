@@ -487,4 +487,18 @@ select.vel{appearance:none;-webkit-appearance:none;border:0;cursor:pointer;text-
 .quadro{container-type:size}
 .quadro>.palco-video{position:relative;width:min(100cqw,calc(100cqh * 9 / 16));height:min(100cqh,calc(100cqw * 16 / 9));aspect-ratio:auto;max-width:none;max-height:none}
 .palco-video>.previa{width:100%;height:100%}
-.palco-video>.barra-video{position:absolute;inset:auto 10px 10px 10px;height:auto}
+/* o player: colado no fundo do card, sem caixa — ícones brancos sobre um degradê, a linha do progresso em cima */
+.quadro>.barra-video{position:absolute;inset:auto 5px 5px 5px;height:auto;max-width:none;max-height:none;aspect-ratio:auto;z-index:4;display:flex;align-items:center;gap:2px;padding:14px 10px 6px;border-radius:0 0 13px 13px;background:linear-gradient(transparent,rgba(0,0,0,.6));backdrop-filter:none;color:#fff}
+.quadro>.barra-video .tocar{width:30px;height:30px;background:none;color:#fff;border-radius:6px}
+.quadro>.barra-video .tocar .ic{width:15px;height:15px}
+.quadro>.barra-video .tocar .pausa i{background:#fff}
+.quadro>.barra-video .relogio{margin-left:4px;font-size:12px}
+.quadro>.barra-video .vel-ciclo{background:none;font-size:12px;height:26px;padding:0 6px}
+.quadro>.barra-video .icone-btn{width:30px;height:30px;background:none}
+.quadro>.barra-video .icone-btn .ic{width:16px;height:16px}
+.progresso-video{position:absolute;left:10px;right:10px;top:4px;height:12px;cursor:pointer;display:flex;align-items:center}
+.progresso-video::before{content:'';position:absolute;left:0;right:0;height:3px;border-radius:2px;background:rgba(255,255,255,.25)}
+.progresso-video i{position:relative;height:3px;border-radius:2px;background:var(--acento)}
+.quadro:not(:hover) .barra-video{opacity:1}
+.quadro>.barra-video .tocar{border:0;box-shadow:none}
+.quadro>.palco-video{margin-bottom:auto}

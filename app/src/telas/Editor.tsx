@@ -487,8 +487,10 @@ export default function Editor({ slug }: { slug?: string | null }) {
         <button className={`sobre-tocar${tocando ? ' tocando' : ''}`} aria-label={tocando ? 'Pausar' : 'Tocar'} title="Tocar (Espaço)" onClick={() => vivo.current.alternar()}>
           {tocando ? <span className="pausa"><i /><i /></span> : <Icone nome="tocar" />}
         </button>
-        {/* a barra do player, dentro do vídeo, embaixo: o transporte, a velocidade (clique alterna) e a tela cheia */}
+        </div>
+        {/* o player, colado no fundo do card: a linha do progresso (clique leva ao ponto) e os ícones soltos sobre um degradê */}
         <div className="barra-video" onClick={(e) => e.stopPropagation()}>
+          <div className="progresso-video" onClick={(e) => { const r = e.currentTarget.getBoundingClientRect(); ir(((e.clientX - r.left) / r.width) * duracao) }}><i style={{ width: `${duracao ? (100 * t) / duracao : 0}%` }} /></div>
           <button className="tocar" aria-label={tocando ? 'Pausar' : 'Tocar'} title="Tocar (Espaço)" onClick={() => vivo.current.alternar()}>
             {tocando ? <span className="pausa"><i /><i /></span> : <Icone nome="tocar" />}
           </button>
@@ -496,7 +498,6 @@ export default function Editor({ slug }: { slug?: string | null }) {
           <span className="estica" />
           <button className="vel-ciclo" title="Velocidade (clique alterna)" onClick={() => setVel([0.5, 1, 1.5, 2][([0.5, 1, 1.5, 2].indexOf(vel) + 1) % 4])}>{String(vel).replace('.', ',')}×</button>
           {telaCheia}
-        </div>
         </div>
       </div>
       {pj.erro && <p className="aviso" onClick={pj.limparErro}>{pj.erro}</p>}
