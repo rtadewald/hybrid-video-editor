@@ -135,10 +135,7 @@ export default function Presets() {
   )
 }
 
-/** O insert da cena dentro do mock (no Editor): a miniatura da mídia ou o quadro de um motion, no lugar do cinza. */
-export type InsertNoMock = { imagem?: string; video?: string }
-
-export function CartaoPreset({ p: p0, codigo, padrao, fora, acoes, ator, soMock, insert }: { p?: Preset; codigo: string; padrao?: boolean; fora?: boolean; acoes?: ReactNode; ator: number; soMock?: boolean; insert?: InsertNoMock }) {
+export function CartaoPreset({ p: p0, codigo, padrao, fora, acoes, ator, soMock }: { p?: Preset; codigo: string; padrao?: boolean; fora?: boolean; acoes?: ReactNode; ator: number; soMock?: boolean }) {
   // a ref (o trecho do vídeo de onde o preset saiu) parada no quadro do meio; ao passar o mouse, o mock da receita
   // anima por cima, do começo. Sem ref, o mock fica à vista e só anima no mouse. `soMock` (o encaixe do Editor): sempre
   // o mock, animando sem parar (dá para comparar os presets de olho); a ref fica para a página Presets
@@ -148,7 +145,7 @@ export function CartaoPreset({ p: p0, codigo, padrao, fora, acoes, ator, soMock,
     <div className={`preset${padrao ? ' padrao' : ''}${fora ? ' fora' : ''}${sobre ? ' sobre' : ''}`} title={p?.descricao} onMouseEnter={() => setSobre(true)} onMouseLeave={() => setSobre(false)}>
       <div className="quadro-preset">
         {p?.previa && <video src={`${p.previa}#t=${((p.receita?.duracao_ref ?? 2) * 0.6).toFixed(2)}`} muted playsInline preload="metadata" />}
-        {(sobre || !p?.previa) && <div className={`mock${p?.previa ? ' por-cima' : ''}`}><Palco receita={p?.receita} ator={ator} parado={!sobre && !soMock} insert={insert} /></div>}
+        {(sobre || !p?.previa) && <div className={`mock${p?.previa ? ' por-cima' : ''}`}><Palco receita={p?.receita} ator={ator} parado={!sobre && !soMock} /></div>}
         {p?.previa && <span className="selo-ref">{sobre ? 'mock' : 'ref'}</span>}
       </div>
       <span className="marcado"><Icone nome="check" /></span>
@@ -161,7 +158,7 @@ export function CartaoPreset({ p: p0, codigo, padrao, fora, acoes, ator, soMock,
 
 // A prévia de um preset: um retângulo cinza por card da receita, entrando e saindo como ela manda, em laço. As medidas
 // da receita são em % da área (x e largura da largura; y e altura da altura).
-function Palco({ receita, ator, parado, insert }: { receita?: Receita; ator: number; parado?: boolean; insert?: InsertNoMock }) {
+function Palco({ receita, ator, parado }: { receita?: Receita; ator: number; parado?: boolean }) {
   const ref = useRef<HTMLDivElement>(null)
   useEffect(() => {
     const el = ref.current
@@ -200,11 +197,7 @@ function Palco({ receita, ator, parado, insert }: { receita?: Receita; ator: num
     <div ref={ref} className="palco" style={{ height: `${area * 100}%` }}>
       {(receita?.cards ?? []).map((c, i) => {
         const r = c.repouso
-        return (
-          <i key={i} className={insert ? 'com-insert' : undefined} style={{ left: `${r.cx - r.w / 2}%`, top: `${r.cy - r.h / 2}%`, width: `${r.w}%`, height: `${r.h}%`, zIndex: r.z ?? i, borderRadius: r.raio ? `${r.raio}px` : undefined }}>
-            {insert?.imagem ? <img src={insert.imagem} alt="" /> : insert?.video ? <video src={`${insert.video}#t=1.5`} muted playsInline preload="metadata" /> : null}
-          </i>
-        )
+        return <i key={i} style={{ left: `${r.cx - r.w / 2}%`, top: `${r.cy - r.h / 2}%`, width: `${r.w}%`, height: `${r.h}%`, zIndex: r.z ?? i, borderRadius: r.raio ? `${r.raio}px` : undefined }} />
       })}
     </div>
   )
