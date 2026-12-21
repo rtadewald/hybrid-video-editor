@@ -585,15 +585,7 @@ button.link{font-size:inherit;color:var(--acento);text-decoration:underline;text
 .mini-layout.embaixo b:nth-child(3){grid-column:1/3}
 /* ---------- a cena do Inserts numa tela só: a mídia | o encaixe | o preset, o ajuste, a entrada e os sons ---------- */
 .p-cena .estica,.janela-direcao .estica{flex:1}
-.cena-grade{flex:1;min-height:0;display:grid;grid-template-columns:92px minmax(230px,.8fr) minmax(0,1.9fr);gap:0}
-.cena-grade>div{min-height:0;min-width:0;display:flex;flex-direction:column;gap:14px;overflow:auto;scrollbar-width:none}
-.cg-encaixe{padding:0 22px;margin:0 22px 0 18px;border-left:1px solid rgba(127,127,127,.13);border-right:1px solid rgba(127,127,127,.13)}
 /* a mídia */
-.cg-midia{gap:10px!important}
-.cg-midia .setas{display:flex;justify-content:space-between}
-.cg-midia .setas button{width:28px;height:28px;border-radius:14px;display:grid;place-items:center;color:var(--cinza);background:var(--linha);transition:background .2s,color .2s}
-.cg-midia .setas button:hover{color:var(--tinta)}
-.cg-midia .setas .ic{width:12px;height:12px}
 .op-mini{display:flex;flex-direction:column;gap:4px;align-items:center;font-size:10px;color:var(--cinza)}
 .op-img{position:relative;display:grid;place-items:center;width:100%;aspect-ratio:3/4;border-radius:14px;overflow:hidden;background:var(--linha);border:2px solid transparent;transition:transform .4s cubic-bezier(.22,1,.36,1),border-color .25s,box-shadow .3s}
 .op-img img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
@@ -633,8 +625,6 @@ button.link{font-size:inherit;color:var(--acento);text-decoration:underline;text
 .zerar.oculto{opacity:0;pointer-events:none;transform:scale(.5)}
 .zerar .ic{width:13px;height:13px}
 /* o preset, o ajuste, a entrada e os sons */
-.cg-topo{display:flex;align-items:center;justify-content:space-between;min-height:30px}
-.cg-topo .ver-direcao{align-self:center;height:30px}
 .presets-faixa{flex:none}
 .presets-faixa>button{transition:transform .4s cubic-bezier(.22,1,.36,1),opacity .3s}
 .presets-faixa>button:hover{transform:translateY(-4px)}
@@ -646,7 +636,6 @@ button.link{font-size:inherit;color:var(--acento);text-decoration:underline;text
 .cc-quadro{position:relative;display:block;aspect-ratio:9/16;background:linear-gradient(160deg,#20262a,#0e1113)}
 .cc-quadro i{position:absolute;inset:34% 16%;border-radius:8px;background:linear-gradient(135deg,var(--acento),#f0b48a);transition:inset .6s cubic-bezier(.22,1,.36,1),border-radius .6s}
 .cartao-cheio:hover .cc-quadro i,.cartao-cheio.ativo .cc-quadro i{inset:0;border-radius:0}
-.linha-ctl{flex:none;display:grid;grid-template-columns:1.4fr 1fr 1fr 28px;gap:18px;align-items:end;padding:12px 14px;border-radius:16px;background:var(--linha)}
 .linha-ctl .zerar{background:var(--painel)}
 .entradas-faixa{grid-auto-columns:62px}
 .ent-mini{transition:border-color .25s,transform .4s cubic-bezier(.22,1,.36,1)}
@@ -664,3 +653,143 @@ button.link{font-size:inherit;color:var(--acento);text-decoration:underline;text
 .lado-ator i{position:absolute;bottom:0;width:22px;height:34px;margin-left:-11px;border-radius:11px 11px 3px 3px;background:var(--acento);pointer-events:none;transition:left .55s cubic-bezier(.22,1,.36,1)}
 .lado-ator i::before{content:"";position:absolute;left:50%;top:-14px;width:14px;height:14px;margin-left:-7px;border-radius:7px;background:inherit}
 .lado-ator.l-esquerda i{left:16.6%}.lado-ator.l-meio i{left:50%}.lado-ator.l-direita i{left:83.3%}
+/* ---------- a cena por caso: só o ator, esperando a mídia, mídia, motion ---------- */
+.cena-grade{animation:cg-surge .45s cubic-bezier(.22,1,.36,1)}
+@keyframes cg-surge{from{opacity:.4}to{opacity:1}}
+.cg-n{font-size:22px;font-weight:500;text-align:center;line-height:1;font-variant-numeric:tabular-nums}
+.cg-n small{font-size:11px;color:var(--cinza);font-weight:400}
+.conceitos-linha .conceito{gap:6px;padding:9px 0 7px;min-width:0}
+.conceitos-linha .conceito span{font-size:10.5px;line-height:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+.conceitos-linha .mini-conceito{width:28px;height:48px}
+/* a direção da cena: o que aparece (edita-se ali mesmo) e a fala */
+/* o motion: a prévia tocando em pé e os textos ao lado */
+.motion-cena{display:grid;grid-template-columns:auto minmax(0,1fr);gap:20px;align-items:start}
+.mc-previa{display:grid;place-items:center;height:250px;aspect-ratio:9/16;border-radius:16px;overflow:hidden;background:#0b0d0e;box-shadow:0 14px 34px rgba(0,0,0,.25);animation:mc-surge .6s cubic-bezier(.22,1,.36,1)}
+@keyframes mc-surge{from{opacity:0;transform:translateY(12px) scale(.96)}}
+.mc-previa video{width:100%;height:100%;object-fit:cover}
+.mc-campos{display:flex;flex-direction:column;gap:12px;animation:cg-entra .55s .08s cubic-bezier(.22,1,.36,1) both}
+.mc-campos .campo{font-size:14px}
+/* esperando a mídia: um cartão grande, tracejado, que respira */
+.pedir-midia:hover{background:color-mix(in srgb,var(--acento) 12%,transparent);transform:translateY(-3px)}
+.pedir-midia b{font-weight:500;font-size:15px}
+.pedir-midia small{color:var(--cinza);font-size:12px}
+.pm-icone{width:46px;height:46px;border-radius:23px;display:grid;place-items:center;background:var(--acento);color:#fff;margin-bottom:6px;animation:pm-respira 2.2s ease-in-out infinite}
+.pm-icone .ic{width:18px;height:18px}
+@keyframes pm-respira{50%{transform:scale(1.1);box-shadow:0 0 0 10px color-mix(in srgb,var(--acento) 15%,transparent)}}
+/* só o ator: um quadrinho que mostra o zoom (o punch-in) e os controles ao lado */
+.ator-quadro i{position:absolute;left:50%;bottom:0;width:56%;height:64%;transform:translateX(-50%) scale(var(--z));transform-origin:50% 30%;transition:transform .6s cubic-bezier(.22,1,.36,1)}
+.ator-quadro i::before{content:"";position:absolute;left:50%;top:0;width:44%;aspect-ratio:1;transform:translateX(-50%);border-radius:50%;background:var(--acento)}
+.ator-quadro i::after{content:"";position:absolute;left:0;right:0;bottom:0;height:58%;border-radius:40px 40px 0 0;background:var(--acento);opacity:.75}
+.ator-quadro.zoom{box-shadow:0 0 0 2px var(--acento)}
+.ator-acoes{display:flex;gap:10px;align-items:center}
+.ator-acoes .btn-claro{display:inline-flex;align-items:center;gap:6px}
+.ator-acoes .ic{width:12px;height:12px}
+/* as três faixas da cena: o cabeçalho (a cena e a direção dela), o meio (a mídia | o encaixe | o caso), o pé (entrada e sons) */
+.cena-grade{flex:1;min-height:0;display:grid;grid-template-columns:92px minmax(240px,.75fr) minmax(0,1.9fr);grid-template-rows:auto minmax(0,1fr) auto;grid-template-areas:"cab cab cab" "midia encaixe caso" "pe pe pe";column-gap:22px;row-gap:18px}
+.cena-grade.caso-ator{grid-template-columns:minmax(240px,.75fr) minmax(0,1.9fr);grid-template-areas:"cab cab" "encaixe caso" "pe pe"}
+.cg-cab{grid-area:cab;display:flex;align-items:center;gap:16px;min-width:0}
+.cg-cab .setas{display:flex;gap:6px}
+.cg-cab .setas button{width:28px;height:28px;border-radius:14px;display:grid;place-items:center;color:var(--cinza);background:var(--linha);transition:background .2s,color .2s}
+.cg-cab .setas button:hover{color:var(--tinta)}
+.cg-cab .setas .ic{width:12px;height:12px}
+.cg-cab .ver-direcao{height:30px;flex:none}
+.cg-midia,.cg-encaixe,.cg-insert{min-height:0;min-width:0;display:flex;flex-direction:column;gap:14px;overflow:auto;scrollbar-width:none}
+.cg-midia{grid-area:midia;gap:10px}
+.cg-encaixe{grid-area:encaixe;padding:0 22px;border-left:1px solid rgba(127,127,127,.13);border-right:1px solid rgba(127,127,127,.13)}
+.caso-ator .cg-encaixe{padding-left:0;border-left:0}
+.cg-insert{grid-area:caso}
+.cg-pe{grid-area:pe;display:grid;grid-template-columns:minmax(0,1fr) minmax(200px,.42fr);gap:28px;align-items:end;padding-top:14px;border-top:1px solid rgba(127,127,127,.13)}
+.cg-pe .sons-cena{align-self:stretch}
+/* a direção da cena, em linha: [Disposição: o que aparece] e a fala */
+.dir-cena{flex:1;min-width:0;display:grid;grid-template-columns:auto minmax(0,1fr);column-gap:6px;row-gap:2px;align-items:baseline}
+.dir-disp{font-size:13.5px;color:var(--acento);white-space:nowrap}
+.dir-texto{display:flex;align-items:baseline;min-width:0}
+.dir-texto b{font-weight:400;color:var(--acento)}
+.dir-cena .campo.claro{flex:1;min-width:0;background:transparent;border:0;padding:2px 4px;margin:-2px 0;font-size:13.5px;height:auto;border-radius:8px;box-shadow:none;text-overflow:ellipsis}
+.dir-cena .campo.claro:hover{background:var(--linha)}
+.dir-cena .campo.claro:focus{outline:none;background:var(--linha)}
+.dir-fala{grid-column:1/-1;margin:0;font-size:12px;line-height:1.4;color:var(--cinza);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dir-fala small{display:inline-block;margin-right:6px;padding:1px 6px;border-radius:6px;background:var(--linha);font-variant-numeric:tabular-nums}
+/* esperando a mídia (ou só o ator): o pedido grande, tracejado, ocupa a área do caso */
+.pedir-midia{flex:1;min-height:150px;max-height:340px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;border-radius:20px;border:1.5px dashed color-mix(in srgb,var(--acento) 55%,transparent);background:color-mix(in srgb,var(--acento) 6%,transparent);color:var(--tinta);transition:background .3s,transform .4s cubic-bezier(.22,1,.36,1);animation:cg-entra .5s cubic-bezier(.22,1,.36,1)}
+.caso-ator .pedir-midia{border-color:rgba(127,127,127,.3);background:transparent}
+.caso-ator .pedir-midia .pm-icone{background:var(--linha);color:var(--tinta);animation:none}
+/* só o ator: o quadrinho mostra o zoom (o punch-in) */
+.ator-cena{display:flex;gap:18px;align-items:center}
+.ator-quadro{flex:none;position:relative;height:120px;aspect-ratio:9/16;border-radius:12px;overflow:hidden;background:linear-gradient(170deg,#2c3236,#14181a)}
+.ator-ctl{flex:1;min-width:0;display:flex;flex-direction:column;gap:10px}
+.neo .dir-cena .campo.claro,.dir-cena .campo.claro{background:transparent;border-color:transparent}
+.neo .dir-cena .campo.claro:hover,.neo .dir-cena .campo.claro:focus{background:var(--linha)}
+.dir-texto b{margin-left:1px}
+/* o caso cresce com a altura do painel: os cartões de preset e a prévia do motion */
+.cg-insert{container-type:size}
+.entrada-cena .rotulo{justify-content:flex-start}
+/* o ajuste do insert, na coluna do encaixe: o zoom inteiro e as posições lado a lado */
+.linha-ctl{flex:none;display:grid;grid-template-columns:1fr 1fr 28px;gap:10px 14px;align-items:end;padding:12px 14px;border-radius:16px;background:var(--linha);animation:cg-entra .5s cubic-bezier(.22,1,.36,1)}
+.linha-ctl .lc-titulo{grid-column:1/-1;font-size:11px;letter-spacing:.4px;text-transform:uppercase;color:var(--cinza);margin-bottom:-4px}
+.linha-ctl>.bloco:nth-of-type(1){grid-column:1/-1}
+/* os presets: todos à vista, quebrando em linhas */
+.cg-insert .presets-faixa{grid-auto-flow:row;grid-template-columns:repeat(auto-fill,minmax(98px,1fr));grid-auto-columns:auto;overflow:visible}
+.cg-insert .presets-faixa>button{animation:pf-entra .5s cubic-bezier(.22,1,.36,1) both}
+.cg-insert .presets-faixa>button:nth-child(2){animation-delay:.03s}.cg-insert .presets-faixa>button:nth-child(3){animation-delay:.06s}.cg-insert .presets-faixa>button:nth-child(4){animation-delay:.09s}.cg-insert .presets-faixa>button:nth-child(5){animation-delay:.12s}.cg-insert .presets-faixa>button:nth-child(6){animation-delay:.15s}.cg-insert .presets-faixa>button:nth-child(n+7){animation-delay:.18s}
+@keyframes pf-entra{from{opacity:0;transform:translateY(10px) scale(.97)}}
+.mc-previa{height:clamp(200px,calc(100cqh - 10px),330px)}
+.cg-insert .bloco-presets{flex:1;min-height:0;display:flex;flex-direction:column}
+.cg-insert .grade-cabe{flex:1;min-height:0;align-content:start;justify-content:start;overflow:hidden}
+.cg-insert .grade-cabe .preset b,.cartao-cheio b{font-size:11px}
+/* painel baixo (tela pequena, ou o layout embaixo): a entrada encolhe (o nome no título) e a fala sai do cabeçalho */
+.cena-grade{container:cena/size}
+.cg-encaixe{scrollbar-width:thin}
+@container cena (max-height:600px){
+  .entradas-faixa{grid-auto-columns:38px}
+  .ent-nome{display:none}
+  .dir-fala{display:none}
+  .cg-pe{padding-top:10px}
+  .cena-grade{row-gap:12px}
+}
+/* painel estreito (o layout atual, ao lado da prévia): o caso desce para baixo da mídia e do encaixe */
+.e-inserts .p-cena{container:painel/inline-size}
+@container painel (max-width:640px){
+  .cena-grade{overflow-y:auto;scrollbar-width:thin;grid-template-columns:84px minmax(0,1fr);grid-template-rows:auto auto minmax(300px,1fr) auto;grid-template-areas:"cab cab" "midia encaixe" "caso caso" "pe pe"}
+  .cena-grade.caso-ator{grid-template-columns:minmax(0,1fr);grid-template-rows:auto auto minmax(200px,1fr) auto;grid-template-areas:"cab" "encaixe" "caso" "pe"}
+  .cg-encaixe{border-right:0;padding-right:0;overflow:visible;min-height:auto}
+  .cg-midia{min-height:auto}
+  .cg-midia{flex-direction:row;flex-wrap:wrap;align-content:flex-start;overflow:visible}
+  .cg-midia .op-mini{width:84px}
+  .cg-pe{grid-template-columns:minmax(0,1fr)}
+  .cg-cab .dir-cena{display:none}
+}
+/* a faixa de entradas cabe na largura (os cartões encolhem) */
+.entradas-faixa{grid-auto-flow:row;overflow:visible}
+.entradas-faixa .ent{min-width:0}
+.ent-nome{overflow:hidden;text-overflow:ellipsis}
+/* o motion: a prévia não passa de 40% da largura da área */
+.mc-previa{height:min(330px,calc(100cqh - 10px),70cqw)}
+/* só o ator: os jeitos de pôr um insert, grandes e animados */
+.pi-grade{display:grid;grid-template-columns:repeat(4,minmax(0,150px));gap:12px}
+.pi-card{display:flex;flex-direction:column;gap:8px;align-items:center;font-size:12px;color:var(--cinza);animation:pf-entra .5s cubic-bezier(.22,1,.36,1) both}
+.pi-card:nth-child(2){animation-delay:.05s}.pi-card:nth-child(3){animation-delay:.1s}.pi-card:nth-child(4){animation-delay:.15s}
+.pi-card b{font-weight:500}
+.pi-card:hover{color:var(--tinta)}
+.pi-quadro{display:grid;place-items:center;width:100%;aspect-ratio:3/4;border-radius:16px;background:var(--linha);border:1.5px solid transparent;transition:border-color .25s,transform .4s cubic-bezier(.22,1,.36,1)}
+.pi-card:hover .pi-quadro{border-color:var(--acento);transform:translateY(-4px)}
+.pi-quadro .mini-conceito{transform:scale(2)}
+.pi-card:hover .m-dividida b:first-child{animation:mc-div 1.6s ease-in-out infinite alternate}
+.pi-card:hover .m-dividida b:last-child{animation:mc-div-ator 1.6s ease-in-out infinite alternate}
+.pi-card:hover .m-sobre b:last-child{animation:mc-sobre 1.6s ease-in-out infinite alternate}
+.pi-card:hover .m-insert b:first-child{animation:mc-ins 1.6s ease-in-out infinite alternate}
+.pi-card:hover .m-comentario b:first-child{animation:mc-com 1.4s ease-in-out infinite alternate}
+/* as cenas em volta: o ritmo */
+.ev{display:flex;flex-direction:column;gap:5px;align-items:center;font-size:11px;color:var(--cinza)}
+.ev-img{position:relative;display:grid;place-items:center;width:100%;aspect-ratio:9/16;border-radius:12px;overflow:hidden;background:var(--linha);border:2px solid transparent;transition:transform .4s cubic-bezier(.22,1,.36,1),border-color .25s;opacity:.75}
+.ev-img img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.ev-mot{padding:6px;font-size:10px;line-height:1.25;text-align:center;color:var(--tinta)}
+.ev:hover .ev-img{transform:translateY(-3px);opacity:1}
+.ev.atual .ev-img{border-color:var(--acento);opacity:1}
+.ev small b{color:var(--tinta);font-weight:500}
+.ev .mini-conceito{transform:scale(1.2)}
+.em-volta{flex:1 1 0;min-height:130px;display:flex;flex-direction:column}
+.ev-faixa{flex:1;min-height:0;display:grid;gap:8px;align-content:start;justify-content:start;overflow:hidden}
+.pedir-midia{flex:0 1 auto;height:min(300px,45cqh)}
+.mc-campos textarea.campo{height:auto;min-height:4.2em;resize:none;line-height:1.4}
+.motion-cena{flex:none}

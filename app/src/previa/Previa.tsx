@@ -442,7 +442,14 @@ function estiloDoAtor(c: CenaMontada, rosto: Rosto | null, m: Montagem, lw: numb
   const cheio = { left: 0, top: 0, width: '100%', height: '100%' }
   if (!c.d.ator) return { mostrar: false, por_cima: false, recorte: undefined, quadro: cheio }
   // sem insert, a disposição dividida não tem o que mostrar em cima: o ator fica como na Full ator (a área marcada cobre)
-  if (c.d.ator === 'cheio') return { mostrar: true, por_cima: false, recorte: undefined, quadro: cheio }
+  if (c.d.ator === 'cheio') {
+    // o zoom no ator (o punch-in de uma cena só dele): o quadro cresce preso ao rosto, que fica no mesmo lugar
+    const z = Math.min(Math.max(c.ajusteAtor?.zoom ?? 1, 1), 2)
+    if (z < 1.001) return { mostrar: true, por_cima: false, recorte: undefined, quadro: cheio }
+    const [ax, ay] = rosto ? [rosto.cx, rosto.cy] : [0.5, 0.4]
+    const p = (x: number) => `${(x * 100).toFixed(3)}%`
+    return { mostrar: true, por_cima: false, recorte: undefined, quadro: { left: p(-(z - 1) * ax), top: p(-(z - 1) * ay), width: p(z), height: p(z) } }
+  }
   const g: Geometria | null = geometriaDoAtor(c.d.divisao, c.ajusteAtor, rosto)
   if (!g) return { mostrar: true, por_cima: false, recorte: undefined, quadro: cheio }
   const pct = (x: number) => `${(x * 100).toFixed(3)}%`

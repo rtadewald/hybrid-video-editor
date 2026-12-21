@@ -91,7 +91,9 @@ que tocam fora da ordem da fala; o clipe movido ganha `ordem`.
   que a disposição aceita. Uma alternativa que é outro conceito traz o seu `aparece` e até `disposicao`, que valem no lugar dos da cena.
   Uma cena com insert e sem opções está esperando a mídia (aparece em `ed <slug> validar` como pendência).
 - `encaixe.preset`: `null` = o padrão da tabela de encaixe; um PRE escolhido tem de ser um dos permitidos da linha.
-  `encaixe.ajustes`: zoom, posição, recorte, tamanho; só o criador grava.
+  `encaixe.ajustes`: zoom, posição, recorte, tamanho; só o criador grava. O do insert: `zoom`, `x`, `y`, `cheio` (a mídia na
+  tela toda, sem preset), `proporcao` (a altura do insert na dividida). O do ator, em `ator`: `x`, `y`, `escala`, `dy`,
+  `zoom` (na Full ator é o zoom nele, preso ao rosto) e `cabeca` (saindo por cima, com o recorte).
 - `enriquecimento`: `entrada` (TRA; `null` = corte seco) e `sons`, cada um preso a uma palavra da cena.
 - `autor`: quem mudou a cena por último. Numa cena do `criador`, o Claude só mexe com `--a-pedido`.
 

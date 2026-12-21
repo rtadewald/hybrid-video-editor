@@ -67,13 +67,44 @@ const num = (x: number, casas = 2) => x.toFixed(casas).replace('.', ',')
 // O valor do slider cresce para a direita = mais alto / maior.
 /** O Encaixe por conceito: cada um junta as disposições do catálogo que são variações dele (a proporção, a forma do ator). */
 const CONCEITOS = [
-  { id: 'ator', nome: 'Só o ator', disps: ['full-ator'], padrao: 'full-ator' },
-  { id: 'dividida', nome: 'Tela dividida', disps: ['dividida-50-50', 'dividida-70-30'], padrao: 'dividida-50-50' },
-  { id: 'sobre', nome: 'Ator sobre o insert', disps: ['caixa', 'canto'], padrao: 'canto' },
-  { id: 'insert', nome: 'Só o insert', disps: ['insert-tela-cheia'], padrao: 'insert-tela-cheia' },
-  { id: 'comentario', nome: 'Comentário', disps: ['comentario'], padrao: 'comentario' },
+  { id: 'ator', nome: 'Só o ator', curto: 'Ator', disps: ['full-ator'], padrao: 'full-ator' },
+  { id: 'dividida', nome: 'Tela dividida', curto: 'Dividida', disps: ['dividida-50-50', 'dividida-70-30'], padrao: 'dividida-50-50' },
+  { id: 'sobre', nome: 'Ator sobre o insert', curto: 'Sobre', disps: ['caixa', 'canto'], padrao: 'canto' },
+  { id: 'insert', nome: 'Só o insert', curto: 'Insert', disps: ['insert-tela-cheia'], padrao: 'insert-tela-cheia' },
+  { id: 'comentario', nome: 'Comentário', curto: 'Coment.', disps: ['comentario'], padrao: 'comentario' },
 ]
 const numero = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) ? v : undefined)
+
+/** Uma grade de cartões em pé (9:16 e o nome embaixo) que cabe inteira na área dela: mede a área e escolhe o número de
+ *  colunas que deixa os cartões maiores sem passar da altura (todos à vista, sem rolar). */
+function GradeQueCabe({ n, children, max = 170, nome = 44, className = 'presets-cena presets-faixa grade-cabe' }: { n: number; children: React.ReactNode; max?: number; nome?: number; className?: string }) {
+  const ref = useRef<HTMLDivElement>(null)
+  const [cols, setCols] = useState<[number, number] | null>(null)
+  useEffect(() => {
+    const el = ref.current
+    if (!el) return
+    const medir = () => {
+      const W = el.clientWidth, H = el.clientHeight, g = 8
+      if (!W || !H || !n) return
+      let melhor: [number, number] = [n, 0]
+      for (let c = 1; c <= n; c++) {
+        const r = Math.ceil(n / c)
+        const w = Math.min((W - (c - 1) * g) / c, ((H - (r - 1) * g) / r - nome) / (16 / 9), max)
+        if (w > melhor[1]) melhor = [c, w]
+      }
+      setCols((x) => (x && x[0] === melhor[0] && Math.abs(x[1] - melhor[1]) < 1 ? x : melhor))
+    }
+    medir()
+    const ro = new ResizeObserver(medir)
+    ro.observe(el)
+    return () => ro.disconnect()
+  }, [n, max, nome])
+  return (
+    <div ref={ref} className={className} style={cols ? { gridTemplateColumns: `repeat(${cols[0]}, ${Math.floor(cols[1])}px)` } : undefined}>
+      {children}
+    </div>
+  )
+}
 
 function controlesDoAtor(disp: string) {
   if (disp.startsWith('dividida')) return {
@@ -843,69 +874,95 @@ export default function Editor({ slug }: { slug?: string | null }) {
         </div>
       )
 
-      // ---- a mídia: as opções em miniatura (o nome no título) e o banco
+      // ---- o que a cena é: só o ator | esperando a mídia | uma mídia do banco | um motion. Cada caso tem a sua tela.
+      const opE = atual.opcoes[atual.escolhida] as (typeof atual.opcoes)[number] | undefined
+      const infoE = atual.opcoes_info?.[atual.escolhida]
+      const motionE = infoE?.motion ?? null
+      const comMidia = (infoE?.midias.length ?? 0) > 0
+      const caso: 'ator' | 'vazio' | 'midia' | 'motion' = !temInsert ? 'ator' : motionE ? 'motion' : comMidia ? 'midia' : 'vazio'
+      const abrirBanco = () => setDoBanco('')
+
+      // ---- a mídia: as opções em miniatura (o motion toca a prévia; o nome no título) e o banco
       const opcoes = (
         <>
           {atual.opcoes.map((o, i) => {
             const info = atual.opcoes_info?.[i]
             const mini = info?.midias[0]?.miniatura
             const cod = info?.midias[0]?.codigo ?? info?.motion?.codigo
+            const ativa = atual.escolhida === i
             return (
-              <button key={i} className={`op-mini${atual.escolhida === i ? ' ativa' : ''}`} disabled={travado}
+              <button key={i} className={`op-mini${ativa ? ' ativa' : ''}`} disabled={travado}
                 title={`${i === 0 ? 'Recomendada' : `Alternativa ${i}`}\n${info?.midias.map((m) => `${m.codigo} · ${m.nome}`).join('\n') || info?.motion?.nome || o.aparece || ''}`}
-                onClick={() => atual.escolhida !== i && cmd(['cena', atual.n, 'opcao', i + 1])}>
+                onClick={() => !ativa && cmd(['cena', atual.n, 'opcao', i + 1])}>
                 <span className="op-img">
-                  {mini ? <img src={mini} alt="" /> : <span className={`diagrama ${DIAGRAMA[o.disposicao ?? atual.disposicao] ?? 'dcheia'}`}><i /><i /><i /></span>}
+                  {mini ? <img src={mini} alt="" />
+                    : info?.motion?.previa ? <video src={`${info.motion.previa}#t=1.5`} muted loop playsInline preload="metadata" autoPlay={ativa}
+                        onMouseEnter={(e) => { e.currentTarget.play().catch(() => {}) }} onMouseLeave={(e) => { if (!ativa) e.currentTarget.pause() }} />
+                    : <span className={`diagrama ${DIAGRAMA[o.disposicao ?? atual.disposicao] ?? 'dcheia'}`}><i /><i /><i /></span>}
                   {i === 0 && <i className="op-estrela" title="Recomendada">★</i>}
                 </span>
                 {cod && <small>{cod}</small>}
               </button>
             )
           })}
-          <button className="op-mais" disabled={travado} title="Escolher do banco" onClick={() => setDoBanco('')}><Icone nome="mais" /></button>
-          {doBanco != null && <MarcarDoBanco titulo={`Opções da cena ${atual.n}`} acao="Usar" banco={banco ?? []} motions={(motions ?? []) as unknown as Marcavel[]}
-            onFim={async (cods) => {
-              // à mão: cada mídia (ou motion) escolhida vira uma alternativa nova da cena; a primeira já fica escolhida
-              setDoBanco(null)
-              if (!cods?.length) return
-              const k = atual.opcoes.length + 1
-              for (const c of cods) await pj.comando(['cena', atual.n, 'opcao', `+${c}`])
-              await pj.comando(['cena', atual.n, 'opcao', k])
-            }} />}
+          <button className="op-mais" disabled={travado} title="Outra do banco ou um motion" onClick={abrirBanco}><Icone nome="mais" /></button>
         </>
       )
+      const janelaBanco = doBanco != null && <MarcarDoBanco titulo={`Opções da cena ${atual.n}`} acao="Usar" banco={banco ?? []} motions={(motions ?? []) as unknown as Marcavel[]}
+        onFim={async (cods) => {
+          // à mão: cada mídia (ou motion) escolhida vira uma alternativa nova da cena; a primeira já fica escolhida.
+          // Numa cena só do ator, o insert entra na tela toda (depois se troca o encaixe)
+          setDoBanco(null)
+          if (!cods?.length) return
+          if (!temInsert) await pj.comando(['cena', atual.n, 'disposicao', 'insert-tela-cheia'])
+          const k = atual.opcoes.length + 1
+          for (const c of cods) await pj.comando(['cena', atual.n, 'opcao', `+${c}`])
+          await pj.comando(['cena', atual.n, 'opcao', k])
+        }} />
+
+      // ---- a direção da cena: o que aparece (editável) e a fala, no formato do roteiro
+      const cartaoDirecao = (
+        <div className="dir-cena">
+          <span className="dir-disp">[{nomeDisp(disp)}:</span>
+          <span className="dir-texto">{editavel(`ap-${atual.n}`, atual.aparece ?? '', (v) => cmd(['cena', atual.n, 'aparece', v]), false, caso === 'ator' ? 'só o ator' : 'o que aparece na tela')}<b>]</b></span>
+          <p className="dir-fala"><small>{(atual.fim - atual.ini).toFixed(1)}s</small> “{atual.fala}”</p>
+        </div>
+      )
+
       const permitidos = atual.encaixe_linha?.permitidos ?? []
       const presetV = atual.encaixe.preset ?? 'padrao'
       const escolhido = otimista[`p${atual.n}`] ?? (presetV === 'padrao' ? pad : presetV)
       const atorP = disp.startsWith('dividida') ? 1 - (numero(aj.proporcao) ?? (disp === 'dividida-70-30' ? 0.7 : 0.5)) : 0
       const mexido = ['zoom', 'x', 'y'].some((k) => aj[k] != null)
-      // o preset e o ajuste valem para a mídia do banco; o motion se desenha sozinho
-      const comMidia = (atual.opcoes_info?.[atual.escolhida]?.midias?.length ?? 0) > 0
       const porCheio = (v: boolean) => { setOtimista((o) => ({ ...o, [`c${atual.n}`]: v ? 'cheio' : 'card' })); return pj.comando(['cena', atual.n, 'ajuste', 'cheio', String(v)]) }
       // os presets numa faixa; quando o insert ocupa o quadro todo, o primeiro cartão é a Tela cheia (a mídia sem preset)
       const faixaPresets = (permitidos.length > 0 || cheiaMidia) && (
-        <div className="presets-cena presets-faixa">
-          {cheiaMidia && (
-            <button className={`cartao-cheio${cheio ? ' ativo' : ''}`} disabled={travado} title="A mídia na tela toda, sem preset" onClick={() => !cheio && porCheio(true)}>
-              <span className="cc-quadro"><i /></span>
-              <b>Tela cheia</b>
-            </button>
-          )}
-          {[pad, ...permitidos.filter((c) => c !== pad)].filter(Boolean).map((c) => (
-            <button key={c} className={cheio ? 'apagado' : ''} disabled={travado} onClick={async () => {
-              if (travado) return
-              if (cheio) await porCheio(false)
-              if (c === escolhido) return
-              setOtimista((o) => ({ ...o, [`p${atual.n}`]: c })); await pj.comando(['cena', atual.n, 'preset', c === pad ? 'padrao' : c])
-            }}>
-              <CartaoPreset p={porCod.get(c)} codigo={c} padrao={!cheio && c === escolhido} ator={atorP} />
-              {c === pad && <span className="selo-padrao">padrão</span>}
-            </button>
-          ))}
+        <div className="bloco bloco-presets">
+          <label className="rotulo">{cheio ? 'Tela cheia' : porCod.get(escolhido)?.nome ?? 'Preset'}</label>
+          <GradeQueCabe n={(cheiaMidia ? 1 : 0) + [pad, ...permitidos.filter((c) => c !== pad)].filter(Boolean).length}>
+            {cheiaMidia && (
+              <button className={`cartao-cheio${cheio ? ' ativo' : ''}`} disabled={travado} title="A mídia na tela toda, sem preset" onClick={() => !cheio && porCheio(true)}>
+                <span className="cc-quadro"><i /></span>
+                <b>Tela cheia</b>
+              </button>
+            )}
+            {[pad, ...permitidos.filter((c) => c !== pad)].filter(Boolean).map((c) => (
+              <button key={c} className={cheio ? 'apagado' : ''} disabled={travado} onClick={async () => {
+                if (travado) return
+                if (cheio) await porCheio(false)
+                if (c === escolhido) return
+                setOtimista((o) => ({ ...o, [`p${atual.n}`]: c })); await pj.comando(['cena', atual.n, 'preset', c === pad ? 'padrao' : c])
+              }}>
+                <CartaoPreset p={porCod.get(c)} codigo={c} padrao={!cheio && c === escolhido} ator={atorP} />
+                {c === pad && <span className="selo-padrao">padrão</span>}
+              </button>
+            ))}
+          </GradeQueCabe>
         </div>
       )
       const ajusteInsert = (
         <div className="linha-ctl">
+          <span className="lc-titulo">Insert</span>
           {deslizar(`izoom-${atual.n}`, 'Zoom', { min: 0.6, max: 1.8, passo: 0.01, de: numero(aj.zoom) ?? 1, gravar: (v) => cmd(['cena', atual.n, 'ajuste', 'zoom', v.toFixed(3)]), mostrar: (v) => `${Math.round(v * 100)}%` })}
           {deslizar(`ix-${atual.n}`, '↔', { min: -40, max: 40, passo: 0.5, de: numero(aj.x) ?? 0, gravar: (v) => cmd(['cena', atual.n, 'ajuste', 'x', v.toFixed(1)]), mostrar: (v) => `${v > 0 ? '+' : ''}${Math.round(v)}%` })}
           {deslizar(`iy-${atual.n}`, '↕', { min: -40, max: 40, passo: 0.5, de: numero(aj.y) ?? 0, gravar: (v) => cmd(['cena', atual.n, 'ajuste', 'y', v.toFixed(1)]), mostrar: (v) => `${v > 0 ? '+' : ''}${Math.round(v)}%` })}
@@ -913,13 +970,95 @@ export default function Editor({ slug }: { slug?: string | null }) {
         </div>
       )
 
-      // ---- o encaixe: os conceitos em ícones e os controles do escolhido
+      // ---- o motion: a prévia tocando e os textos dele, editáveis (gravam ao confirmar)
+      const motionBib = motionE && ((motions ?? []) as unknown as { codigo: string; nome: string; previa?: string; descricao?: string; campos?: Record<string, { tipo: string; rotulo?: string; padrao?: string }> }[]).find((m) => m.codigo === motionE.codigo)
+      const camposTexto = Object.entries(motionBib?.campos ?? {}).filter(([, c]) => c.tipo === 'texto')
+      const blocoMotion = motionE && (
+        <div className="motion-cena">
+          <span className="mc-previa" title={motionBib?.descricao ?? ''}>
+            {motionE.previa ? <video key={motionE.previa} src={motionE.previa} muted loop playsInline autoPlay /> : <i className="mini-conceito m-insert"><b /><b /></i>}
+          </span>
+          <div className="mc-campos" key={`${atual.n}-${motionE.codigo}`}>
+            <label className="rotulo">{motionE.nome}<small> · {motionE.codigo}</small></label>
+            {camposTexto.map(([k, c]) => (
+              <div key={k} className="bloco">
+                <label className="rotulo">{c.rotulo ?? k}</label>
+                {editavel(`mc-${atual.n}-${k}`, opE?.campos?.[k] ?? '', (v) => cmd(['cena', atual.n, 'motion', motionE.codigo, `${k}=${v}`]), true, c.padrao ?? '')}
+              </div>
+            ))}
+            {!camposTexto.length && <p className="sub">Este motion não tem texto: ele se desenha com a fala.</p>}
+          </div>
+        </div>
+      )
+
+      // ---- a cena esperando a mídia: escolher no banco (ou um motion), com o que a direção pede
+      const blocoVazio = (
+        <button className="pedir-midia" disabled={travado} onClick={abrirBanco}>
+          <span className="pm-icone"><Icone nome="mais" /></span>
+          <b>{caso === 'ator' ? 'Pôr um insert' : 'Escolher a mídia'}</b>
+          <small>{caso === 'ator' ? 'do banco ou um motion; entra na tela toda' : 'do banco ou um motion'}</small>
+        </button>
+      )
+
+      // ---- só o ator: os jeitos de pôr um insert (o clique muda o encaixe e já abre o banco)
+      const porInsert = (
+        <div className="bloco por-insert">
+          <label className="rotulo">Pôr um insert</label>
+          <div className="pi-grade">
+            {CONCEITOS.filter((k) => k.id !== 'ator' && k.disps.some((x) => disps[x])).map((k) => (
+              <button key={k.id} className="pi-card" disabled={travado} onClick={() => { mudarDisp(k.padrao); setDoBanco('') }}>
+                <span className="pi-quadro"><i className={`mini-conceito m-${k.id}`}><b /><b /></i></span>
+                <b>{k.nome}</b>
+              </button>
+            ))}
+          </div>
+        </div>
+      )
+      const vizinhas = cenas.slice(Math.max(0, atual.n - 4), atual.n + 3)
+      // ---- as cenas em volta (três antes, três depois): o ritmo, para decidir se esta pede um insert
+      const emVolta = (
+        <div className="bloco em-volta">
+          <label className="rotulo">Em volta</label>
+          <GradeQueCabe n={vizinhas.length} max={150} nome={22} className="ev-faixa">
+            {vizinhas.map((c) => {
+              const inf = c.opcoes_info?.[c.escolhida]
+              const mini = inf?.midias[0]?.miniatura
+              const k = CONCEITOS.find((x) => x.disps.includes(c.disposicao)) ?? CONCEITOS[0]
+              return (
+                <button key={c.n} className={`ev${c.n === atual.n ? ' atual' : ''}`} title={`${nomeDisp(c.disposicao)}\n“${c.fala}”`} onClick={() => c.n !== atual.n && ir(c.ini + 0.01)}>
+                  <span className="ev-img">
+                    {mini ? <img src={mini} alt="" /> : inf?.motion ? <span className="ev-mot">{inf.motion.nome}</span> : <i className={`mini-conceito m-${k.id}`}><b /><b /></i>}
+                  </span>
+                  <small><b>{c.n}</b> {(c.fim - c.ini).toFixed(1)}s</small>
+                </button>
+              )
+            })}
+          </GradeQueCabe>
+        </div>
+      )
+
+      // ---- só o ator: o zoom nele (o punch-in) e o atalho para pôr um insert
+      const zAtor = (ator.zoom as number | undefined) ?? 1
+      const blocoAtor = (
+        <div className="ator-cena">
+          <div className={`ator-quadro${zAtor > 1.001 ? ' zoom' : ''}`} style={{ '--z': zAtor } as React.CSSProperties}><i /></div>
+          <div className="ator-ctl">
+            {deslizar(`azoom-${atual.n}`, 'Zoom no ator', { min: 1, max: 1.6, passo: 0.01, de: zAtor, gravar: (v) => gravarAtor({ ...ator, zoom: +v.toFixed(3) }), mostrar: (v) => `${Math.round(v * 100)}%` })}
+            <span className="ator-acoes">
+              {zAtor > 1.001 && <button className="zerar" disabled={travado} title="Sem zoom" onClick={() => cmd(['cena', atual.n, 'ajuste', 'ator', '-'])}><Icone nome="desfazer" /></button>}
+            </span>
+          </div>
+        </div>
+      )
+
+      // ---- o encaixe: os conceitos (ícone e nome curto) e os controles do escolhido
       const conceito = CONCEITOS.find((k) => k.disps.includes(disp)) ?? CONCEITOS[0]
       const conceitos = (
         <div className="conceitos-linha">
           {CONCEITOS.filter((k) => k.disps.some((x) => disps[x])).map((k) => (
             <button key={k.id} className={`conceito${k.id === conceito.id ? ' ativo' : ''}`} disabled={travado} title={k.nome} onClick={() => k.id !== conceito.id && mudarDisp(k.padrao)}>
               <i className={`mini-conceito m-${k.id}`}><b /><b /></i>
+              <span>{k.curto}</span>
             </button>
           ))}
         </div>
@@ -930,14 +1069,14 @@ export default function Editor({ slug }: { slug?: string | null }) {
         if (conceito.id === 'dividida') {
           const prop = numero(aj.proporcao) ?? (disp === 'dividida-70-30' ? 0.7 : 0.5)
           return <>
-            {deslizar(`prop-${atual.n}`, 'Insert', {
+            {deslizar(`prop-${atual.n}`, 'O insert ocupa', {
               min: 0.4, max: 0.75, passo: 0.01, de: prop, mostrar: (v) => `${Math.round(v * 100)}%`,
               // a proporção é livre; a disposição (e os presets dela) segue a mais perto: 50/50 até 60%, 70/30 dali em diante
               gravar: async (v) => { if (travado) return; const alvo = v >= 0.6 ? 'dividida-70-30' : 'dividida-50-50'; if (alvo !== disp) await pj.comando(['cena', atual.n, 'disposicao', alvo]); await pj.comando(['cena', atual.n, 'ajuste', 'proporcao', v.toFixed(2)]) },
             })}
             {comRecorte && pilulas('Cabeça', [['dentro', 'Dentro'], ['sai', 'Saindo']], ator.cabeca ? 'sai' : 'dentro', (v) => gravarAtor({ ...ator, cabeca: v === 'sai' }))}
             <div className="duas-lado">
-              {ctl && sliderAtor(`tam-${atual.n}`, 'Zoom', ctl.tam, ator, atual.n)}
+              {ctl && sliderAtor(`tam-${atual.n}`, 'Zoom no ator', ctl.tam, ator, atual.n)}
               {ctl && sliderAtor(`pos-${atual.n}`, 'Altura', ctl.pos, ator, atual.n)}
             </div>
           </>
@@ -971,7 +1110,7 @@ export default function Editor({ slug }: { slug?: string | null }) {
       const blocoEntrada = ant && (
         <div className="bloco entrada-cena">
           <label className="rotulo">Entrada <button className="mini-tocar" title="Ver o corte" onClick={() => tocarTrecho(atual.ini - 1.5, atual.ini + 1.5)}><Icone nome="tocar" /></button></label>
-          <div className="entradas-faixa">
+          <div className="entradas-faixa" style={{ gridTemplateColumns: `repeat(${(transicoes?.length ?? 0) + 1}, minmax(0, 62px))` }}>
             {[{ codigo: '-', nome: 'Corte seco', descricao: 'Sem efeito nem som: o plano novo entra direto.' } as Transicao, ...(transicoes ?? [])].map((x) => (
               <button key={x.codigo} className={`ent${entrada === x.codigo ? ' ativo' : ''}`} disabled={travado} title={`${x.nome}${x.som ? ' · com som' : ''}${x.descricao ? `\n${x.descricao}` : ''}`}
                 onClick={() => entrada !== x.codigo && cmd(['cena', atual.n, 'entrada', x.codigo])}>
@@ -988,33 +1127,38 @@ export default function Editor({ slug }: { slug?: string | null }) {
         </div>
       )
 
-      // tudo numa tela: a mídia | o encaixe | o preset, o ajuste, a entrada e os sons
+      // tudo numa tela, em três faixas: em cima a cena e a direção dela; no meio a mídia, o encaixe e o que o caso pede (os
+      // presets da mídia, o motion e os textos dele, o pedido de mídia, ou o ator); embaixo a entrada e os sons
       return (
-        <div className="cena-grade">
-          <div className="cg-midia">
+        <div className={`cena-grade caso-${caso}`} key={`${atual.n}-${caso}`}>
+          <header className="cg-cab">
             <span className="setas">
               <button title="Cena anterior (⇧←)" onClick={() => vivo.current.passo(-1, true)}><Icone nome="seta" className="esq" /></button>
               <button title="Próxima cena (⇧→)" onClick={() => vivo.current.passo(1, true)}><Icone nome="seta" className="dir" /></button>
             </span>
-            {temInsert ? opcoes : <span className="so-ator" title="Esta cena é só o ator"><i className="mini-conceito m-ator"><b /><b /></i></span>}
-          </div>
+            <span className="cg-n">{atual.n}<small>/{cenas.length}</small></span>
+            {cartaoDirecao}
+            <button className="btn-claro ver-direcao" onClick={() => setVerDirecao(true)} title="A direção do vídeo inteiro"><Icone nome="texto" />Direção</button>
+          </header>
+          {temInsert && <div className="cg-midia">{opcoes}</div>}
+          {janelaBanco}
           <div className="cg-encaixe">
-            <label className="rotulo">{conceito.nome}</label>
             {conceitos}
-            <div className="cg-ctl" key={conceito.id}>{ladoEncaixe}</div>
+            <div className="cg-ctl" key={conceito.id}>{caso === 'ator' ? blocoAtor : ladoEncaixe}</div>
             {voltarAtor}
+            {caso === 'midia' && !cheio && ajusteInsert}
           </div>
           <div className="cg-insert">
-            <div className="cg-topo">
-              <label className="rotulo">{temInsert && comMidia ? 'Preset' : ''}</label>
-              <button className="btn-claro ver-direcao" onClick={() => setVerDirecao(true)} title="A direção do vídeo"><Icone nome="texto" />Direção</button>
-            </div>
-            {temInsert && comMidia && faixaPresets}
-            {temInsert && comMidia && ajusteInsert}
-            <span className="estica" />
+            {caso === 'midia' && faixaPresets}
+            {caso === 'motion' && blocoMotion}
+            {caso === 'vazio' && blocoVazio}
+            {caso === 'ator' && porInsert}
+            {caso !== 'midia' && emVolta}
+          </div>
+          <footer className="cg-pe">
             {blocoEntrada}
             {blocoSons}
-          </div>
+          </footer>
         </div>
       )
     })()
