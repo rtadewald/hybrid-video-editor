@@ -1,4 +1,4 @@
-import { ArvoreTags, casa, temTag, useTagLembrada, CapaMidia, TagsMidia, DetalheMidia, type MidiaBanco } from './Biblioteca'
+import { ArvoreTags, casa, temTag, useTagLembrada, CapaMidia, TagsMidia, DetalheMidia, FORMATOS, noFormato, useFormatoLembrado, type MidiaBanco } from './Biblioteca'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import Icone from '../Icone'
@@ -184,6 +184,7 @@ export default function Editor({ slug }: { slug?: string | null }) {
   const sobreGaveta = useRef(false)
   // o clique no encaixe aparece na hora: o valor escolhido vale até o projeto recarregar (numa VSL longa, ~0,5 s)
   const [otimista, setOtimista] = useState<Record<string, string>>({})
+  const [verMidia, setVerMidia] = useState<string | null>(null)
   const [escolherSom, setEscolherSom] = useState(false)
   const [verDirecao, setVerDirecao] = useState(false)
   useEffect(() => { setOtimista({}) }, [pj.dados])
@@ -911,8 +912,8 @@ export default function Editor({ slug }: { slug?: string | null }) {
             const ativa = atual.escolhida === i
             return (
               <button key={i} className={`op-mini${ativa ? ' ativa' : ''}`} disabled={travado}
-                title={`${i === 0 ? 'Recomendada' : `Alternativa ${i}`}\n${info?.midias.map((m) => `${m.codigo} · ${m.nome}`).join('\n') || info?.motion?.nome || o.aparece || ''}`}
-                onClick={() => !ativa && cmd(['cena', atual.n, 'opcao', i + 1])}>
+                title={`${i === 0 ? 'Recomendada' : `Alternativa ${i}`}${ativa && info?.midias.length ? ' · clique para assistir e ver o trecho usado' : ''}\n${info?.midias.map((m) => `${m.codigo} · ${m.nome}`).join('\n') || info?.motion?.nome || o.aparece || ''}`}
+                onClick={() => (ativa ? info?.midias[0] && setVerMidia(info.midias[0].codigo) : cmd(['cena', atual.n, 'opcao', i + 1]))}>
                 <span className="op-img">
                   {mini ? <img src={mini} alt="" />
                     : info?.motion?.previa ? <video src={`${info.motion.previa}#t=1.5`} muted loop playsInline preload="metadata" autoPlay={ativa}
@@ -927,6 +928,16 @@ export default function Editor({ slug }: { slug?: string | null }) {
           <button className="op-mais" disabled={travado} title="Outra do banco ou um motion" onClick={abrirBanco}><Icone nome="mais" /></button>
         </>
       )
+      // a mídia aplicada, aberta: assistir só o trecho que a cena usa e ver onde ele cai na mídia inteira
+      const mVer = verMidia ? ((banco ?? []) as MidiaBanco[]).find((x) => x.codigo === verMidia) : undefined
+      const janelaMidia = mVer && (() => {
+        const n = Math.max(atual.opcoes_info?.[atual.escolhida]?.midias.length ?? 1, 1)
+        const dCena = (atual.fim - atual.ini) / n
+        const total = mVer.duracao ?? dCena
+        const ate = mVer.tipo === 'imagem' ? total : Math.min(dCena, total)
+        return createPortal(<DetalheMidia m={mVer} todas={(banco ?? []) as MidiaBanco[]} onFechar={() => setVerMidia(null)}
+          uso={mVer.tipo === 'imagem' ? undefined : { de: 0, ate, titulo: `A cena ${atual.n}`, parada: dCena - ate > 0.05 ? dCena - ate : undefined }} />, document.body)
+      })()
       const janelaBanco = doBanco != null && <MarcarDoBanco titulo={`Opções da cena ${atual.n}`} acao="Usar" banco={banco ?? []} motions={(motions ?? []) as unknown as Marcavel[]}
         onFim={async (cods) => {
           // à mão: cada mídia (ou motion) escolhida vira uma alternativa nova da cena; a primeira já fica escolhida.
@@ -1160,7 +1171,7 @@ export default function Editor({ slug }: { slug?: string | null }) {
             <button className="btn-claro ver-direcao" onClick={() => setVerDirecao(true)} title="A direção do vídeo inteiro"><Icone nome="texto" />Direção</button>
           </header>
           {temInsert && <div className="cg-midia"><h3 className="cg-titulo">Mídia</h3>{opcoes}</div>}
-          {janelaBanco}
+          {janelaBanco}{janelaMidia}
           <div className="cg-encaixe">
             <h3 className="cg-titulo">Encaixe</h3>
             {conceitos}
@@ -1341,7 +1352,8 @@ function MarcarDoBanco({ banco, motions, onFim, titulo = 'Marcar do banco', acao
   // os motions renderizados que moram no banco (tag motion/…) vão para a aba Motions, não para os inserts
   const ehMotion = (m: Marcavel) => temTag(m.tags, 'motion')
   const daAba = aba === 'banco' ? banco.filter((m) => !ehMotion(m)) : [...motions, ...banco.filter(ehMotion)]
-  const lista = daAba.filter((m) => temTag(m.tags, tag) && casa(busca, m.codigo, m.nome, m.id, m.descricao, ...(m.tags ?? []))).slice(0, 180)
+  const [formato, setFormato] = useFormatoLembrado()
+  const lista = daAba.filter((m) => noFormato(m, formato) && temTag(m.tags, tag) && casa(busca, m.codigo, m.nome, m.id, m.descricao, ...(m.tags ?? []))).slice(0, 180)
   const comTags = daAba.some((m) => m.tags?.length)
   const todas = [...banco, ...motions]
   const abertaM = aberta ? todas.find((m) => m.codigo === aberta) : undefined
@@ -1354,6 +1366,9 @@ function MarcarDoBanco({ banco, motions, onFim, titulo = 'Marcar do banco', acao
           <div className="pilulas">
             {(['banco', 'motions'] as const).map((k) => <button key={k} className={aba === k ? 'ativa' : ''} onClick={() => { setAba(k); localStorage.setItem('marcar.aba', k) }}>{k === 'banco' ? 'Banco' : 'Motions'}</button>)}
           </div>
+          <div className="pilulas" title="O formato das mídias">
+            {FORMATOS.map(([k, r, t]) => <button key={k} className={formato === k ? 'ativa' : ''} title={t} onClick={() => setFormato(k)}>{r}</button>)}
+          </div>
           <CampoBusca valor={busca} onValor={setBusca} placeholder="Buscar (nome, tag, código)…" onEnter={() => { if (sel.length) onFim(sel) }} />
           <span className="acoes">
             <button className="btn-claro" onClick={() => onFim(null)}>Cancelar</button>
@@ -1361,7 +1376,7 @@ function MarcarDoBanco({ banco, motions, onFim, titulo = 'Marcar do banco', acao
           </span>
         </header>
         <div className={`marcar-corpo${comTags ? ' com-tags' : ''}`}>
-        {comTags && <aside className="b-esquerda"><ArvoreTags itens={daAba} tag={tag} onTag={setTag} /></aside>}
+        {comTags && <aside className="b-esquerda"><ArvoreTags itens={daAba.filter((m) => noFormato(m, formato))} tag={tag} onTag={setTag} /></aside>}
         <div className="marcar-grade">
           {lista.map((m) => (
             <button key={m.codigo} className={sel.includes(m.codigo) ? 'marcado' : ''} title={`${m.codigo} · ${m.nome ?? m.id}${m.descricao ? `\n${m.descricao}` : ''}`} onClick={() => trocar(m.codigo)} onDoubleClick={() => setAberta(m.codigo)}>

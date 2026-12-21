@@ -202,7 +202,31 @@ export function TagsMidia({ tags, onTag, max = 3 }: { tags?: string[]; onTag?: (
 // quando entrou, de onde é o trecho, quantos trechos tem, em quantos projetos está), o selo, a descrição, as tags e
 // onde foi usada. `todas`: o banco inteiro, para achar o vídeo pai e os trechos. `acao`: um botão de ação (no modal de
 // seleção, "Usar"/"Marcar").
-export function DetalheMidia({ m, todas, onFechar, onTag, acao }: { m: MidiaBanco; todas: MidiaBanco[]; onFechar: () => void; onTag?: (t: string) => void; acao?: ReactNode }) {
+// O trecho da mídia que uma cena usa (s, contados do começo da mídia): o vídeo toca só ele, em laço, e a faixa mostra
+// onde ele cai na mídia inteira. `parada`: quanto a cena segue depois que a mídia acaba (fica no último quadro).
+export type UsoNaCena = { de: number; ate: number; titulo: string; parada?: number }
+const fragmento = (url?: string | null) => { const t = /#t=([\d.]+)(?:,([\d.]+))?/.exec(url ?? ''); return t ? Number(t[1]) : 0 }
+
+function VideoNoTrecho({ url, poster, base, total, uso }: { url: string; poster?: string; base: number; total: number; uso: UsoNaCena }) {
+  const ref = useRef<HTMLVideoElement>(null)
+  const [agora, setAgora] = useState(uso.de)
+  const [a, b] = [base + uso.de, base + Math.max(uso.ate, uso.de + 0.05)]
+  const tique = () => { const v = ref.current; if (!v) return; if (v.currentTime >= b - 0.03 || v.currentTime < a - 0.3) v.currentTime = a; setAgora(v.currentTime - base) }
+  const ir = (e: React.MouseEvent<HTMLDivElement>) => { const r = e.currentTarget.getBoundingClientRect(); const v = ref.current; if (v) v.currentTime = base + Math.max(0, Math.min(1, (e.clientX - r.left) / r.width)) * total }
+  const pc = (x: number) => `${(Math.max(0, Math.min(x / Math.max(total, 0.01), 1)) * 100).toFixed(2)}%`
+  return (
+    <div className="vt">
+      <video ref={ref} src={url.split('#')[0]} poster={poster} muted autoPlay playsInline onLoadedMetadata={(e) => { e.currentTarget.currentTime = a }} onTimeUpdate={tique} onClick={(e) => { const v = e.currentTarget; if (v.paused) void v.play(); else v.pause() }} />
+      <div className="vt-faixa" onClick={ir} title="Clique para ir a esse ponto">
+        <i className="vt-usado" style={{ left: pc(uso.de), width: pc(uso.ate - uso.de) }} />
+        <i className="vt-agulha" style={{ left: pc(agora) }} />
+      </div>
+      <div className="vt-tempos"><span>0 s</span><b>{uso.titulo}: {segundos(uso.de)} → {segundos(uso.ate)}</b><span>{segundos(total)}</span></div>
+    </div>
+  )
+}
+
+export function DetalheMidia({ m, todas, onFechar, onTag, acao, uso }: { m: MidiaBanco; todas: MidiaBanco[]; onFechar: () => void; onTag?: (t: string) => void; acao?: ReactNode; uso?: UsoNaCena }) {
   const pai = m.pai ? todas.find((x) => x.id === m.pai) : null
   const trechos = m.id ? todas.filter((x) => x.pai === m.id).length : 0
   const usos = m.usado_em ?? []
@@ -217,7 +241,9 @@ export function DetalheMidia({ m, todas, onFechar, onTag, acao }: { m: MidiaBanc
     ['Usada em', usos.length ? `${usos.length} cena${usos.length > 1 ? 's' : ''}` : '—'],
   ]
   return (
-    <Modal onFechar={onFechar} midia={ehVideo(url)
+    <Modal onFechar={onFechar} midia={ehVideo(url) && uso
+      ? <VideoNoTrecho url={url!} poster={m.miniatura ?? undefined} base={fragmento(url)} total={m.duracao ?? 0} uso={uso} />
+      : ehVideo(url)
       ? <video key={url!} src={url!} poster={m.miniatura ?? undefined} controls muted autoPlay loop playsInline />
       : (url || m.miniatura) && <img src={url ?? m.miniatura!} alt="" />}>
       <header>
@@ -226,6 +252,7 @@ export function DetalheMidia({ m, todas, onFechar, onTag, acao }: { m: MidiaBanc
       </header>
       <dl className="dm-dados">{dados.map(([r, v]) => <div key={r}><dt>{r}</dt><dd>{v}</dd></div>)}</dl>
       {acao && <div className="dm-acao">{acao}</div>}
+      {uso && <p className="dm-uso"><b>{uso.titulo}</b> usa de {segundos(uso.de)} a {segundos(uso.ate)} desta mídia{m.duracao ? `, que tem ${segundos(m.duracao)}` : ''}.{uso.parada ? ` A mídia acaba antes da cena: o último quadro fica parado por ${segundos(uso.parada)}.` : ''}</p>}
       {m.descricao && <p className="dm-descricao">{m.descricao}</p>}
       {(m.tags?.length ?? 0) > 0 && <div><small className="rotulo">Tags</small><div className="tags">{m.tags!.map((t) => <button key={t} className="tag clara" onClick={() => { onTag?.(t); onFechar() }}>{t}</button>)}</div></div>}
       <div>
@@ -240,4 +267,19 @@ export function DetalheMidia({ m, todas, onFechar, onTag, acao }: { m: MidiaBanc
       </div>
     </Modal>
   )
+}
+
+// O formato das mídias (o chip Todos · 16:9 · 9:16, no Banco e no modal de seleção, lembrado entre os dois): pela
+// largura e altura; sem elas, pelo nome do formato. 16:9 junta as deitadas (16:10, 4:3); 9:16, as em pé (4:5, 3:4).
+export type FiltroFormato = 'todos' | 'deitado' | 'em-pe'
+export const FORMATOS: [FiltroFormato, string, string][] = [['todos', 'Todos', 'Todas as proporções'], ['deitado', '16:9', 'As deitadas: 16:9, 16:10, 4:3'], ['em-pe', '9:16', 'As em pé: 9:16, 4:5, 3:4']]
+const orientacao = (m: MidiaBanco): FiltroFormato | null => {
+  const [w, h] = m.largura && m.altura ? [m.largura, m.altura] : (/^(\d+(?:\.\d+)?):(\d+(?:\.\d+)?)$/.exec(m.formato ?? '') ?? []).slice(1).map(Number)
+  if (w && h) return w > h * 1.05 ? 'deitado' : h > w * 1.05 ? 'em-pe' : null
+  return m.formato === 'alto' || m.formato === 'vertical' ? 'em-pe' : null
+}
+export const noFormato = (m: MidiaBanco, f: FiltroFormato) => f === 'todos' || orientacao(m) === f
+export function useFormatoLembrado(): [FiltroFormato, (f: FiltroFormato) => void] {
+  const [f, setF] = useState<FiltroFormato>(() => { const v = localStorage.getItem('banco.formato'); return v === 'deitado' || v === 'em-pe' ? v : 'todos' })
+  return [f, (v) => { localStorage.setItem('banco.formato', v); setF(v) }]
 }

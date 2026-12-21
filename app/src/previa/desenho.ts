@@ -6,7 +6,6 @@
 import type { Estilo } from './tipos'
 import { cantosNoTempo, estadoCard, janela, matrizDosCantos, noTempo, zoomMidia, type Receita } from './presets'
 import { areaDoInsert, type Divisao } from './divisao'
-import { bezier, limite01 } from './curvas'
 import { QUADRO } from './quadro'
 
 /** Um elemento descrito: `chave` única entre os irmãos; `criar` roda ao criar e `depois`, a cada quadro (os vídeos). */
@@ -229,21 +228,11 @@ function cenaPreset(p: { receita: Receita; rel: number; dur: number; fundo: stri
 
 // ---------------------------------------------------------------- o insert no lugar
 
-/** A entrada "Surgir" do encaixe simples (do 19: inserts.ts, a configuração de fábrica do 18). */
-const SURGIR = { curva: [0.16, 1, 0.3, 1] as const, duracao: 0.75, escala: 94 }
-function surgir(rel: number, durM: number): Estilo {
-  const d = Math.min(SURGIR.duracao, durM)
-  const p = bezier(...SURGIR.curva)(limite01(rel / Math.max(d, 0.01)))
-  const s0 = SURGIR.escala / 100
-  return { transform: `scale(${s0 + (1 - s0) * p})`, opacity: limite01(p) }
-}
-
 /** O ajuste fino do criador no encaixe (`encaixe.ajustes`): `zoom` (1 = como veio), `x` e `y` (deslocamento, % da área). */
 export type AjusteEncaixe = { zoom?: number; x?: number; y?: number }
 
 /** As mídias do insert no instante `rel` (s desde o começo da cena), na área da divisão: com receita (o preset), a cena
- *  dele; sem, o encaixe simples — cada mídia cobrindo a área ("cover"), uma depois da outra em partes iguais, com o
- *  "Surgir". `caixa`: o tamanho da área em px (ou null antes de medir), para os cards guiados pelos cantos. */
+ *  dele; sem (a tela cheia), cada mídia cobrindo a área ("cover"), uma depois da outra em partes iguais, em corte seco. `caixa`: o tamanho da área em px (ou null antes de medir), para os cards guiados pelos cantos. */
 export function insertNoLugar(p: { midias: MidiaPrevia[]; rel: number; dur: number; receita: Receita | null; divisao: Divisao | null; fundo: string; caixa: [number, number] | null; ajuste: AjusteEncaixe }): V[] {
   const n = p.midias.length
   if (!n) return []
@@ -271,7 +260,9 @@ export function insertNoLugar(p: { midias: MidiaPrevia[]; rel: number; dur: numb
       classe: 'pointer-events-none absolute overflow-hidden bg-black',
       estilo: areaDoInsert(p.divisao),
       filhos: [
-        { chave: `moldura${k}`, classe: 'absolute inset-0', estilo: { ...surgir(rel - k * parte, parte), visibility: 'visible' }, filhos: [{ chave: 'ajuste', classe: 'size-full', estilo: mexe, filhos: [midia(p.midias[k], k, rel - k * parte)] }] },
+        // corte seco: a mídia já entra inteira (a entrada da cena, se houver, é a do Entrada; antes havia um "Surgir" do
+        // preto que piscava na tela cheia)
+        { chave: `moldura${k}`, classe: 'absolute inset-0', estilo: { visibility: 'visible' }, filhos: [{ chave: 'ajuste', classe: 'size-full', estilo: mexe, filhos: [midia(p.midias[k], k, rel - k * parte)] }] },
         // a mídia seguinte da sequência, já carregada e parada no começo, escondida: a troca não espera a busca
         k + 1 < n && !MODO.exato && { chave: `moldura${k + 1}`, classe: 'absolute inset-0', estilo: { visibility: 'hidden' }, filhos: [{ chave: 'ajuste', classe: 'size-full', estilo: mexe, filhos: [midia(p.midias[k + 1], k + 1, 0, false, true)] }] },
       ].filter(Boolean) as V[],
