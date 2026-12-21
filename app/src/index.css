@@ -398,8 +398,9 @@ select.vel{appearance:none;-webkit-appearance:none;border:0;cursor:pointer;text-
 .janela-marcar h2{margin:0;font-size:18px;font-weight:500}
 .janela-marcar header input{flex:1;min-width:200px;height:34px;padding:0 14px;border-radius:17px;border:1px solid var(--painel-borda,rgba(0,0,0,.1));background:var(--sup,#fff);color:var(--tinta);font:inherit;font-size:13px}
 .janela-marcar .acoes{display:flex;gap:8px}
-.marcar-grade{min-height:0;overflow:auto;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:16px;align-content:start;scrollbar-width:thin}
-.marcar-grade>button{display:flex;flex-direction:column;gap:4px;text-align:left;min-width:0}
+.marcar-grade{min-height:0;overflow:auto;display:flex;gap:16px;align-items:flex-start;scrollbar-width:thin}
+.marcar-coluna{flex:1 1 0;min-width:0;display:flex;flex-direction:column;gap:16px}
+.marcar-coluna>button{display:flex;flex-direction:column;gap:4px;text-align:left;min-width:0}
 .marcar-grade .miniatura{width:100%;aspect-ratio:16/10}
 .marcar-grade .miniatura video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
 .marcar-grade .marcado .miniatura{box-shadow:0 0 0 2.5px var(--acento)}

@@ -269,7 +269,7 @@ button:hover > .capa-midia .cm-abrir{opacity:1;transform:none}
 .selo-recusa{background:var(--acento);color:#fff}
 .item .linha-meta{overflow:hidden}
 .linha-cod{display:flex;align-items:center;gap:6px;min-width:0;overflow:hidden}
-.marcar-grade .capa-midia{aspect-ratio:16/10;border-radius:12px}
+.marcar-grade .capa-midia{aspect-ratio:16/10;border-radius:12px;flex:none}
 .marcar-grade .marcado .capa-midia{box-shadow:0 0 0 2.5px var(--acento)}
 .marcar-grade .check{z-index:1}
 

@@ -1658,6 +1658,21 @@ function MarcarDoBanco({ banco, motions, onFim, titulo = 'Marcar do banco', acao
   const [aberta, setAberta] = useState<string | null>(null)
   const abertaRef = useRef(aberta)
   abertaRef.current = aberta
+// A grade do Marcar em masonry: cada capa na proporção da mídia (9:16 alta, 16:9 baixa), e cada uma vai para a coluna
+// mais curta, na ordem da lista (assim a ordem segue a leitura, da esquerda para a direita).
+const N_COLUNAS = 5
+const PROPORCOES: Record<string, number> = { '9:16': 16 / 9, '4:5': 5 / 4, '1:1': 1, '16:9': 9 / 16 }
+function altura(m: Marcavel) { // altura ÷ largura da capa, entre 16:9 e 9:16
+  const r = m.largura && m.altura ? m.altura / m.largura : PROPORCOES[m.formato ?? ''] ?? 10 / 16
+  return Math.min(16 / 9, Math.max(9 / 16, r))
+}
+function colunas(lista: Marcavel[]) {
+  const cols: Marcavel[][] = Array.from({ length: N_COLUNAS }, () => [])
+  const alt = new Array(N_COLUNAS).fill(0)
+  for (const m of lista) { const i = alt.indexOf(Math.min(...alt)); cols[i].push(m); alt[i] += altura(m) + 0.3 } // 0.3: o texto embaixo
+  return cols
+}
+
   useEffect(() => {
     const esc = (e: KeyboardEvent) => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); if (abertaRef.current) setAberta(null); else onFim(null) } }
     addEventListener('keydown', esc, true)
@@ -1667,7 +1682,11 @@ function MarcarDoBanco({ banco, motions, onFim, titulo = 'Marcar do banco', acao
   const ehMotion = (m: Marcavel) => temTag(m.tags, 'motion')
   const daAba = aba === 'banco' ? banco.filter((m) => !ehMotion(m)) : [...motions, ...banco.filter(ehMotion)]
   const [formato, setFormato] = useFormatoLembrado()
-  const lista = daAba.filter((m) => noFormato(m, formato) && temTag(m.tags, tag) && casa(busca, m.codigo, m.nome, m.id, m.descricao, ...(m.tags ?? []))).slice(0, 180)
+  // a ordem da grade: os mais recentes primeiro, ou os mais usados (as cenas em que entraram); lembrada entre aberturas
+  const [ordem, setOrdem] = useState<'recentes' | 'usados'>(() => (localStorage.getItem('marcar.ordem') === 'usados' ? 'usados' : 'recentes'))
+  const quando = (m: Marcavel) => m.criado_em ?? ''
+  const ordenar = (a: Marcavel, b: Marcavel) => (ordem === 'usados' ? (b.usado_em?.length ?? 0) - (a.usado_em?.length ?? 0) : 0) || quando(b).localeCompare(quando(a))
+  const lista = daAba.filter((m) => noFormato(m, formato) && temTag(m.tags, tag) && casa(busca, m.codigo, m.nome, m.id, m.descricao, ...(m.tags ?? []))).sort(ordenar).slice(0, 180)
   const comTags = daAba.some((m) => m.tags?.length)
   const todas = [...banco, ...motions]
   const abertaM = aberta ? todas.find((m) => m.codigo === aberta) : undefined
@@ -1692,16 +1711,19 @@ function MarcarDoBanco({ banco, motions, onFim, titulo = 'Marcar do banco', acao
         <div className={`marcar-corpo${comTags ? ' com-tags' : ''}`}>
         {comTags && <aside className="b-esquerda"><ArvoreTags itens={daAba.filter((m) => noFormato(m, formato))} tag={tag} onTag={setTag} /></aside>}
         <div className="marcar-grade">
-          {lista.map((m) => (
+          {colunas(lista).map((col, ci) => <div key={ci} className="marcar-coluna">{col.map((m) => (
             <button key={m.codigo} className={sel.includes(m.codigo) ? 'marcado' : ''} title={`${m.codigo} · ${m.nome ?? m.id}${m.descricao ? `\n${m.descricao}` : ''}`} onClick={() => trocar(m.codigo)} onDoubleClick={() => setAberta(m.codigo)}>
-              <CapaMidia m={m}>
+              <CapaMidia m={m} estilo={{ aspectRatio: String(1 / altura(m)) }}>
                 {sel.includes(m.codigo) && <span className="check"><Icone nome="check" /></span>}
                 <span className="cm-abrir" role="button" title="Abrir: assistir e ver os detalhes (ou dois cliques)" onClick={(e) => { e.stopPropagation(); setAberta(m.codigo) }}><Icone nome="tocar" /></span>
+          <div className="pilulas" title="A ordem da grade">
+            {(['recentes', 'usados'] as const).map((k) => <button key={k} className={ordem === k ? 'ativa' : ''} onClick={() => { setOrdem(k); localStorage.setItem('marcar.ordem', k) }}>{k === 'recentes' ? 'Recentes' : 'Mais usados'}</button>)}
+          </div>
               </CapaMidia>
               <small>{m.nome ?? m.id}</small>
               <span className="linha-cod"><span className="cod">{m.codigo}</span><TagsMidia tags={m.tags} onTag={setTag} max={2} /></span>
             </button>
-          ))}
+          ))}</div>)}
           {lista.length === 0 && <p className="sub">Nada com “{busca}”.</p>}
         </div>
         </div>

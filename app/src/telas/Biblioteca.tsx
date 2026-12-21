@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useMemo, useRef, useState, type ReactNode, type CSSProperties } from 'react'
 import Icone from '../Icone'
 import type { Estado } from '../api'
 import './bibliotecas.css'
@@ -176,10 +176,10 @@ export function Selo({ estado }: { estado?: string | null }) {
 
 // A capa de uma mídia: toca ao passar o mouse; o formato no canto de cima e o tempo no de baixo, por cima da imagem.
 // `children`: o que mais vai por cima (o ✓ de marcado, o botão de abrir).
-export function CapaMidia({ m, trechos = 0, children }: { m: MidiaBanco; trechos?: number; children?: ReactNode }) {
+export function CapaMidia({ m, trechos = 0, estilo, children }: { m: MidiaBanco; trechos?: number; estilo?: CSSProperties; children?: ReactNode }) {
   const video = m.url ?? m.previa
   return (
-    <span className="capa capa-midia">
+    <span className="capa capa-midia" style={estilo}>
       <Previa imagem={m.miniatura} video={video} className="cm-previa" />
       {(m.formato || m.pai) && <span className="cm-chips">{m.formato && <i className="cm-chip">{m.formato}</i>}{m.pai && <i className="cm-chip" title="Um trecho de um vídeo maior do banco">trecho</i>}{trechos > 0 && <i className="cm-chip" title="Os trechos marcados neste vídeo: abra para ver">{trechos} trecho{trechos > 1 ? 's' : ''}</i>}</span>}
       {m.duracao ? <i className="cm-chip cm-tempo">{segundos(m.duracao)}</i> : null}
