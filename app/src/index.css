@@ -584,3 +584,25 @@ button.link{font-size:inherit;color:var(--acento);text-decoration:underline;text
 /* a direção numa janela */
 .modal.janela-direcao{width:min(980px,calc(92 * var(--vw)));height:min(calc(84 * var(--vh)),900px);max-height:none}
 .janela-direcao .rd-lista{padding-bottom:40px}
+/* na coluna estreita das abas, a opção empilha: a miniatura e, ao lado, o selo em cima dos códigos */
+.ins-esq .opcao{display:grid;grid-template-columns:76px minmax(0,1fr);grid-template-rows:auto auto;column-gap:12px;row-gap:6px;align-items:center}
+.ins-esq .opcao .miniatura{grid-row:1/3;width:76px;height:auto;aspect-ratio:3/4}
+.ins-esq .opcao .rot{justify-self:start;align-self:end;max-width:100%;overflow:hidden;text-overflow:ellipsis}
+.ins-esq .opcao .cods{align-self:start;flex-wrap:wrap}
+/* a entrada da cena (a transição), no pé da aba Encaixe: uma faixa de miniaturas pequenas */
+.entrada-cena .rotulo{display:flex;align-items:baseline;gap:6px}
+.entrada-cena .rotulo .link{margin-left:auto;font-size:11.5px}
+.entradas-faixa{display:grid;grid-auto-flow:column;grid-auto-columns:70px;gap:8px;overflow-x:auto;padding-bottom:4px;scrollbar-width:thin}
+.ent{display:flex;flex-direction:column;gap:5px;font-size:11px;color:var(--cinza);text-align:center}
+.ent-mini{position:relative;display:block;aspect-ratio:9/16;border-radius:10px;overflow:hidden;background:#161616;border:1.5px solid transparent;transition:border-color .2s}
+.ent-mini video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.ent.ativo .ent-mini{border-color:var(--acento)}
+.ent.ativo{color:var(--tinta)}
+.ent-nome{line-height:1.2;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.ent-nome small{opacity:.7}
+.f-cenas .seg.com-entrada::before{content:"";position:absolute;left:-3px;top:50%;width:6px;height:6px;margin-top:-3px;border-radius:3px;background:var(--acento);box-shadow:0 0 0 2px var(--painel)}
+/* Inserts, arranjo "embaixo": o atual (a linha do tempo embaixo do vídeo e da cena) sem a coluna dos comentários (gaveta) */
+.editor.e-inserts.embaixo{grid-template-columns:var(--w-video) minmax(0,1fr)}
+.editor.e-inserts.embaixo>.p-tempo{grid-column:1/-1}
+.mini-layout.embaixo{grid-template-columns:5px 1fr;grid-template-rows:1fr 4px;width:16px;border-right:2px dotted currentColor;padding-right:2px}
+.mini-layout.embaixo b:nth-child(3){grid-column:1/3}

@@ -78,7 +78,7 @@ que entrou, o preset (com a prévia), o texto na tela e a referência.
 | Página | O que tem |
 |---|---|
 | **Projetos** | os vídeos em edição e os entregues, com o estado, a categoria e o código |
-| **Editor** | a prévia ao vivo e as abas Pré-processamento, Direção, Inserts, Transições, Áudio e Legenda; a linha do tempo (cenas, fala, sons, trilha e comentários); os comentários no tempo, com prints |
+| **Editor** | a prévia ao vivo e as abas Pré-processamento, Direção, Inserts (o insert, o encaixe e a entrada de cada cena), Áudio e Legenda; a linha do tempo (cenas, fala, sons, trilha e comentários); os comentários no tempo, com prints |
 | **Banco** | as mídias dos inserts (vídeos e imagens reais), com trechos, tags e o código `BAN-…` |
 | **Motions** | as animações em código (HTML + GSAP), com a prévia |
 | **Presets** | as receitas de encaixe por disposição, cada uma com a referência e o mock animado |
