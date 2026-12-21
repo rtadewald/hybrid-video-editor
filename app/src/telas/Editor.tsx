@@ -164,10 +164,14 @@ function GradeQueCabe({ n, children, max = 170, nome = 44, className = 'presets-
     const medir = () => {
       const W = el.clientWidth, H = el.clientHeight, g = 8
       if (!W || !H || !n) return
-      let melhor: [number, number] = [n, 0]
-      for (let c = 1; c <= n; c++) {
+      // no máximo 6 por linha e cada cartão com pelo menos MIN px (o nome tem de caber): se a altura não dá, a grade rola
+      // em vez de espremer tudo numa linha
+      const MIN = 84
+      let melhor: [number, number] = [Math.min(n, 4), 0]
+      for (let c = 1; c <= Math.min(n, 6); c++) {
         const r = Math.ceil(n / c)
-        const w = Math.min((W - (c - 1) * g) / c, ((H - (r - 1) * g) / r - nome) / (16 / 9), max)
+        const larg = (W - (c - 1) * g) / c
+        const w = Math.min(larg, Math.max(((H - (r - 1) * g) / r - nome) / (16 / 9), MIN), max)
         if (w > melhor[1]) melhor = [c, w]
       }
       setCols((x) => (x && x[0] === melhor[0] && Math.abs(x[1] - melhor[1]) < 1 ? x : melhor))
@@ -209,7 +213,7 @@ export default function Editor({ slug, ativo = true }: { slug?: string | null; a
   const sonsBib = useApi<BibliotecaPrevia['sons']>('sons').dados
   // a biblioteca da prévia num objeto estável: um objeto novo a cada render (12x/s tocando) fazia a prévia remontar o
   // projeto e reiniciar o laço de reprodução (pausa e play no ator) a cada aviso de tempo: as travadinhas
-  const bibPrevia = useMemo(() => (presets && motions && sonsBib ? { presets, motions, sons: sonsBib } as unknown as BibliotecaPrevia : null), [presets, motions, sonsBib])
+  const bibPrevia = useMemo(() => (presets && motions && sonsBib ? { presets, motions, sons: sonsBib, transicoes: transicoes ?? [] } as unknown as BibliotecaPrevia : null), [presets, motions, sonsBib, transicoes])
   const trilhas = useApi<Trilha[]>('trilhas').dados
   const luts = useApi<Lut[]>('luts').dados
   const picos = useApi<{ por_segundo: number; picos: number[] }>(slug ? `projetos/${encodeURIComponent(slug)}/picos` : 'nada').dados

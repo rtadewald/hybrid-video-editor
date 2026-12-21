@@ -735,7 +735,7 @@ button.link{font-size:inherit;color:var(--acento);text-decoration:underline;text
 @keyframes pf-entra{from{opacity:0;transform:translateY(10px) scale(.97)}}
 .mc-previa{height:clamp(200px,calc(100cqh - 10px),330px)}
 .cg-insert .bloco-presets{flex:1;min-height:0;display:flex;flex-direction:column}
-.cg-insert .grade-cabe{flex:1;min-height:0;align-content:start;justify-content:start;overflow:hidden}
+.cg-insert .grade-cabe{flex:1;min-height:0;align-content:start;justify-content:start;overflow-x:hidden;overflow-y:auto;scrollbar-width:thin}
 .cg-insert .grade-cabe .preset b,.cartao-cheio b{font-size:11px}
 /* painel baixo (tela pequena, ou o layout embaixo): a entrada encolhe (o nome no título) e a fala sai do cabeçalho */
 .cena-grade{container:cena/size}

@@ -28,7 +28,7 @@ ed <slug> cena N opcao +BAN-…|+MOT-… [aparece="…" disposicao=… campo=val
 ed <slug> cena N opcao K | opcao -K        escolhe a opção K | tira a opção K
 ed <slug> cena N preset PRE-…|padrao       um dos permitidos da tabela de encaixe (biblioteca/encaixe.json)
 ed <slug> cena N entrada TRA-…|-           a transição de entrada (- = corte seco)
-ed <slug> cena N som +SOM-… <palavra> | som -K
+ed <slug> cena N som <momento> SOM-…|-|padrao  o som de um momento do preset (entrada, troca, saida, mergulho, zoom) ou da transição (transicao), entre as opções dele
 ed <slug> cena N palavras <ini> <fim>      estica ou encolhe a cena
 ed <slug> cena N inicio <palavra>          move a troca com a cena anterior: a cena passa a começar nesta palavra
 ed <slug> cena N dividir <palavra>         a cena acaba antes da palavra; nasce outra (full-ator) a partir dela
@@ -76,6 +76,32 @@ def _codigo(valor: str, campo: str, registro) -> str:
     if e := biblioteca.conferir(c, campo, registro):
         raise Recusa(e)
     return c
+
+
+def _registro_de(codigo: str, pasta: str, registro) -> dict:
+    """O JSON de um preset ou de uma transição pelo código (PRE-…, TRA-…) ou pelo id."""
+    r = (registro or biblioteca.codigos()).get(str(codigo).upper())
+    i = r['id'] if r else codigo
+    return ler_json(BIBLIOTECA / pasta / f'{i}.json', {}) or {}
+
+
+def _som_id(x: str, registro) -> str:
+    r = (registro or biblioteca.codigos()).get(str(x).upper())
+    return r['id'] if r else x
+
+
+def _som_cod(i: str, registro) -> str:
+    return next((k for k, v in (registro or biblioteca.codigos()).items() if v.get('tipo') == 'som' and v.get('id') == i), i)
+
+
+def _padrao_da_cena(cena: dict) -> str | None:
+    """O preset que a tabela de encaixe põe na cena quando ela não escolheu um."""
+    ef = efetiva(cena)
+    fs = [encaixe.formato_da_midia(m) for m in ef.get('midias') or []]
+    if not fs or None in fs:
+        return None
+    l = encaixe.linha(ef['disposicao'], fs, len(fs))
+    return l['padrao'] if l else None
 
 
 def _pares(args: list[str]) -> tuple[list[str], dict[str, str]]:
@@ -270,16 +296,46 @@ def _cmd_cena(p: Projeto, n: int, args: list[str], autor: str) -> str:
         falta('a transição')
         cena['enriquecimento']['entrada'] = None if resto[0] in ('-', 'corte-seco') else _codigo(resto[0], 'transicao', p.registro)
     elif cmd == 'som':
-        falta('o som')
+        # o som é do preset (um momento: entrada, troca, saida, mergulho, zoom) e da transição de entrada (`transicao`):
+        # a cena escolhe entre as opções de cada momento, ou silencia (`-`), ou volta ao padrão (`padrao`)
+        falta('o momento')
         sons = cena['enriquecimento'].setdefault('sons', [])
-        if resto[0].startswith('+'):
-            if len(resto) < 2:
-                raise Recusa('`som +SOM-… <palavra>`: diga a palavra da cena em que o som toca.')
-            sons.append({'som': _codigo(resto[0][1:], 'som', p.registro), 'palavra': resto[1]})
-        elif resto[0].startswith('-') and resto[0][1:].isdigit() and 1 <= int(resto[0][1:]) <= len(sons):
-            del sons[int(resto[0][1:]) - 1]
+        if resto[0].startswith('-') and resto[0][1:].isdigit() and 1 <= int(resto[0][1:]) <= len(sons):
+            del sons[int(resto[0][1:]) - 1]  # os sons soltos de antes só saem
+        elif resto[0].startswith('+'):
+            raise Recusa('Som solto na cena não existe mais: o som é do preset (`som <momento> SOM-…`, momento: entrada, '
+                         'troca, saida, mergulho ou zoom) e da transição de entrada (`som transicao SOM-…`).')
         else:
-            raise Recusa(f'`som` pede +SOM-… <palavra> ou -K (K de 1 a {len(sons)}).')
+            momento = resto[0]
+            if len(resto) < 2:
+                raise Recusa(f'`som {momento}` pede SOM-…, - (mudo) ou padrao.')
+            escolha = resto[1]
+            if momento == 'transicao':
+                tra = cena['enriquecimento'].get('entrada')
+                info = _registro_de(tra, 'transicoes', p.registro) if tra else {}
+                ms = (info.get('som') or {}) if isinstance(info.get('som'), dict) else {}
+                if not tra or not ms:
+                    raise Recusa(f'A cena {n} não tem transição de entrada com som (entrada: {tra or "corte seco"}).')
+                destino, chave = cena['enriquecimento'], 'entrada_som'
+            else:
+                pre = (cena.get('encaixe') or {}).get('preset') or _padrao_da_cena(cena)
+                info = _registro_de(pre, 'presets', p.registro) if pre else {}
+                ms = next((x for x in (info.get('receita') or {}).get('sons') or [] if x.get('momento') == momento), None)
+                if not ms:
+                    tem = ', '.join(x.get('momento') for x in (info.get('receita') or {}).get('sons') or []) or 'nenhum'
+                    raise Recusa(f'O preset {pre or "(sem preset)"} da cena {n} não tem o momento `{momento}` (tem: {tem}).')
+                destino, chave = cena['encaixe'].setdefault('ajustes', {}).setdefault('sons', {}), momento
+            if escolha == 'padrao':
+                destino.pop(chave, None)
+                if chave != 'entrada_som' and not destino:
+                    cena['encaixe']['ajustes'].pop('sons', None)
+            else:
+                som = None if escolha == '-' else _codigo(escolha, 'som', p.registro)
+                if som:
+                    ok = {_som_id(x, p.registro) for x in [ms.get('som'), *(ms.get('opcoes') or [])] if x}
+                    if _som_id(som, p.registro) not in ok:
+                        raise Recusa(f'{som} não é uma opção de `{momento}` aqui (opções: {", ".join(sorted(_som_cod(x, p.registro) for x in ok)) or "nenhuma"}).')
+                destino[chave] = som
     elif cmd == 'palavras':
         if len(resto) != 2:
             raise Recusa('`palavras <ini> <fim>`: os IDs da primeira e da última palavra da cena.')

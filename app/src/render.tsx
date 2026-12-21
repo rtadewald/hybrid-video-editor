@@ -38,13 +38,14 @@ function Render({ dados, biblioteca }: { dados: ProjetoApi; biblioteca: Bibliote
 
 async function iniciar() {
   const slug = new URLSearchParams(location.search).get('projeto') ?? ''
-  const [dados, presets, motions, sons] = await Promise.all([
+  const [dados, presets, motions, sons, transicoes] = await Promise.all([
     json<ProjetoApi>(`/api/projetos/${encodeURIComponent(slug)}`),
     json<BibliotecaPrevia['presets']>('/api/presets'),
     json<BibliotecaPrevia['motions']>('/api/motions'),
     json<BibliotecaPrevia['sons']>('/api/sons'),
+    json<NonNullable<BibliotecaPrevia['transicoes']>>('/api/transicoes'),
   ])
-  createRoot(document.getElementById('root')!).render(<Render dados={dados} biblioteca={{ presets, motions, sons }} />)
+  createRoot(document.getElementById('root')!).render(<Render dados={dados} biblioteca={{ presets, motions, sons, transicoes }} />)
 }
 
 void iniciar().catch((e) => {

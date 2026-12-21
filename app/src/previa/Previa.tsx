@@ -9,7 +9,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { BibliotecaPrevia, ProjetoApi } from './tipos'
 import { adaptar, midiaPorHost, sonsDoMotion, type CenaMontada, type Montagem, type SomNoTempo } from './adaptar'
-import { geometriaDoAtor, rostoDoArquivo, type ArquivoRosto, type Geometria, type Rosto } from './ator'
+import { geometriaDoAtor, rostoDoArquivo, type Aberto, type ArquivoRosto, type Geometria, type Rosto } from './ator'
 import { desenhar, insertNoLugar, MODO, motionNoLugar, videoNoInstante, type V } from './desenho'
 import { lerPreset, marcasDe, paginaDoMotion } from './motions'
 import { ESTILO } from './legenda'
@@ -137,6 +137,9 @@ export function Previa({ dados, biblioteca, t: tPedido, tocando, velocidade = 1,
   // a pessoa recortada: o arquivo da fonte do clipe (na exportação, o de 1080 px, se já existe)
   const refP = useRef<HTMLVideoElement>(null)
   const recorteDo = (k: number) => midiaPorHost((render ? fonteDo(k)?.recorte_hd : null) ?? fonteDo(k)?.recorte ?? '', 'recorte')
+  // o bruto deitado (a tela dividida aberta): o proxy ao vivo, o original na exportação; segue o ator como a pessoa recortada
+  const refL = useRef<HTMLVideoElement>(null)
+  const abertoDo = (k: number) => { const a = fonteDo(k)?.aberto; return a ? midiaPorHost((render ? a.original : a.proxy) ?? '', 'aberto') : '' }
   /** Leva o vídeo ao ponto do bruto do instante `s` da saída (trocando o arquivo se o clipe é de outra fonte). */
   const buscar = (s: number) => {
     const v = videoRef.current
@@ -162,6 +165,14 @@ export function Previa({ dados, biblioteca, t: tPedido, tocando, velocidade = 1,
         p.addEventListener('loadedmetadata', () => videoNoInstante(p, tb, null, fps, 0), { once: true })
       } else videoNoInstante(p, tb, null, fps, 0)
     }
+    // (na exportação, o bruto deitado de 4K só é buscado nas cenas divididas: nas outras ele não aparece)
+    const l = refL.current, ls = abertoDo(k)
+    if (render && l && ls && m.cenaEm(s)?.d.divisao?.modo === 'metade') {
+      if (l.getAttribute('src') !== ls) {
+        l.setAttribute('src', ls)
+        l.addEventListener('loadedmetadata', () => videoNoInstante(l, tb, null, fps, 0), { once: true })
+      } else videoNoInstante(l, tb, null, fps, 0)
+    }
   }
 
   // ao vivo, a pessoa recortada segue o vídeo do ator que está à vista (do 18: ator/AtorRecortado.tsx): parado, no mesmo
@@ -169,20 +180,20 @@ export function Previa({ dados, biblioteca, t: tPedido, tocando, velocidade = 1,
   useEffect(() => {
     if (render) return
     let raf = 0
-    let adianta = 0.04
-    let salto: { em: number; vezes: number } | null = null
-    const passo = () => {
-      raf = requestAnimationFrame(passo)
-      const a = videoRef.current, b = refP.current
+    // cada vídeo que segue o ator tem o seu ajuste (quanto saltar à frente) e o seu último salto
+    const estados = new Map<HTMLVideoElement, { adianta: number; salto: { em: number; vezes: number } | null }>()
+    const seguir = (b: HTMLVideoElement | null, src: string) => {
+      const a = videoRef.current
       if (!a || !b) return
-      const src = recorteDo(estado.current.k)
       if (!src) return
       if (b.getAttribute('src') !== src) { b.setAttribute('src', src); return }
       if (b.readyState < 1 || a.readyState < 1) return
+      if (!estados.has(b)) estados.set(b, { adianta: 0.04, salto: null })
+      const e = estados.get(b)!
       const dif = a.currentTime - b.currentTime
-      const saltar = (vezes: number) => { b.currentTime = a.currentTime + adianta * a.playbackRate; salto = { em: performance.now(), vezes } }
+      const saltar = (vezes: number) => { b.currentTime = a.currentTime + e.adianta * a.playbackRate; e.salto = { em: performance.now(), vezes } }
       if (a.paused) {
-        salto = null
+        e.salto = null
         if (!b.paused) b.pause()
         if (Math.abs(dif) > 0.001 && !b.seeking) b.currentTime = a.currentTime
         return
@@ -190,12 +201,17 @@ export function Previa({ dados, biblioteca, t: tPedido, tocando, velocidade = 1,
       if (b.playbackRate !== a.playbackRate) b.playbackRate = a.playbackRate
       if (!b.seeking) {
         if (b.paused || Math.abs(dif) > 0.08) saltar(0)
-        else if (salto && performance.now() - salto.em > 300) {
-          if (Math.abs(dif) > 0.02 && salto.vezes < 3) { adianta = Math.min(Math.max(adianta + dif / a.playbackRate, 0), 0.25); saltar(salto.vezes + 1) }
-          else salto = null
+        else if (e.salto && performance.now() - e.salto.em > 300) {
+          if (Math.abs(dif) > 0.02 && e.salto.vezes < 3) { e.adianta = Math.min(Math.max(e.adianta + dif / a.playbackRate, 0), 0.25); saltar(e.salto.vezes + 1) }
+          else e.salto = null
         }
       }
       if (b.paused) void b.play().catch(() => {})
+    }
+    const passo = () => {
+      raf = requestAnimationFrame(passo)
+      seguir(refP.current, recorteDo(estado.current.k))
+      seguir(refL.current, abertoDo(estado.current.k))
     }
     raf = requestAnimationFrame(passo)
     return () => cancelAnimationFrame(raf)
@@ -388,7 +404,8 @@ export function Previa({ dados, biblioteca, t: tPedido, tocando, velocidade = 1,
   })
   // ---- o ator na disposição da cena
   const rostoDaCena = cena && rostoEm ? rostoEm(cena.ini, cena.fim) : null
-  const ator = cena ? estiloDoAtor(cena, rostoDaCena, m, lw) : { mostrar: true, por_cima: false, recorte: undefined, quadro: { left: 0, top: 0, width: '100%', height: '100%' } }
+  const abertoFonte = m.fontes[m.clipes[0]?.fonte ?? '']?.aberto ?? null
+  const ator = cena ? estiloDoAtor(cena, rostoDaCena, m, lw, abertoFonte) : { mostrar: true, por_cima: false, recorte: undefined, quadro: { left: 0, top: 0, width: '100%', height: '100%' } }
   const legenda = m.legenda.find((b) => t >= b.ini && t < b.fim)
 
   return (
@@ -414,6 +431,14 @@ export function Previa({ dados, biblioteca, t: tPedido, tocando, velocidade = 1,
             {m.vinheta && m.vinheta !== 'nenhuma' && <div className={`previa-vinheta previa-vinheta-${m.vinheta}`} />}
           </div>
         </div>
+        {/* o bruto deitado (a tela dividida aberta), no relógio do ator */}
+        {abertoFonte && (
+          <div className="previa-ator" style={{ zIndex: 0, opacity: ator.aberto ? 1 : 0, clipPath: ator.aberto?.recorte }}>
+            <div className="previa-ator-quadro" style={ator.aberto?.quadro ?? { left: 0, top: 0, width: '100%', height: '100%' }}>
+              <video ref={refL} className="previa-ator-video" muted playsInline preload="auto" crossOrigin="anonymous" />
+            </div>
+          </div>
+        )}
         {/* a pessoa recortada (motor/recorte.py: VP9 com transparência), no mesmo quadro do ator e no relógio dele */}
         {m.fontes[m.clipes[0]?.fonte ?? '']?.recorte && (
           <div className="previa-ator" style={{ zIndex: 2, opacity: ator.pessoa ? 1 : 0, clipPath: ator.pessoa?.recorte }}>
@@ -449,7 +474,7 @@ function bordasQueSomem(g: Geometria): string | undefined {
   return baixo ? `${lados}, linear-gradient(to bottom, #000 ${100 - F}%, transparent 100%)` : lados
 }
 
-function estiloDoAtor(c: CenaMontada, rosto: Rosto | null, m: Montagem, lw: number): { mostrar: boolean; por_cima: boolean; recorte: string | undefined; quadro: Record<string, string | number>; pessoa?: { recorte?: string; mascara?: string } } {
+function estiloDoAtor(c: CenaMontada, rosto: Rosto | null, m: Montagem, lw: number, ab?: Aberto | null): { mostrar: boolean; por_cima: boolean; recorte: string | undefined; quadro: Record<string, string | number>; pessoa?: { recorte?: string; mascara?: string }; aberto?: { recorte: string; quadro: Record<string, string | number> } } {
   const cheio = { left: 0, top: 0, width: '100%', height: '100%' }
   if (!c.d.ator) return { mostrar: false, por_cima: false, recorte: undefined, quadro: cheio }
   // sem insert, a disposição dividida não tem o que mostrar em cima: o ator fica como na Full ator (a área marcada cobre)
@@ -461,13 +486,19 @@ function estiloDoAtor(c: CenaMontada, rosto: Rosto | null, m: Montagem, lw: numb
     const p = (x: number) => `${(x * 100).toFixed(3)}%`
     return { mostrar: true, por_cima: false, recorte: undefined, quadro: { left: p(-(z - 1) * ax), top: p(-(z - 1) * ay), width: p(z), height: p(z) } }
   }
-  const g: Geometria | null = geometriaDoAtor(c.d.divisao, c.ajusteAtor, rosto)
+  const g: Geometria | null = geometriaDoAtor(c.d.divisao, c.ajusteAtor, rosto, m.deitado ? null : ab)
   if (!g) return { mostrar: true, por_cima: false, recorte: undefined, quadro: cheio }
   const pct = (x: number) => `${(x * 100).toFixed(3)}%`
   const quadro = { left: pct(g.tx), top: pct(g.ty), width: pct(g.s), height: pct(g.s) }
   if (g.modo === 'metade') {
     const f = c.d.divisao!.f
     // o ator só na área dele, abaixo (ou, deitado, à direita) do limite
+    const area = m.deitado ? `inset(0 0 0 ${pct(f)})` : `inset(${pct(f)} 0 0 0)`
+    // aberto: o bruto deitado inteiro atrás do recorte, que fica escondido (segue tocando: é o relógio e a voz)
+    if (g.aberto) {
+      const { R, x } = g.aberto
+      return { mostrar: false, por_cima: false, recorte: area, quadro, aberto: { recorte: area, quadro: { left: pct(g.tx - (R - 1) * x * g.s), top: pct(g.ty), width: pct(R * g.s), height: pct(g.s) } } }
+    }
     return { mostrar: true, por_cima: false, recorte: m.deitado ? `inset(0 0 0 ${pct(f)})` : `inset(${pct(f)} 0 0 0)`, quadro }
   }
   // recortado (o canto com a máscara): só a pessoa, sem o cenário; o ator inteiro some (segue tocando: é o relógio e a voz)

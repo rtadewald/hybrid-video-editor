@@ -8,7 +8,12 @@ export type Estilo = Record<string, string | number | undefined>
 
 export type Intensidade = 'baixo' | 'medio'
 /** Um momento de som de um preset (do 19: render/src/sons.ts). */
-export type SomMomento = { momento: 'entrada' | 'troca' | 'saida' | 'mergulho' | 'zoom'; som: string | null; intensidade: Intensidade; atraso: number }
+/** Um momento de som de um preset (ou de uma transição): `som` é o padrão (null: mudo) e `opcoes`, os outros sons que
+ *  cabem ali; a cena escolhe entre eles ou silencia (`encaixe.ajustes.sons[momento]`; na transição,
+ *  `enriquecimento.entrada_som`). Som solto na cena não existe mais: o som é do preset e da transição. */
+export type SomMomento = { momento: 'entrada' | 'troca' | 'saida' | 'mergulho' | 'zoom'; som: string | null; opcoes?: string[]; intensidade: Intensidade; atraso: number }
+/** Uma transição como vem de /api/transicoes: o som do corte (com as opções) e o efeito (no 24, só o seco se desenha). */
+export type TransicaoApi = { codigo: string | null; id: string; nome?: string; efeito?: { tipo: string }; som?: { som: string | null; opcoes?: string[]; intensidade?: Intensidade; atraso?: number } | null }
 
 /** Uma mídia do banco como vem em `opcoes_info`. `largura`/`altura` e, num trecho, `inicio`/`fim` (s no arquivo) são
  *  opcionais: sem as medidas, a proporção sai do `formato` ("16:10"); sem `inicio`, o vídeo toca do zero. */
@@ -58,7 +63,7 @@ export type ProjetoApi = {
   legenda?: { ajustes?: Record<string, { texto?: string }> }
   duracao: number
   clipes: { fonte: string; inicio: number; fim: number; ini: number; fim_saida: number }[]
-  fontes: Record<string, { proxy: string; original?: string | null; rosto?: string | null; recorte?: string | null; recorte_hd?: string | null; largura?: number; altura?: number; fps?: string }>
+  fontes: Record<string, { proxy: string; original?: string | null; rosto?: string | null; recorte?: string | null; recorte_hd?: string | null; aberto?: { proxy: string; original: string; R: number; x: number } | null; largura?: number; altura?: number; fps?: string }>
   palavras: { id: string; texto: string; ini: number; fim: number }[]
   cenas: CenaApi[]
 }
@@ -67,4 +72,4 @@ export type PresetApi = { codigo: string; id: string; nome: string; descricao?: 
 export type MotionApi = { codigo: string; id: string; nome?: string; campos?: Record<string, unknown> }
 /** Um som da biblioteca (o `biblioteca/sons/catalogo.json` com o código e o endereço). */
 export type SomApi = { codigo: string; id: string; nome?: string; duracao?: number; ataque?: number; url: string }
-export type BibliotecaPrevia = { presets: PresetApi[]; motions: MotionApi[]; sons: SomApi[] }
+export type BibliotecaPrevia = { presets: PresetApi[]; motions: MotionApi[]; sons: SomApi[]; transicoes?: TransicaoApi[] }

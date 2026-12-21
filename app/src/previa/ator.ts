@@ -27,7 +27,11 @@ export type Rosto = { cx: number; cy: number; w: number; h: number }
 /** `topo`: na janela, onde ela começa dentro do quadro do ator (fração); `raio`: o raio dos cantos (fração da largura
  *  do quadro do ator encolhido). */
 /** `borda`: na caixa, a espessura de uma borda clara em volta (fração da largura do quadro). */
-export type Geometria = { modo: 'metade' | ModoAtor; s: number; tx: number; ty: number; topo?: number; raio?: number; borda?: number; caixa?: { x: number; y: number; w: number; h: number } }
+/** `aberto`: na tela dividida com o bruto deitado à mão, o quadro do ator (o recorte 9:16, em `tx`, `ty`, `s`) é só a
+ *  janela de um quadro mais largo, o bruto inteiro: `aberto.R` vezes a largura do recorte, que começa em
+ *  `aberto.x` do que sobra (o `enquadramento.x`). Assim o ator pode encolher abaixo de 1 sem abrir margens. */
+export type Aberto = { R: number; x: number }
+export type Geometria = { modo: 'metade' | ModoAtor; s: number; tx: number; ty: number; aberto?: Aberto; topo?: number; raio?: number; borda?: number; caixa?: { x: number; y: number; w: number; h: number } }
 
 export const NOME_MODO: Record<ModoAtor, string> = { janela: 'Janela', recortado: 'Recortado', canto: 'Canto', caixa: 'Caixa' }
 /** As posições de fábrica de cada modo (centro e tamanho, frações do quadro). A janela é a de antes da P5: o ator a 55%,
@@ -86,10 +90,34 @@ function metadeSemDeslocamento(d: Divisao, aj: AjusteAtor | null | undefined, ro
   return { auto, s, tx: cx - ((cx - auto.tx) * s) / auto.s, ty: cy - ((cy - auto.ty) * s) / auto.s }
 }
 
-/** A geometria do ator num insert dividido (`null`: o ator como foi gravado). */
-export function geometriaDoAtor(d: Divisao | null, aj: AjusteAtor | null | undefined, rosto: Rosto | null): Geometria | null {
+/** A tela dividida com o bruto deitado (`ab`): o ator aberto como num Reel dividido (o 48_image_to_html), o bruto na
+ *  altura toda da área (a cabeça com folga, o tronco até a cintura), o rosto no meio da largura; o zoom (1 a 1,6×)
+ *  aproxima a partir daí, em volta do rosto. Sempre cobrindo a área: na altura, o recorte; na largura, o bruto. */
+function metadeAberta(d: Divisao, aj: AjusteAtor | null | undefined, rosto: Rosto | null, ab: Aberto): Geometria {
+  const f = d.f, area = 1 - f
+  const sMin = Math.max(area, 1 / ab.R)
+  const s = limite(sMin * (aj?.zoom ?? 1), sMin, 1)
+  // o bruto inteiro vai de tx − (R−1)·x·s a tx + s + (R−1)·(1−x)·s: tem de cobrir a largura toda
+  const txMin = 1 - s - (ab.R - 1) * (1 - ab.x) * s, txMax = (ab.R - 1) * ab.x * s
+  const r = rosto && rosto.h > 0 ? rosto : null
+  let tx = 0.5 - s * (r?.cx ?? 0.5)
+  let ty = f
+  if (r && s > area + 1e-6) {
+    const olhos = r.cy - 0.15 * r.h
+    ty = f + REGRA.olhos * area - s * olhos
+    ty = Math.max(ty, f + REGRA.folga * area - s * (r.cy - 0.6 * r.h))
+  }
+  tx = limite(tx + (aj?.dx ?? 0), txMin, txMax)
+  ty = limite(ty + (aj?.dy ?? 0), 1 - s, f)
+  return { modo: 'metade', s, tx, ty, aberto: ab }
+}
+
+/** A geometria do ator num insert dividido (`null`: o ator como foi gravado). `ab`: o bruto deitado, se o projeto tem
+ *  (só na tela dividida em pé). */
+export function geometriaDoAtor(d: Divisao | null, aj: AjusteAtor | null | undefined, rosto: Rosto | null, ab?: Aberto | null): Geometria | null {
   if (!d) return null
   if (d.modo === 'metade') {
+    if (ab && !QUADRO.deitado) return metadeAberta(d, aj, rosto, ab)
     const m = metadeSemDeslocamento(d, aj, rosto)
     // o ator sempre cobre a área dele: embaixo (de f a 1 na altura) ou, deitado, à direita (de f a 1 na largura)
     const [xMax, yMax] = QUADRO.deitado ? [d.f, 0] : [0, d.f]

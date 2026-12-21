@@ -48,6 +48,22 @@ class Erro(Exception):
         self.status = status
 
 
+
+_MEDIDAS: dict = {}
+
+
+def _medidas(arq: str) -> tuple[int, int]:
+    """A largura e a altura de um vídeo (ffprobe, uma vez por arquivo)."""
+    if arq not in _MEDIDAS:
+        r = subprocess.run(['ffprobe', '-v', 'error', '-select_streams', 'v:0', '-show_entries', 'stream=width,height', '-of', 'csv=p=0', arq],
+                           capture_output=True, text=True)
+        try:
+            w, h = (int(x) for x in r.stdout.strip().split(',')[:2])
+        except ValueError:
+            w, h = 0, 0
+        _MEDIDAS[arq] = (w, h)
+    return _MEDIDAS[arq]
+
 def url(caminho: Path | None) -> str | None:
     """A URL `/midia/…` de um arquivo de projetos/ ou biblioteca/ (ou `None` se não existe)."""
     if not caminho or not Path(caminho).exists():
@@ -185,13 +201,24 @@ def detalhe(slug: str) -> dict:
                       'fala': ' '.join(w['texto'] for w in ws[a:b + 1] if w['id'] in t_de), 'opcoes_info': info,
                       'encaixe_linha': {'padrao': linha['padrao'], 'permitidos': linha['permitidos']} if linha else None})
     comentarios = [{**c, 't': t_da(c['palavra']), **({'fim': t_da(c['ate'])} if c.get('ate') else {})} for c in p['comentarios']['comentarios']]
+    def aberto(f: dict) -> dict | None:
+        """O bruto deitado de onde saiu o recorte 9:16 (o `enquadramento`), com o proxy dele de 720p: a tela dividida
+        abre o ator (o quadro mais largo atrás do recorte). `R`: quantas vezes a largura do recorte; `x`: onde ele fica."""
+        enq = p['projeto'].get('enquadramento') or {}
+        orig, prox = enq.get('original'), pasta / 'midia' / 'proxy' / f'{f["id"]}_deitado.mp4'
+        if not orig or not prox.is_file() or not (pasta / orig).is_file() or not f.get('largura') or not f.get('altura'):
+            return None
+        w, h = _medidas(str(pasta / orig))
+        if not w or not h:
+            return None
+        return {'proxy': url(prox), 'original': url(pasta / orig), 'R': round((w / h) / (f['largura'] / f['altura']), 5), 'x': enq.get('x', 0.5)}
     fontes = {f['id']: {'proxy': url(pasta / f['proxy']) if f.get('proxy') else url(pasta / f['arquivo']),
                         'original': url(pasta / f['arquivo']) if f.get('arquivo') else None,
                         'rosto': url(pasta / f['rosto']) if f.get('rosto') else None,
                         # só a pessoa (motor/recorte.py), quando já existe: a prévia e a exportação; o HD só na exportação
                         'recorte': url(pasta / 'midia' / 'recorte' / f'{f["id"]}_pessoa.webm') if (pasta / 'midia' / 'recorte' / f'{f["id"]}_pessoa.webm').is_file() else None,
                         'recorte_hd': url(pasta / 'midia' / 'recorte' / f'{f["id"]}_pessoa_hd.webm') if (pasta / 'midia' / 'recorte' / f'{f["id"]}_pessoa_hd.webm').is_file() else None,
-                        'largura': f.get('largura'), 'altura': f.get('altura'), 'duracao': f.get('duracao')}
+                        'largura': f.get('largura'), 'altura': f.get('altura'), 'duracao': f.get('duracao'), 'aberto': aberto(f)}
               for f in p['projeto'].get('fontes') or []}
     clipes = [{'id': c.get('id'), 'fonte': c['fonte'], 'inicio': c['inicio'], 'fim': c['fim'], 'ini': c['t'],
                'fim_saida': round(c['t'] + c['dur'], 3), 'palavra_ini': c['palavra_ini'], 'palavra_fim': c['palavra_fim']}

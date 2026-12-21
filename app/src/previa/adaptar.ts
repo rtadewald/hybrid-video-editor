@@ -97,6 +97,8 @@ function aspecto(m: MidiaApi): number {
 const GRUPOS = 6
 export function midiaPorHost(u: string, grupo?: string): string {
   if (!u.startsWith('/midia/') || typeof location === 'undefined') return u
+  // de outro aparelho (pelo Tailscale), `*.localhost` seria o próprio aparelho: a mídia vai pelo endereço do app
+  if (location.hostname !== 'localhost' && location.hostname !== '127.0.0.1') return u
   let h = 0
   for (const ch of u) h = (h * 31 + ch.charCodeAt(0)) | 0
   return `${location.protocol}//${grupo ?? `m${Math.abs(h) % GRUPOS}`}.localhost:8724${u}`
@@ -260,6 +262,7 @@ export function adaptar(dados: ProjetoApi, bib: BibliotecaPrevia): Montagem {
   const url = new Map(bib.sons.map((s) => [s.id, s.url]))
   const porCodigo = new Map(bib.sons.map((s) => [s.codigo, s.id]))
   const ganhoPresets = db(pj.audio?.niveis?.presets)
+  const ganhoTransicoes = db((pj.audio?.niveis as { transicoes?: number } | undefined)?.transicoes)
   const sons: SomNoTempo[] = []
   const com = (e: EventoSom | null) => {
     const u = e && url.get(e.som)
@@ -272,9 +275,29 @@ export function adaptar(dados: ProjetoApi, bib: BibliotecaPrevia): Montagem {
       if (quando != null) com(eventoNoTempo({ som: id, intensidade: 'baixo', atraso: 0 }, quando, catalogo))
     }
   }
-  for (const c of cenas)
-    if (c.insert?.tipo === 'midia' && c.insert.receita)
-      for (const e of eventosDaReceita(c.insert.receita, c.fim - c.ini, catalogo)) com({ ...e, t: e.t + c.ini })
+  // os sons do preset, com a escolha da cena em cada momento (`encaixe.ajustes.sons`: um som das opções, ou null, mudo)
+  const idDe = (x: string | null | undefined) => (x ? porCodigo.get(x) ?? x : null)
+  // as cenas da API na mesma ordem das montadas (as sem tempo ficaram de fora)
+  const apis = dados.cenas.filter((c) => c.ini != null && c.fim != null && c.fim > c.ini)
+  apis.forEach((api, i) => {
+    const c = cenas[i]
+    if (!(c?.insert?.tipo === 'midia' && c.insert.receita)) return
+    const escolha = ((api.encaixe?.ajustes ?? {}) as { sons?: Record<string, string | null> }).sons ?? {}
+    const sonsR = (c.insert.receita.sons ?? []).map((s) => ({ ...s, som: idDe(s.momento in escolha ? escolha[s.momento] : s.som) }))
+    for (const e of eventosDaReceita({ ...c.insert.receita, sons: sonsR }, c.fim - c.ini, catalogo)) com({ ...e, t: e.t + c.ini })
+  })
+  // o som da transição de entrada, com o golpe no corte (a escolha da cena: `enriquecimento.entrada_som`)
+  const transicoes = new Map((bib.transicoes ?? []).flatMap((x) => [[x.codigo ?? x.id, x], [x.id, x]] as const))
+  apis.forEach((api, i) => {
+    const tr = api.enriquecimento?.entrada ? transicoes.get(api.enriquecimento.entrada) : null
+    const c = cenas[i]
+    if (!tr?.som || !c) return
+    const enr = api.enriquecimento as { entrada_som?: string | null }
+    const som = idDe('entrada_som' in enr ? enr.entrada_som : tr.som.som)
+    const e = eventoNoTempo({ som, intensidade: tr.som.intensidade === 'medio' ? 'medio' : 'baixo', atraso: tr.som.atraso ?? 0 }, c.ini, catalogo)
+    const u = e && url.get(e.som)
+    if (e && u) sons.push({ ...e, ganho: e.ganho * ganhoTransicoes, grupo: 'transicoes', url: u })
+  })
   sons.sort((a, b) => a.t - b.t)
 
   return {

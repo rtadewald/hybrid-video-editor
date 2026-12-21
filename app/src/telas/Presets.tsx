@@ -160,6 +160,7 @@ export function CartaoPreset({ p: p0, codigo, padrao, fora, acoes, ator, soMock 
 // da receita são em % da área (x e largura da largura; y e altura da altura).
 function Palco({ receita, ator, parado }: { receita?: Receita; ator: number; parado?: boolean }) {
   const ref = useRef<HTMLDivElement>(null)
+  const chave = useMemo(() => JSON.stringify(receita ?? null), [receita])
   useEffect(() => {
     const el = ref.current
     if (!el || !receita?.cards?.length || parado) return
@@ -181,7 +182,10 @@ function Palco({ receita, ator, parado }: { receita?: Receita; ator: number; par
       const de = c.entrada?.de ? pose(c.entrada.de, r) : descanso
       const para = c.fim_frac != null && c.saida?.para ? pose(c.saida.para, r) : { ...descanso, opacity: c.fim_frac != null ? 0 : 1 }
       const k = (t: number) => Math.min(1, Math.max(0, t / L))
-      const quadros: Keyframe[] = [
+      // um card que não entra (nem espera para entrar) e não sai fica à vista o laço todo: apagar no fim e acender no
+      // começo de cada volta era uma piscada a cada ~3 s (o Corte seco, a Tela toda seca)
+      const fixo = !c.entrada && t0 <= 0 && c.fim_frac == null
+      const quadros: Keyframe[] = fixo ? [{ offset: 0, ...descanso }, { offset: 1, ...descanso }] : [
         { offset: 0, ...de, opacity: 0 }, { offset: k(t0), ...de, opacity: t0 > 0 ? 0 : de.opacity },
         { offset: k(t0) + 0.0001, ...de, easing: 'cubic-bezier(.2,.8,.2,1)' }, { offset: k(te), ...descanso },
         { offset: k(ts), ...descanso }, { offset: k(tf), ...para }, { offset: 1, ...para, opacity: 0 },
@@ -190,7 +194,10 @@ function Palco({ receita, ator, parado }: { receita?: Receita; ator: number; par
       return filho.animate(quadros, { duration: L * 1000, iterations: Infinity })
     })
     return () => anims.forEach((a) => a.cancel())
-  }, [receita, ator, parado])
+    // pelo conteúdo da receita, não pelo objeto: o Editor redesenha várias vezes por segundo tocando, e cada objeto novo
+    // recomeçava o laço do zero (os mocks piscavam)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [chave, ator, parado])
   // a receita "dividida" mede na área do insert (em cima); a "vertical", no quadro inteiro
   const area = receita?.formato === 'dividida' && ator > 0 ? 1 - ator : 1
   return (
