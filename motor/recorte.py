@@ -136,7 +136,9 @@ def _pessoa(video: Path, mascara: Path, destino: Path, largura: int) -> None:
     """Só a pessoa, com transparência, em VP9 com alfa (o navegador toca por cima do insert)."""
     _ffmpeg(['-i', str(video), '-i', str(mascara), '-filter_complex',
              f'[0:v]scale={largura}:-2[v0];[1:v]format=gray,scale={largura}:-2[m];[v0][m]alphamerge,format=yuva420p[v]',
-             '-map', '[v]', '-an', '-c:v', 'libvpx-vp9', '-b:v', '1.5M' if largura <= 720 else '3M', '-deadline', 'realtime',
+             # um quadro-chave a cada ~0,5 s, como o proxy: a cada corte a prévia busca outro ponto da pessoa, e com o padrão
+             # (um a cada 128 quadros) o navegador decodificava segundos de VP9 com alfa antes de mostrar, e o vídeo travava
+             '-map', '[v]', '-an', '-c:v', 'libvpx-vp9', '-g', '12', '-b:v', '1.5M' if largura <= 720 else '3M', '-deadline', 'realtime',
              '-cpu-used', '8', '-row-mt', '1', '-auto-alt-ref', '0', str(destino)], f'pessoa {largura}px')
 
 

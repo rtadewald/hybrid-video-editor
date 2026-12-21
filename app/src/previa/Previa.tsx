@@ -417,7 +417,7 @@ export function Previa({ dados, biblioteca, t: tPedido, tocando, velocidade = 1,
         {/* a pessoa recortada (motor/recorte.py: VP9 com transparência), no mesmo quadro do ator e no relógio dele */}
         {m.fontes[m.clipes[0]?.fonte ?? '']?.recorte && (
           <div className="previa-ator" style={{ zIndex: 2, opacity: ator.pessoa ? 1 : 0, clipPath: ator.pessoa?.recorte }}>
-            <div className="previa-ator-quadro" style={ator.quadro}>
+            <div className="previa-ator-quadro" style={{ ...ator.quadro, ...(ator.pessoa?.mascara ? { maskImage: ator.pessoa.mascara, WebkitMaskImage: ator.pessoa.mascara, maskComposite: 'intersect', WebkitMaskComposite: 'source-in' } : {}) }}>
               <video ref={refP} className="previa-ator-video" style={{ objectPosition: `${m.enquadramentoX * 100}% 50%` }} muted playsInline preload="auto" crossOrigin="anonymous" />
             </div>
           </div>
@@ -438,7 +438,18 @@ export function Previa({ dados, biblioteca, t: tPedido, tocando, velocidade = 1,
  *  com o canto em `tx`, `ty` e a escala `s` da geometria do 19); `recorte`, o clip-path da área dele (a parte de baixo
  *  da dividida, a caixa ou o canto de cantos redondos); `por_cima`, o ator na frente do insert (caixa e canto); `pessoa`,
  *  a pessoa recortada por cima (o recortado inteiro, ou a cabeça saindo da caixa), com o seu clip-path. */
-function estiloDoAtor(c: CenaMontada, rosto: Rosto | null, m: Montagem, lw: number): { mostrar: boolean; por_cima: boolean; recorte: string | undefined; quadro: Record<string, string | number>; pessoa?: { recorte?: string } } {
+/** As bordas do quadro do ator que caem dentro da tela, no recortado, somem num degradê: o 9:16 já corta o que passa da
+ *  borda dele (a mão que sai do quadro na gravação), e encolhido no canto esse corte virava uma linha reta no meio da tela.
+ *  As bordas que coincidem com a da tela ficam como estão. */
+function bordasQueSomem(g: Geometria): string | undefined {
+  const F = 7  // % do quadro em que a borda some
+  const esq = g.tx > 0.002, dir = g.tx + g.s < 0.998, baixo = g.ty + g.s < 0.998
+  if (!esq && !dir && !baixo) return undefined
+  const lados = `linear-gradient(to right, ${esq ? `transparent 0, #000 ${F}%` : '#000 0'}, ${dir ? `#000 ${100 - F}%, transparent 100%` : '#000 100%'})`
+  return baixo ? `${lados}, linear-gradient(to bottom, #000 ${100 - F}%, transparent 100%)` : lados
+}
+
+function estiloDoAtor(c: CenaMontada, rosto: Rosto | null, m: Montagem, lw: number): { mostrar: boolean; por_cima: boolean; recorte: string | undefined; quadro: Record<string, string | number>; pessoa?: { recorte?: string; mascara?: string } } {
   const cheio = { left: 0, top: 0, width: '100%', height: '100%' }
   if (!c.d.ator) return { mostrar: false, por_cima: false, recorte: undefined, quadro: cheio }
   // sem insert, a disposição dividida não tem o que mostrar em cima: o ator fica como na Full ator (a área marcada cobre)
@@ -460,7 +471,7 @@ function estiloDoAtor(c: CenaMontada, rosto: Rosto | null, m: Montagem, lw: numb
     return { mostrar: true, por_cima: false, recorte: m.deitado ? `inset(0 0 0 ${pct(f)})` : `inset(${pct(f)} 0 0 0)`, quadro }
   }
   // recortado (o canto com a máscara): só a pessoa, sem o cenário; o ator inteiro some (segue tocando: é o relógio e a voz)
-  if (g.modo === 'recortado') return { mostrar: false, por_cima: true, recorte: undefined, quadro, pessoa: {} }
+  if (g.modo === 'recortado') return { mostrar: false, por_cima: true, recorte: undefined, quadro, pessoa: { mascara: bordasQueSomem(g) } }
   // caixa: a caixa da geometria; canto: o próprio quadro encolhido. O raio em px do quadro desenhado
   const r = g.caixa ?? { x: g.tx, y: g.ty, w: g.s, h: g.s }
   const raio = (g.raio ?? 0) * (g.caixa ? r.w : g.s) * lw
