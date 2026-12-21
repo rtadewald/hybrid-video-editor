@@ -164,16 +164,13 @@ function GradeQueCabe({ n, children, max = 170, nome = 44, className = 'presets-
     const medir = () => {
       const W = el.clientWidth, H = el.clientHeight, g = 8
       if (!W || !H || !n) return
-      // no máximo 6 por linha e cada cartão com pelo menos MIN px (o nome tem de caber): se a altura não dá, a grade rola
-      // em vez de espremer tudo numa linha
+      // pela largura: de 4 a 6 por linha (menos, se não há tantos), cada cartão com no máximo `max` px e pelo menos
+      // MIN (o nome tem de caber); o que não cabe na altura rola. Pela altura, com o painel baixo, tudo caía numa linha só
       const MIN = 84
-      let melhor: [number, number] = [Math.min(n, 4), 0]
-      for (let c = 1; c <= Math.min(n, 6); c++) {
-        const r = Math.ceil(n / c)
-        const larg = (W - (c - 1) * g) / c
-        const w = Math.min(larg, Math.max(((H - (r - 1) * g) / r - nome) / (16 / 9), MIN), max)
-        if (w > melhor[1]) melhor = [c, w]
-      }
+      let c = Math.min(n, Math.max(4, Math.ceil((W + g) / (max + g))), 6)
+      while (c > 1 && (W - (c - 1) * g) / c < MIN) c--
+      const melhor: [number, number] = [c, Math.min((W - (c - 1) * g) / c, max)]
+      void H
       setCols((x) => (x && x[0] === melhor[0] && Math.abs(x[1] - melhor[1]) < 1 ? x : melhor))
     }
     medir()

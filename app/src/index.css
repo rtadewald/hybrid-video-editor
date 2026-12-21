@@ -685,7 +685,7 @@ button.link{font-size:inherit;color:var(--acento);text-decoration:underline;text
 .ator-acoes .btn-claro{display:inline-flex;align-items:center;gap:6px}
 .ator-acoes .ic{width:12px;height:12px}
 /* as três faixas da cena: o cabeçalho (a cena e a direção dela), o meio (a mídia | o encaixe | o caso), o pé (entrada e sons) */
-.cena-grade{flex:1;min-height:0;display:grid;grid-template-columns:92px minmax(240px,.75fr) minmax(0,1.9fr);grid-template-rows:auto minmax(0,1fr) auto;grid-template-areas:"cab cab cab" "midia encaixe caso" "pe pe pe";column-gap:22px;row-gap:18px}
+.cena-grade{flex:1;min-height:0;display:grid;grid-template-columns:minmax(240px,.75fr) minmax(0,1.9fr);grid-template-rows:auto auto minmax(0,1fr) auto;grid-template-areas:"cab cab" "encaixe midia" "encaixe caso" "pe pe";column-gap:22px;row-gap:18px}
 .cena-grade.caso-ator{grid-template-columns:minmax(240px,.75fr) minmax(0,1.9fr);grid-template-areas:"cab cab" "encaixe caso" "pe pe"}
 .cg-cab{grid-area:cab;display:flex;align-items:center;gap:16px;min-width:0}
 .cg-cab .setas{display:flex;gap:6px}
@@ -694,8 +694,11 @@ button.link{font-size:inherit;color:var(--acento);text-decoration:underline;text
 .cg-cab .setas .ic{width:12px;height:12px}
 .cg-cab .ver-direcao{height:30px;flex:none}
 .cg-midia,.cg-encaixe,.cg-insert{min-height:0;min-width:0;display:flex;flex-direction:column;gap:14px;overflow:auto;scrollbar-width:none}
-.cg-midia{grid-area:midia;gap:10px}
-.cg-encaixe{grid-area:encaixe;padding:0 22px;border-left:1px solid rgba(127,127,127,.13);border-right:1px solid rgba(127,127,127,.13)}
+.cg-midia{grid-area:midia;gap:10px;flex-direction:row;flex-wrap:wrap;align-items:flex-start;overflow:visible}
+.cg-midia>.cg-titulo{flex-basis:100%}
+.cg-midia .op-mini{width:84px}
+.cg-midia .op-mais{width:84px;height:auto;aspect-ratio:3/4}
+.cg-encaixe{grid-area:encaixe;padding:0 22px 0 0;border-right:1px solid rgba(127,127,127,.13)}
 .caso-ator .cg-encaixe{padding-left:0;border-left:0}
 .cg-insert{grid-area:caso}
 .cg-pe{grid-area:pe;display:grid;grid-template-columns:minmax(0,1fr) minmax(200px,.42fr);gap:28px;align-items:end;padding-top:14px;border-top:1px solid rgba(127,127,127,.13)}
@@ -797,6 +800,5 @@ button.link{font-size:inherit;color:var(--acento);text-decoration:underline;text
 .cena-grade .cg-titulo{margin:0;font-size:11px;font-weight:600;letter-spacing:.7px;text-transform:uppercase;color:var(--tinta);opacity:.62}
 .cena-grade .cg-titulo small{font-weight:400;letter-spacing:0;text-transform:none;opacity:.8}
 .cg-insert .cg-titulo + *{margin-top:-4px}
-/* a coluna da mídia, larga o bastante para se ver o que é */
-.cena-grade{grid-template-columns:148px minmax(240px,.75fr) minmax(0,1.9fr)}
+/* duas colunas: o encaixe | a mídia (numa faixa) em cima do preset */
 @container painel (max-width:640px){.cena-grade{grid-template-columns:120px minmax(0,1fr)}.cg-midia .op-mini{width:120px}}
