@@ -130,7 +130,12 @@ export default function Editor({ slug }: { slug?: string | null }) {
   const [soltando, setSoltando] = useState(false)
   const [verAtalhos, setVerAtalhos] = useState(false)
   const [cheia, setCheia] = useState(false)
-  const [layoutIns, setLayoutIns] = useState<'alto' | 'atual'>(() => (localStorage.getItem('inserts.layout') === 'alto' ? 'alto' : 'atual'))
+  const [layoutIns, setLayoutIns] = useState<'alto' | 'atual' | 'solto'>(() => { const v = localStorage.getItem('inserts.layout'); return v === 'alto' || v === 'solto' ? v : 'atual' })
+  // no arranjo "solto", os comentários moram numa gaveta escondida na borda direita: sai ao chegar o mouse, ao apertar C ou
+  // ao clicar no + que surge na linha do tempo; fica aberta enquanto há um comentário sendo escrito
+  const [gaveta, setGaveta] = useState(false)
+  const [balao, setBalao] = useState<number | null>(null)
+  const sobreGaveta = useRef(false)
   // o clique no encaixe aparece na hora: o valor escolhido vale até o projeto recarregar (numa VSL longa, ~0,5 s)
   const [otimista, setOtimista] = useState<Record<string, string>>({})
   useEffect(() => { setOtimista({}) }, [pj.dados])
@@ -262,9 +267,12 @@ export default function Editor({ slug }: { slug?: string | null }) {
     desfazer: () => { if (!travado && d?.historico) pj.desfazer() },
     // tela cheia do próprio app (o vídeo cobre a janela; F ou Esc sai): o fullscreen do navegador não vale em toda janela
     telaCheia: () => setCheia((v) => !v),
-    esc: () => { if (cheia) { setCheia(false); return } setMenu(null); setCortando(false); if (ampliado) setAmpliado(null); else if (entrada != null || nova.preso) soltar() },
+    esc: () => { if (cheia) { setCheia(false); return } setBalao(null); if (gaveta) setGaveta(false); setMenu(null); setCortando(false); if (ampliado) setAmpliado(null); else if (entrada != null || nova.preso) soltar() },
     // a caixa de comentário: C desliga/religa o tempo (e foca); I marca o começo de um trecho; O o fim (e foca)
-    tempoCom: () => alternarTempo(),
+    tempoCom: () => {
+      if (etapa === 'inserts' && layoutIns === 'solto' && !gaveta) { setGaveta(true); setTimeout(() => campo.current?.focus(), 320); return }
+      alternarTempo()
+    },
     entrada: () => { setNova((n) => ({ ...n, preso: false, geral: false, fim: null })); setEntrada(tVivo.current) },
     saida: () => {
       if (entrada == null) return
@@ -325,14 +333,14 @@ export default function Editor({ slug }: { slug?: string | null }) {
           {etapa === 'inserts' && (
             // dois arranjos da aba Inserts: o vídeo alto à esquerda, de cima a baixo (o resto ao lado), ou o atual
             <span className="seg-layout" role="group" aria-label="Arranjo">
-              {([['alto', 'Vídeo alto à esquerda'], ['atual', 'Linha do tempo embaixo de tudo']] as const).map(([k, t]) => (
+              {([['alto', 'Vídeo alto à esquerda'], ['atual', 'Linha do tempo embaixo de tudo'], ['solto', 'Sem a coluna de comentários (eles ficam na borda direita)']] as const).map(([k, t]) => (
                 <button key={k} className={layoutIns === k ? 'ativo' : ''} title={t} onClick={() => { setLayoutIns(k); localStorage.setItem('inserts.layout', k) }}>
                   <i className={`mini-layout ${k}`}><b /><b /><b /></i>
                 </button>
               ))}
             </span>
           )}
-          {travado && <span className="travado"><i className="ponto" />Claude editando{d.trava?.detalhe ? ` · ${d.trava.detalhe}` : ''}</span>}
+          {travado && <span className="travado" title={d.trava?.detalhe ? `Claude editando · ${d.trava.detalhe}` : 'Claude editando'}><i className="ponto" />Claude editando</span>}
           <button className="icone-btn" title="Desfazer (⌘Z)" disabled={travado || !d.historico} onClick={() => pj.desfazer()}><Icone nome="desfazer" /></button>
           {d.versoes.length > 0 && (
             <select className="versoes" value="" onChange={(e) => e.target.value && pj.voltarVersao(Number(e.target.value))} disabled={travado} title="Voltar a uma versão">
@@ -417,7 +425,15 @@ export default function Editor({ slug }: { slug?: string | null }) {
   }
   const buscar = (e: React.MouseEvent<HTMLDivElement>) => {
     const r = e.currentTarget.getBoundingClientRect()
-    ir(((e.clientX - r.left) / r.width) * duracao)
+    const x = ((e.clientX - r.left) / r.width) * duracao
+    ir(x)
+    if (etapa === 'inserts' && layoutIns === 'solto') setBalao(x)
+  }
+  /** O + da linha do tempo: um comentário preso naquele instante, na gaveta aberta. */
+  const comentarEm = (x: number) => {
+    setBalao(null); setTocando(false); setEntrada(null)
+    setNova({ preso: true, geral: false, t: x, fim: null }); setGaveta(true)
+    setTimeout(() => campo.current?.focus(), 320)
   }
   const copiar = (s: string) => { navigator.clipboard?.writeText(s); setCopiado(true); setTimeout(() => setCopiado(false), 1400) }
 
@@ -623,6 +639,7 @@ export default function Editor({ slug }: { slug?: string | null }) {
         <div className="regua">{marcas.map((m) => <span key={m} style={{ left: pct(m) }}>{tempo(m)}</span>)}<span className="fim">{tempo(duracao)}</span></div>
         {faixas.map(([f, corpo, classe]) => <div key={f} className={`faixa ${classe ?? ''}`}>{corpo}</div>)}
         <div className="agulha" style={{ left: pct(t) }} />
+        {balao != null && <button key={balao} className="balao-com" style={{ left: pct(balao) }} title="Comentar aqui" onClick={(e) => { e.stopPropagation(); comentarEm(balao) }}>+</button>}
       </div>
       </div>
     </section>
@@ -829,7 +846,7 @@ export default function Editor({ slug }: { slug?: string | null }) {
       ]
     })()
     return (
-      <div className={`editor e-inserts${layoutIns === 'alto' ? ' alto' : ''}`}>
+      <div className={`editor e-inserts${layoutIns === 'alto' ? ' alto' : layoutIns === 'solto' ? ' solto' : ''}`}>
         {topo}
         {video}
         <section className="painel p-cena" data-surge>
@@ -838,8 +855,18 @@ export default function Editor({ slug }: { slug?: string | null }) {
             {colunas.map(([rot, corpo]) => <div key={rot} className="coluna"><h3>{rot}</h3><div className="coluna-corpo">{corpo}</div></div>)}
           </div>
         </section>
-        <aside className="painel lado" data-surge>{comentarios}</aside>
+        {layoutIns !== 'solto' && <aside className="painel lado" data-surge>{comentarios}</aside>}
         {linhaDoTempo([fComs, fCenas, fFala(), fSons, fTrilha])}
+        {layoutIns === 'solto' && <>
+          {/* a borda que chama a gaveta (e a alça com a conta dos abertos) */}
+          <div className="gaveta-borda" onMouseEnter={() => setGaveta(true)}><span className="gaveta-alca"><Icone nome="comentario" />{coms.length - resolvidos || ''}</span></div>
+          <aside className={`gaveta-com painel${gaveta ? ' aberta' : ''}`} onMouseEnter={() => { sobreGaveta.current = true }}
+            onMouseLeave={() => { sobreGaveta.current = false; if (document.activeElement !== campo.current && !texto.trim() && !anexos.length && !editando) setGaveta(false) }}
+            // gravou (ou largou a caixa) com o mouse fora: a gaveta volta para a borda
+            onBlur={() => setTimeout(() => { if (!sobreGaveta.current && document.activeElement !== campo.current && !texto.trim() && !editando) setGaveta(false) }, 150)}>
+            {comentarios}
+          </aside>
+        </>}
       </div>
     )
   }

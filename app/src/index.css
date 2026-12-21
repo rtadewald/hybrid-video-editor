@@ -505,3 +505,30 @@ select.vel{appearance:none;-webkit-appearance:none;border:0;cursor:pointer;text-
 .campo-busca{flex:1;min-width:200px;height:34px;line-height:32px;padding:0 14px;border-radius:17px;border:1px solid var(--painel-borda,rgba(0,0,0,.1));background:var(--sup,#fff);color:var(--tinta);font-size:13px;white-space:nowrap;overflow:hidden;outline:none;cursor:text}
 .campo-busca:focus{border-color:var(--acento)}
 .campo-busca[data-vazio]::before{content:attr(data-placeholder);color:var(--cinza);pointer-events:none}
+/* Inserts, arranjo "solto": o vídeo alto à esquerda, a cena e a linha do tempo ao lado; os comentários numa gaveta na borda */
+.editor.e-inserts.solto{--w-video:calc((calc(100 * var(--vh)) - 114px) * .5625 + 10px);grid-template-columns:var(--w-video) minmax(0,1fr)}
+.editor.e-inserts.solto>.p-video{grid-column:1;grid-row:2/4}
+.editor.e-inserts.solto>.p-cena{grid-column:2;grid-row:2}
+.editor.e-inserts.solto>.p-tempo{grid-column:2;grid-row:3}
+.mini-layout.solto{grid-template-columns:5px 1fr;grid-template-rows:1fr 4px}
+.mini-layout.solto b:first-child{grid-row:1/3}
+.mini-layout.solto b:nth-child(2){opacity:.85}
+.mini-layout.solto b:nth-child(3){grid-column:2}
+.gaveta-borda{position:fixed;top:0;right:0;bottom:0;width:22px;z-index:60;display:flex;align-items:center;justify-content:flex-end}
+.gaveta-alca{display:flex;flex-direction:column;align-items:center;gap:4px;padding:10px 5px;margin-right:4px;border-radius:12px;background:var(--painel);box-shadow:0 6px 20px rgba(0,0,0,.12);font-size:11px;color:var(--cinza);transition:opacity .3s}
+.gaveta-alca .ic{width:14px;height:14px}
+.gaveta-com{position:fixed;top:16px;right:16px;bottom:16px;width:min(380px,32vw);z-index:70;display:flex;flex-direction:column;padding:18px;border-radius:24px;
+  box-shadow:0 30px 80px rgba(0,0,0,.28);transform:translateX(calc(100% + 40px));opacity:0;pointer-events:none;
+  transition:transform .62s cubic-bezier(.22,1,.36,1),opacity .45s cubic-bezier(.22,1,.36,1)}
+.gaveta-com.aberta{transform:none;opacity:1;pointer-events:auto}
+.gaveta-com .coms-bloco{flex:1;min-height:0;display:flex;flex-direction:column}
+.gaveta-com .coms{flex:1;min-height:0;overflow:auto}
+.balao-com{position:absolute;top:22px;z-index:5;width:24px;height:24px;margin-left:-12px;border-radius:12px 12px 12px 3px;background:var(--acento);color:#fff;font-size:16px;line-height:22px;font-weight:600;
+  box-shadow:0 6px 16px rgba(0,0,0,.2);animation:balao-surge .42s cubic-bezier(.22,1,.36,1)}
+@keyframes balao-surge{from{opacity:0;transform:translateY(6px) scale(.6)}to{opacity:1;transform:none}}
+/* o aviso do Claude editando: curto (o detalhe vai no título) */
+.e-acoes .travado{max-width:150px;overflow:hidden;text-overflow:ellipsis}
+.mini-layout.solto{width:16px;border-right:2px dotted currentColor;padding-right:2px}
+.balao-com{top:44px}
+.gaveta-com{background:var(--painel);backdrop-filter:blur(40px) saturate(1.2)}
+.gaveta-com::before{content:"";position:absolute;inset:0;z-index:-1;border-radius:inherit;background:var(--painel)}
