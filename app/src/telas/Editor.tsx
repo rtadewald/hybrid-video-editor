@@ -210,6 +210,32 @@ function controlesDoAtor(disp: string) {
   return null
 }
 
+// a velocidade da prévia: o botão abre a escolha (0,5× a 2×) logo acima dele; fecha ao escolher, fora ou no Esc
+const VELOCIDADES = [0.5, 1, 1.25, 1.5, 2]
+function EscolherVel({ vel, onVel }: { vel: number; onVel: (v: number) => void }) {
+  const [aberta, setAberta] = useState(false)
+  useEffect(() => {
+    if (!aberta) return
+    const esc = (e: KeyboardEvent) => { if (e.key === 'Escape') { e.stopPropagation(); setAberta(false) } }
+    addEventListener('keydown', esc, true)
+    return () => removeEventListener('keydown', esc, true)
+  }, [aberta])
+  const rotulo = (v: number) => `${String(v).replace('.', ',')}×`
+  return (
+    <span className="vel-escolha">
+      <button className={`vel-ciclo${aberta ? ' aberta' : ''}`} title="Velocidade" onClick={() => setAberta(!aberta)}>{rotulo(vel)}</button>
+      {aberta && <>
+        <span className="vel-fora" onClick={() => setAberta(false)} />
+        <span className="vel-opcoes" role="menu">
+          <small>Velocidade</small>
+          {VELOCIDADES.map((v) => <button key={v} role="menuitemradio" aria-checked={v === vel} className={v === vel ? 'ativa' : ''}
+            onClick={() => { onVel(v); setAberta(false) }}>{rotulo(v)}</button>)}
+        </span>
+      </>}
+    </span>
+  )
+}
+
 export default function Editor({ slug, ativo = true }: { slug?: string | null; ativo?: boolean }) {
   const pj = useProjeto(slug ?? null)
   const catalogo = useApi<Catalogo>('catalogo').dados
@@ -667,7 +693,7 @@ export default function Editor({ slug, ativo = true }: { slug?: string | null; a
           </button>
           <span className="relogio">{decimos(t)} <small>/ {decimos(duracao)}</small></span>
           <span className="estica" />
-          <button className="vel-ciclo" title="Velocidade (clique alterna)" onClick={() => setVel([0.5, 1, 1.5, 2][([0.5, 1, 1.5, 2].indexOf(vel) + 1) % 4])}>{String(vel).replace('.', ',')}×</button>
+          <EscolherVel vel={vel} onVel={setVel} />
           {telaCheia}
         </div>
       </div>
@@ -773,7 +799,7 @@ export default function Editor({ slug, ativo = true }: { slug?: string | null; a
 
   // a linha do tempo horizontal (Inserts, Transições, Áudio, Legenda): os atalhos em cima e as faixas da etapa
   const linhaDoTempo = (faixas: Faixa[]) => (
-    <section className="painel p-tempo" data-surge style={{ '--n': faixas.length } as React.CSSProperties}>
+    <section className="painel p-tempo" data-surge style={{ '--n': faixas.reduce((n, [, , c]) => n + (c?.includes('dupla') ? 2 : 1), 0) } as React.CSSProperties}>
         {verAtalhos && createPortal(
           <div className="janela-fundo" onMouseDown={() => setVerAtalhos(false)}>
             <div className="janela-atalhos painel" onMouseDown={(e) => e.stopPropagation()}>
@@ -787,7 +813,7 @@ export default function Editor({ slug, ativo = true }: { slug?: string | null; a
           <button title="Ajustar à largura (⌘0)" className={pps <= ajustado + 1e-6 ? 'ativo' : ''} onClick={() => setZoom(ajustado)}>⇔</button>
           <button title="Atalhos" onClick={() => setVerAtalhos(true)}>?</button>
         </span>
-{faixas.map(([f]) => <span key={f}>{f}</span>)}</div>
+{faixas.map(([f, , c]) => <span key={f} className={c?.includes('dupla') ? 'dupla' : undefined}>{f}</span>)}</div>
       <div className="pista-rolo" ref={refRolo}>
       <div className="pista" onClick={buscar} style={{ width: largura }}>
         <div className="regua">{marcas.map((m) => <span key={m} style={{ left: pct(m) }}>{tempo(m)}</span>)}<span className="fim">{tempo(duracao)}</span></div>
@@ -808,14 +834,14 @@ export default function Editor({ slug, ativo = true }: { slug?: string | null; a
   const fCenas: Faixa = ['Cenas', cenas.map((c) => (
     <span key={c.n} className={`seg d-${c.efetiva?.disposicao ?? c.disposicao}${c.n === atual?.n ? ' ativo' : ''}${(c.efetiva?.entrada !== undefined ? c.efetiva.entrada : c.enriquecimento.entrada) ? ' com-entrada' : ''}${disps[c.efetiva?.disposicao ?? c.disposicao]?.aceita?.length ? ' com-insert' : ''}`} style={{ left: pct(c.ini), width: `calc(${pct(c.fim - c.ini)} - 4px)` }} title={`Cena ${c.n}`}>{(c.fim - c.ini) * pps >= 8 + String(c.n).length * 7 ? c.n : ''}</span>
   )), 'f-cenas']
-  // a fala como forma de onda: os picos do bruto levados ao tempo da saída pelos clipes (uma coluna a cada ~2 px); sem
+  // a fala como forma de onda (nos Inserts, em duas linhas, sem a faixa dos sons): os picos do bruto levados ao tempo da saída pelos clipes (uma coluna a cada ~2 px); sem
   // os picos ainda, as palavras como antes
-  const fFala = (rotulo = 'Fala'): Faixa => [rotulo, picos?.picos.length
+  const fFala = (rotulo = 'Fala', dupla = false): Faixa => [rotulo, picos?.picos.length
     ? <Onda picos={picos} duracao={duracao} n={(duracao * pps) / 2} mapa={clipes} />
     : (
     <svg viewBox={`0 0 ${duracao || 1} 20`} preserveAspectRatio="none">
       {d.palavras.map((w) => <rect key={w.id} x={w.ini} y={4} width={Math.max(0.02, w.fim - w.ini - 0.03)} height={12} rx={0.05} />)}
-    </svg>), 'f-onda']
+    </svg>), dupla ? 'f-onda dupla' : 'f-onda']
   const fSons: Faixa = ['Sons', sons.map((s, i) => <i key={i} style={{ left: pct(s.t) }} title={nomeSom[s.som] ?? s.som} />), 'f-sons']
   const fTrilha: Faixa = ['Trilha', pr.audio?.fundo && <span className={`trilha-faixa${mudo ? ' muda' : ''}`}>{trilha?.nome ?? pr.audio.fundo}{nivelFundo ? ` · ${nivelFundo > 0 ? '+' : ''}${num(nivelFundo, 1)} dB` : ''}{mudo ? ' · muda' : ''}</span>, 'f-onda fraca']
 
@@ -1327,7 +1353,7 @@ export default function Editor({ slug, ativo = true }: { slug?: string | null; a
         </section>
         {verDirecao && <JanelaDirecao cenas={cenas} palavras={d.palavras} t={t} tocando={tocando} atual={atual} nomeDisp={nomeDisp} onIr={ir} nome={nomeDe} onFechar={() => setVerDirecao(false)} />}
         {!comGaveta && <aside className="painel lado" data-surge>{comentarios}</aside>}
-        {linhaDoTempo([fComs, fCenas, fFala(), fSons, fTrilha])}
+        {linhaDoTempo([fComs, fCenas, fFala('Fala', true), fTrilha])}
         {comGaveta && <>
           {/* a borda que chama a gaveta (e a alça com a conta dos abertos) */}
           <div className="gaveta-borda" onMouseEnter={() => setGaveta(true)}><span className="gaveta-alca"><Icone nome="comentario" />{coms.length - resolvidos || ''}</span></div>

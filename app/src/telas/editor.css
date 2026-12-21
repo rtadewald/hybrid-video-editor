@@ -275,3 +275,15 @@ blockquote.fala{font-size:13px;line-height:1.55;color:#3b3b3e;padding-left:12px;
 .fundos{display:flex;gap:6px}
 .fundos button{flex:1;height:30px;border-radius:9px;box-shadow:inset 0 0 0 1px rgba(0,0,0,.08);transition:box-shadow .15s}
 .fundos button.ativa{box-shadow:0 0 0 2px #fff,0 0 0 3.5px var(--tinta)}
+
+/* a escolha da velocidade da prévia: um cartão logo acima do botão */
+.vel-escolha{position:relative;display:inline-flex}
+.vel-fora{position:fixed;inset:0;z-index:20}
+.vel-opcoes{position:absolute;right:0;bottom:calc(100% + 8px);z-index:21;display:flex;flex-direction:column;gap:2px;min-width:92px;padding:6px;
+  border-radius:12px;background:var(--menu);color:inherit;box-shadow:0 10px 30px rgba(0,0,0,.3);border:1px solid var(--painel-borda)}
+.vel-opcoes small{padding:4px 8px 2px;font-size:10.5px;color:var(--suave);text-transform:uppercase;letter-spacing:.06em}
+.vel-opcoes button{height:28px;padding:0 10px;border-radius:8px;text-align:left;font-size:12.5px;color:inherit;font-variant-numeric:tabular-nums}
+.vel-opcoes button:hover{background:rgba(127,127,127,.14)}
+.vel-opcoes button.ativa{background:var(--acento);color:#fff}
+.vel-ciclo.aberta{background:rgba(255,255,255,.22)}
+.faixa.dupla,.rotulos>.dupla{grid-row:span 2}
