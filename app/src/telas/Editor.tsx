@@ -610,11 +610,9 @@ export default function Editor({ slug }: { slug?: string | null }) {
             </div>
           </div>, document.body)}
       <div className="rotulos">
-        {/* no canto, acima dos rótulos: o zoom (−, ajustar, +) e os atalhos */}
+        {/* no canto, acima dos rótulos: ajustar à largura e os atalhos (o zoom é ⌘+ ⌘− ou o gesto de pinça) */}
         <span className="canto-tempo">
-          <button title="Menos zoom (⌘−)" onClick={() => setZoom(Math.max(ajustado, pps / 1.6))}>−</button>
           <button title="Ajustar à largura (⌘0)" className={pps <= ajustado + 1e-6 ? 'ativo' : ''} onClick={() => setZoom(ajustado)}>⇔</button>
-          <button title="Mais zoom (⌘+)" onClick={() => setZoom(Math.min(200, pps * 1.6))}>+</button>
           <button title="Atalhos" onClick={() => setVerAtalhos(true)}>?</button>
         </span>
 {faixas.map(([f]) => <span key={f}>{f}</span>)}</div>
