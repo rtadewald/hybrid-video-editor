@@ -134,6 +134,9 @@ export function Previa({ dados, biblioteca, t: tPedido, tocando, velocidade = 1,
   // na exportação, o ator sai do bruto (o proxy de 720p é só para a prévia ao vivo)
   // (o ator num endereço só dele: as duas cópias e a reserva não disputam conexão com os inserts)
   const arquivoDo = (k: number) => midiaPorHost((render ? fonteDo(k)?.original : null) ?? fonteDo(k)?.proxy ?? '', 'ator')
+  // a pessoa recortada: o arquivo da fonte do clipe (na exportação, o de 1080 px, se já existe)
+  const refP = useRef<HTMLVideoElement>(null)
+  const recorteDo = (k: number) => midiaPorHost((render ? fonteDo(k)?.recorte_hd : null) ?? fonteDo(k)?.recorte ?? '', 'recorte')
   /** Leva o vídeo ao ponto do bruto do instante `s` da saída (trocando o arquivo se o clipe é de outra fonte). */
   const buscar = (s: number) => {
     const v = videoRef.current
@@ -151,7 +154,53 @@ export function Previa({ dados, biblioteca, t: tPedido, tocando, velocidade = 1,
     }
     MODO.exato = render
     videoNoInstante(v, tb, null, fps, 0)
+    // na exportação, a pessoa recortada vai ao mesmo quadro já aqui (a página espera todos os vídeos antes da foto)
+    const p = refP.current, rs = recorteDo(k)
+    if (render && p && rs) {
+      if (p.getAttribute('src') !== rs) {
+        p.setAttribute('src', rs)
+        p.addEventListener('loadedmetadata', () => videoNoInstante(p, tb, null, fps, 0), { once: true })
+      } else videoNoInstante(p, tb, null, fps, 0)
+    }
   }
+
+  // ao vivo, a pessoa recortada segue o vídeo do ator que está à vista (do 18: ator/AtorRecortado.tsx): parado, no mesmo
+  // quadro; tocando, salta um pouco à frente (o que o ator anda enquanto ela busca) e só corrige se sair mais de um quadro
+  useEffect(() => {
+    if (render) return
+    let raf = 0
+    let adianta = 0.04
+    let salto: { em: number; vezes: number } | null = null
+    const passo = () => {
+      raf = requestAnimationFrame(passo)
+      const a = videoRef.current, b = refP.current
+      if (!a || !b) return
+      const src = recorteDo(estado.current.k)
+      if (!src) return
+      if (b.getAttribute('src') !== src) { b.setAttribute('src', src); return }
+      if (b.readyState < 1 || a.readyState < 1) return
+      const dif = a.currentTime - b.currentTime
+      const saltar = (vezes: number) => { b.currentTime = a.currentTime + adianta * a.playbackRate; salto = { em: performance.now(), vezes } }
+      if (a.paused) {
+        salto = null
+        if (!b.paused) b.pause()
+        if (Math.abs(dif) > 0.001 && !b.seeking) b.currentTime = a.currentTime
+        return
+      }
+      if (b.playbackRate !== a.playbackRate) b.playbackRate = a.playbackRate
+      if (!b.seeking) {
+        if (b.paused || Math.abs(dif) > 0.08) saltar(0)
+        else if (salto && performance.now() - salto.em > 300) {
+          if (Math.abs(dif) > 0.02 && salto.vezes < 3) { adianta = Math.min(Math.max(adianta + dif / a.playbackRate, 0), 0.25); saltar(salto.vezes + 1) }
+          else salto = null
+        }
+      }
+      if (b.paused) void b.play().catch(() => {})
+    }
+    raf = requestAnimationFrame(passo)
+    return () => cancelAnimationFrame(raf)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [m, render])
 
   // parado (ou uma busca do criador no meio da reprodução): o vídeo vai ao instante pedido
   useLayoutEffect(() => {
@@ -365,6 +414,14 @@ export function Previa({ dados, biblioteca, t: tPedido, tocando, velocidade = 1,
             {m.vinheta && m.vinheta !== 'nenhuma' && <div className={`previa-vinheta previa-vinheta-${m.vinheta}`} />}
           </div>
         </div>
+        {/* a pessoa recortada (motor/recorte.py: VP9 com transparência), no mesmo quadro do ator e no relógio dele */}
+        {m.fontes[m.clipes[0]?.fonte ?? '']?.recorte && (
+          <div className="previa-ator" style={{ zIndex: 2, opacity: ator.pessoa ? 1 : 0, clipPath: ator.pessoa?.recorte }}>
+            <div className="previa-ator-quadro" style={ator.quadro}>
+              <video ref={refP} className="previa-ator-video" style={{ objectPosition: `${m.enquadramentoX * 100}% 50%` }} muted playsInline preload="auto" crossOrigin="anonymous" />
+            </div>
+          </div>
+        )}
         <div ref={camadaA} className="previa-camada" />
         <div ref={camadaB} className="previa-camada" style={{ visibility: 'hidden' }} />
         {legenda && (
@@ -379,8 +436,9 @@ export function Previa({ dados, biblioteca, t: tPedido, tocando, velocidade = 1,
 
 /** Onde o ator fica e o que aparece dele (estilos em % do quadro): `quadro` é o quadro do ator (do tamanho do vídeo,
  *  com o canto em `tx`, `ty` e a escala `s` da geometria do 19); `recorte`, o clip-path da área dele (a parte de baixo
- *  da dividida, a caixa ou o canto de cantos redondos); `por_cima`, o ator na frente do insert (caixa e canto). */
-function estiloDoAtor(c: CenaMontada, rosto: Rosto | null, m: Montagem, lw: number) {
+ *  da dividida, a caixa ou o canto de cantos redondos); `por_cima`, o ator na frente do insert (caixa e canto); `pessoa`,
+ *  a pessoa recortada por cima (o recortado inteiro, ou a cabeça saindo da caixa), com o seu clip-path. */
+function estiloDoAtor(c: CenaMontada, rosto: Rosto | null, m: Montagem, lw: number): { mostrar: boolean; por_cima: boolean; recorte: string | undefined; quadro: Record<string, string | number>; pessoa?: { recorte?: string } } {
   const cheio = { left: 0, top: 0, width: '100%', height: '100%' }
   if (!c.d.ator) return { mostrar: false, por_cima: false, recorte: undefined, quadro: cheio }
   // sem insert, a disposição dividida não tem o que mostrar em cima: o ator fica como na Full ator (a área marcada cobre)
@@ -393,10 +451,15 @@ function estiloDoAtor(c: CenaMontada, rosto: Rosto | null, m: Montagem, lw: numb
     const f = c.d.divisao!.f
     return { mostrar: true, por_cima: false, recorte: m.deitado ? `inset(0 0 0 ${pct(f)})` : `inset(${pct(f)} 0 0 0)`, quadro }
   }
+  // recortado (o canto com a máscara): só a pessoa, sem o cenário; o ator inteiro some (segue tocando: é o relógio e a voz)
+  if (g.modo === 'recortado') return { mostrar: false, por_cima: true, recorte: undefined, quadro, pessoa: {} }
   // caixa: a caixa da geometria; canto: o próprio quadro encolhido. O raio em px do quadro desenhado
   const r = g.caixa ?? { x: g.tx, y: g.ty, w: g.s, h: g.s }
   const raio = (g.raio ?? 0) * (g.caixa ? r.w : g.s) * lw
-  return { mostrar: true, por_cima: true, recorte: `inset(${pct(r.y)} ${pct(1 - r.x - r.w)} ${pct(1 - r.y - r.h)} ${pct(r.x)} round ${raio.toFixed(1)}px)`, quadro }
+  // a cabeça saindo da caixa: a pessoa recortada só acima da borda de cima (com uma folga dos lados, para o cabelo e as mãos)
+  const folga = 0.12 * r.w
+  const pessoa = c.ajusteAtor?.cabeca ? { recorte: `inset(0 ${pct(Math.max(0, 1 - r.x - r.w - folga))} ${pct(1 - r.y)} ${pct(Math.max(0, r.x - folga))})` } : undefined
+  return { mostrar: true, por_cima: true, recorte: `inset(${pct(r.y)} ${pct(1 - r.x - r.w)} ${pct(1 - r.y - r.h)} ${pct(r.x)} round ${raio.toFixed(1)}px)`, quadro, pessoa }
 }
 
 /** Toca um som de apoio agora: o arquivo a partir de `desde`, no ganho, por no máximo `dur` s. */

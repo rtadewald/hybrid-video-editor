@@ -20,6 +20,7 @@ O 16:9 (vídeo final deitado) ainda não existe no 24: um bruto horizontal sempr
 import argparse
 import re
 import shutil
+import subprocess
 import sys
 import threading
 import time
@@ -257,6 +258,12 @@ def preparar(video: Path, nome: str, pasta: Path, briefing: str | None, categori
         raise Recusa('O projeto preparado não passou no validador:\n' + '\n'.join(erros))
     print(f'Pronto em {_s(time.perf_counter() - t0)} s: {fonte["largura"]}×{fonte["altura"]}, {_s(fonte["duracao"])} s, '
           f'{len(res["palavras"])} palavras → projetos/{pasta.name}/', flush=True)
+    # o recorte do ator (só a pessoa) é lento (~0,5 s por segundo de vídeo) e a edição não espera por ele: vai em segundo
+    # plano; a prévia passa a usá-lo quando o arquivo aparece
+    log = pasta / 'midia' / 'recorte.log'
+    subprocess.Popen(['uv', 'run', '-q', str(Path(__file__).with_name('recorte.py')), pasta.name], cwd=Path(__file__).resolve().parents[1],
+                     stdout=log.open('w'), stderr=subprocess.STDOUT, start_new_session=True)
+    print('O recorte do ator segue em segundo plano (midia/recorte.log).', flush=True)
 
 
 def main() -> None:

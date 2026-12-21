@@ -20,7 +20,8 @@ type Sequencia = { saidaParaFonte: (s: number) => number }
  *    ombros enquadrados dentro (`escala` = a largura da caixa). */
 export type ModoAtor = 'janela' | 'recortado' | 'canto' | 'caixa'
 /** `topo`: na janela, onde ela começa dentro do quadro do ator (fração; padrão `TOPO_JANELA`): mais baixo, só a cabeça sai. */
-export type AjusteAtor = { modo?: ModoAtor; x?: number; y?: number; escala?: number; dx?: number; dy?: number; zoom?: number; topo?: number }
+/** `cabeca`: na caixa, com o recorte do ator, o rosto sobe e a cabeça sai por cima dela (a pessoa recortada por cima). */
+export type AjusteAtor = { modo?: ModoAtor; x?: number; y?: number; escala?: number; dx?: number; dy?: number; zoom?: number; topo?: number; cabeca?: boolean }
 export type Rosto = { cx: number; cy: number; w: number; h: number }
 /** `topo`: na janela, onde ela começa dentro do quadro do ator (fração); `raio`: o raio dos cantos (fração da largura
  *  do quadro do ator encolhido). */
@@ -32,12 +33,12 @@ export const NOME_MODO: Record<ModoAtor, string> = { janela: 'Janela', recortado
  *  apoiado embaixo, com a janela começando em 72% do quadro. */
 const PADRAO_MODO: Record<ModoAtor, { x: number; y: number; escala: number }> = {
   janela: { x: 0.5, y: 1 - 0.55 / 2, escala: 0.55 },
-  recortado: { x: 0.5, y: 1 - 0.62 / 2, escala: 0.62 },
+  recortado: { x: 1 - 0.46 / 2 + 0.02, y: 1 - 0.46 / 2, escala: 0.46 }, // no 24, o canto sem o cenário: só a pessoa, apoiada embaixo à direita
   canto: { x: 1 - 0.34 / 2 - 0.04, y: 1 - 0.34 / 2 - 0.035, escala: 0.34 },
   caixa: { x: 0.5, y: 0.82, escala: 0.41 }, // o centro e a largura da caixa
 }
 /** Na caixa: o rosto ocupa metade da altura dela e os olhos ficam a 45% do alto. */
-const CAIXA = { rosto: 0.5, olhos: 0.45, raio: 0.09 }
+const CAIXA = { rosto: 0.5, olhos: 0.45, olhosCabeca: 0.14, raio: 0.09 }
 const TOPO_JANELA = (0.72 - 0.45) / 0.55 // a janela começa a 49% do ator encolhido
 const RAIO = 0.07
 const REGRA = { olhos: 0.4, folga: 0.06, rosto: 0.3, zoomMax: 1.6 }
@@ -95,8 +96,8 @@ export function geometriaDoAtor(d: Divisao | null, aj: AjusteAtor | null | undef
   const p = PADRAO_MODO[modo]
   if (modo === 'caixa') return caixaDoAtor(aj, rosto)
   const s = aj?.escala ?? p.escala
-  // sem posição escolhida, o rosto no meio da largura (na janela e no recortado); o canto fica no canto
-  const xAuto = modo !== 'canto' && rosto ? limite(0.5 - s * (rosto.cx - 0.5), s / 2, 1 - s / 2) : p.x
+  // sem posição escolhida, o rosto no meio da largura (na janela); o canto e o recortado ficam no canto
+  const xAuto = modo === 'janela' && rosto ? limite(0.5 - s * (rosto.cx - 0.5), s / 2, 1 - s / 2) : p.x
   const x = aj?.x ?? xAuto
   const y = aj?.y ?? (modo === 'canto' ? p.y : 1 - s / 2)
   return { modo, s, tx: x - s / 2, ty: y - s / 2, topo: modo === 'janela' ? aj?.topo ?? TOPO_JANELA : undefined, raio: modo === 'recortado' ? undefined : RAIO }
@@ -115,7 +116,8 @@ function caixaDoAtor(aj: AjusteAtor | null | undefined, rosto: Rosto | null): Ge
   const olhos = rosto ? rosto.cy - 0.15 * rosto.h : 0.3
   const tx = limite(x + w / 2 - s * (rosto?.cx ?? 0.5), x + w - s, x)
   // deitado, o rosto mais alto na caixa (vsl-fid-10 B3 c10)
-  const ty = limite(y + (QUADRO.deitado ? 0.34 : CAIXA.olhos) * h - s * olhos, y + h - s, y)
+  // com a cabeça saindo, os olhos bem no alto da caixa: a testa e o cabelo passam da borda de cima (a pessoa recortada)
+  const ty = limite(y + (QUADRO.deitado ? 0.34 : aj?.cabeca ? CAIXA.olhosCabeca : CAIXA.olhos) * h - s * olhos, y + h - s, y)
   return { modo: 'caixa', s, tx, ty, caixa: { x, y, w, h }, raio: QUADRO.deitado ? 0.035 : CAIXA.raio, ...(QUADRO.deitado ? { borda: 0.0006 } : {}) }
 }
 

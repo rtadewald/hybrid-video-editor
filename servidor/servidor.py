@@ -187,6 +187,9 @@ def detalhe(slug: str) -> dict:
     fontes = {f['id']: {'proxy': url(pasta / f['proxy']) if f.get('proxy') else url(pasta / f['arquivo']),
                         'original': url(pasta / f['arquivo']) if f.get('arquivo') else None,
                         'rosto': url(pasta / f['rosto']) if f.get('rosto') else None,
+                        # só a pessoa (motor/recorte.py), quando já existe: a prévia e a exportação; o HD só na exportação
+                        'recorte': url(pasta / 'midia' / 'recorte' / f'{f["id"]}_pessoa.webm') if (pasta / 'midia' / 'recorte' / f'{f["id"]}_pessoa.webm').is_file() else None,
+                        'recorte_hd': url(pasta / 'midia' / 'recorte' / f'{f["id"]}_pessoa_hd.webm') if (pasta / 'midia' / 'recorte' / f'{f["id"]}_pessoa_hd.webm').is_file() else None,
                         'largura': f.get('largura'), 'altura': f.get('altura'), 'duracao': f.get('duracao')}
               for f in p['projeto'].get('fontes') or []}
     clipes = [{'id': c.get('id'), 'fonte': c['fonte'], 'inicio': c['inicio'], 'fim': c['fim'], 'ini': c['t'],

@@ -19,8 +19,8 @@ import { blocosDaLegenda, type Bloco } from './legenda'
  *  - `divisao`: a área do insert (`f`: a fração da altura que ele ocupa em cima; `atras`: a tela toda);
  *  - `formato`: o formato do preset (a receita do 19 é desenhada para a tela cheia ou para a metade de cima);
  *  - `palco`: o palco do motion (1080×1920, 1080×960 ou 1080×1344).
- *  O `canto` do 24 pede o ator recortado (só a pessoa); enquanto não há a máscara do recorte, vai o canto do 19 (o ator
- *  inteiro encolhido, de cantos redondos). O `comentario` (em aberto no spec §9) vai como a dividida 50/50. */
+ *  O `canto` do 24 é o ator recortado (só a pessoa, motor/recorte.py); enquanto não há a máscara do recorte, vai o canto do
+ *  19 (o ator inteiro encolhido, de cantos redondos). Com a máscara, a `caixa` ganha a cabeça saindo por cima dela. O `comentario` (em aberto no spec §9) vai como a dividida 50/50. */
 type Disposicao = { ator: 'cheio' | 'metade' | 'atras' | null; divisao: Divisao | null; formato: 'vertical' | 'dividida'; palco: FormatoMotion; modo?: ModoAtor }
 const metade = (f: number): Divisao => ({ modo: 'metade', tipo: 'area', f })
 const ATRAS: Divisao = { modo: 'atras', tipo: 'atras', f: 1 }
@@ -161,6 +161,7 @@ export function adaptar(dados: ProjetoApi, bib: BibliotecaPrevia): Montagem {
 
   const palavras = [...dados.palavras].sort((a, b) => a.ini - b.ini)
   const inicioDa = new Map(palavras.map((w) => [w.id, w.ini]))
+  const comRecorte = Object.values(dados.fontes ?? {}).some((f) => f.recorte)
   const cenas: CenaMontada[] = dados.cenas
     .filter((c) => c.ini != null && c.fim != null && c.fim > c.ini)
     .map((c) => {
@@ -178,7 +179,8 @@ export function adaptar(dados: ProjetoApi, bib: BibliotecaPrevia): Montagem {
         d,
         insert: d.divisao || !d.ator ? insertDa(c, d, bib) : null,
         ajuste: { zoom: numero(aj.zoom), x: numero(aj.x), y: numero(aj.y) },
-        ajusteAtor: d.modo ? { ...(ator ?? {}), modo: d.modo } : ator,
+        // com o recorte do ator pronto: o canto vira só a pessoa (sem o cenário) e, na caixa, a cabeça sai por cima dela
+        ajusteAtor: d.modo ? { ...(ator ?? {}), modo: d.modo === 'canto' && comRecorte ? 'recortado' : d.modo, ...(d.modo === 'caixa' && comRecorte ? { cabeca: true } : {}) } : ator,
         fala: palavras.filter((w) => w.ini >= ini - 0.01 && w.ini < fim).map((w) => ({ texto: w.texto, ini: +(w.ini - ini).toFixed(3), fim: +(w.fim - ini).toFixed(3) })),
       }
     })
