@@ -473,20 +473,12 @@ export default function Editor({ slug }: { slug?: string | null }) {
   // o controle do vídeo: nas etapas com a linha do tempo horizontal ele fica em cima dela, de ponta a ponta (como no 19)
   // o controle do vídeo, como no 19: « cena · ‹ quadro · tocar · quadro › · cena », o tempo com décimos e a velocidade.
   // Nas etapas com a linha do tempo horizontal ele divide a barra dela com os atalhos e o zoom (uma linha só)
-  const transporte = <>
-    <button className="passo" title="Cena anterior (⇧←)" onClick={() => vivo.current.passo(-1, true)}><Icone nome="cena-ant" /></button>
-    <button className="passo" title="Quadro anterior (←)" onClick={() => vivo.current.passo(-1, false)}><Icone nome="quadro-ant" /></button>
-    <button className="tocar" aria-label={tocando ? 'Pausar' : 'Tocar'} title="Tocar (Espaço)" onClick={() => vivo.current.alternar()}>
-      {tocando ? <span className="pausa"><i /><i /></span> : <Icone nome="tocar" />}
-    </button>
-    <button className="passo" title="Próximo quadro (→)" onClick={() => vivo.current.passo(1, false)}><Icone nome="quadro-prox" /></button>
-    <button className="passo" title="Próxima cena (⇧→)" onClick={() => vivo.current.passo(1, true)}><Icone nome="cena-prox" /></button>
-    <span className="relogio">{decimos(t)} <small>/ {decimos(duracao)}</small></span>
-  </>
   const telaCheia = <button className="icone-btn sem-fundo btn-cheia" title="Tela cheia (F)" onClick={() => vivo.current.telaCheia()}><Icone nome="cheia" /></button>
   const video = (
     <section className={`p-video${cheia ? ' cheia' : ''}`} data-surge>
       <div className="quadro" ref={quadro}>
+        {/* a imagem 9:16 e o que vai por cima dela (o play no meio e a barra do player embaixo, dentro da imagem) */}
+        <div className="palco-video">
         {bibPrevia
           ? <Previa dados={d as unknown as ProjetoApi} biblioteca={bibPrevia}
               t={t} tocando={tocando} velocidade={vel} onTempo={aoTempo} onFim={() => setTocando(false)} />
@@ -497,10 +489,14 @@ export default function Editor({ slug }: { slug?: string | null }) {
         </button>
         {/* a barra do player, dentro do vídeo, embaixo: o transporte, a velocidade (clique alterna) e a tela cheia */}
         <div className="barra-video" onClick={(e) => e.stopPropagation()}>
-          {transporte}
+          <button className="tocar" aria-label={tocando ? 'Pausar' : 'Tocar'} title="Tocar (Espaço)" onClick={() => vivo.current.alternar()}>
+            {tocando ? <span className="pausa"><i /><i /></span> : <Icone nome="tocar" />}
+          </button>
+          <span className="relogio">{decimos(t)} <small>/ {decimos(duracao)}</small></span>
           <span className="estica" />
           <button className="vel-ciclo" title="Velocidade (clique alterna)" onClick={() => setVel([0.5, 1, 1.5, 2][([0.5, 1, 1.5, 2].indexOf(vel) + 1) % 4])}>{String(vel).replace('.', ',')}×</button>
           {telaCheia}
+        </div>
         </div>
       </div>
       {pj.erro && <p className="aviso" onClick={pj.limparErro}>{pj.erro}</p>}
