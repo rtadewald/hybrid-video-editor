@@ -236,3 +236,4 @@
 .neo .temas{background:var(--menu);color:var(--tinta);border-color:var(--painel-borda)}
 .neo .temas li:hover{background:var(--tenue)}
 .neo .temas small{color:var(--cinza)}
+.neo .p-tempo>.controle{border:0;border-bottom:1px solid var(--sep);box-shadow:none;background:none}

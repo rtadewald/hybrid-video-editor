@@ -62,7 +62,7 @@ export function useProjeto(slug: string | null) {
   const [erro, setErro] = useState<string | null>(null)
   const carregar = useCallback(() => {
     if (!slug) return
-    pedir(`projetos/${encodeURIComponent(slug)}`).then((d) => { setDados(d); setErro(null) }).catch((e) => setErro(String(e.message ?? e)))
+    pedir(`projetos/${encodeURIComponent(slug)}`).then((d) => { setDados(d) }) // o erro de uma ação fica à vista até a próxima dar certo.catch((e) => setErro(String(e.message ?? e)))
   }, [slug])
   useEffect(() => { setDados(null); carregar() }, [carregar])
   useEffect(() => ouvirEventos((e) => { if (e.slug === slug) carregar() }), [slug, carregar])

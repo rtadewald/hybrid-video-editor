@@ -10,7 +10,7 @@ import unicodedata
 from datetime import datetime
 from pathlib import Path
 
-from . import biblioteca, cortes as cortes_m
+from . import biblioteca, cortes as cortes_m, encaixe
 from .base import BIBLIOTECA, Recusa, gravar_json, ler_json
 from .projeto import (Projeto, cena_nova, catalogo, desfazer, disposicoes, efetiva, historico, salvar_versao,
                       versoes, voltar_versao)
@@ -220,6 +220,15 @@ def _cmd_cena(p: Projeto, n: int, args: list[str], autor: str) -> str:
             nota = f'\n(a disposição não tem insert: saíram o que aparece e {len(cena["opcoes"])} opção(ões); `desfazer` traz de volta)'
             cena.update(aparece='', opcoes=[], escolhida=0)
             cena.pop('tipo', None)
+        # o preset escolhido à mão é da disposição anterior: se não vale na nova, volta ao padrão dela
+        pre = cena['encaixe'].get('preset')
+        ef = efetiva(cena)
+        if pre and ef['midias']:
+            formatos = [encaixe.formato_da_midia(m, p.registro) for m in ef['midias']]
+            x = encaixe.linha(ef['disposicao'], formatos, len(formatos)) if None not in formatos else None
+            if x is None or pre not in x['permitidos']:
+                cena['encaixe']['preset'] = None
+                nota += f'\n(o preset {pre} não vale em {ef["disposicao"]}: voltou ao padrão)'
     elif cmd == 'tipo':
         raise Recusa('O tipo de insert saiu: descreva o que aparece na tela com `cena N aparece "…"`.')
     elif cmd == 'aparece':
