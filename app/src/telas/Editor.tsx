@@ -2,7 +2,7 @@ import { ArvoreTags, casa, temTag, useTagLembrada, CapaMidia, TagsMidia, Detalhe
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import Icone from '../Icone'
-import { useApi } from '../api'
+import { ler, useApi } from '../api'
 import { emCampo, palavraEm, tempo, useProjeto, useVivo, type Cena, type PalavraBruta } from '../projeto'
 import { Previa } from '../previa/Previa'
 import { blocosDaLegenda } from '../previa/legenda'
@@ -1708,10 +1708,34 @@ const FaixaCenas = memo(function FaixaCenas({ cenas, atualN, duracao, pps, disps
 // O Marcar do banco (o @ do comentário), como no 19: as abas Banco e Motions, a busca e a grade; marca vários e devolve
 // os códigos. Esc ou Cancelar fecha sem marcar.
 type Marcavel = MidiaBanco
-function MarcarDoBanco({ banco, motions, onFim, titulo = 'Marcar do banco', acao = 'Marcar' }: { banco: Marcavel[]; motions: Marcavel[]; onFim: (cods: string[] | null) => void; titulo?: string; acao?: string }) {
+function MarcarDoBanco({ banco: bancoDado, motions, onFim, titulo = 'Marcar do banco', acao = 'Marcar' }: { banco: Marcavel[]; motions: Marcavel[]; onFim: (cods: string[] | null) => void; titulo?: string; acao?: string }) {
   const [aba, setAba] = useState<'banco' | 'motions'>(() => (localStorage.getItem('marcar.aba') === 'motions' ? 'motions' : 'banco'))
   const [busca, setBusca] = useState('')
   const [sel, setSel] = useState<string[]>([])
+  // arrastar arquivos para a janela sobe cada um ao banco (POST /api/banco/enviar) e já os marca: o banco é relido aqui
+  // (o do Editor só é lido ao abrir), e as mídias novas, as mais recentes, aparecem no topo
+  const [bancoNovo, setBancoNovo] = useState<Marcavel[] | null>(null)
+  const banco = bancoNovo ?? bancoDado
+  const [soltando, setSoltando] = useState(false)
+  const [subindo, setSubindo] = useState<{ feitos: number; total: number; erro?: string } | null>(null)
+  const subir = async (arquivos: File[]) => {
+    if (!arquivos.length) return
+    setAba('banco'); setBusca('')
+    const novos: string[] = []
+    let erro: string | undefined
+    for (const [k, f] of arquivos.entries()) {
+      setSubindo({ feitos: k, total: arquivos.length })
+      try {
+        const r = await fetch(`/api/banco/enviar?${new URLSearchParams({ arquivo: f.name })}`, { method: 'POST', body: f })
+        const j = await r.json().catch(() => ({}))
+        if (!r.ok) erro = j.erro ?? `Não deu para subir ${f.name}.`
+        else novos.push(j.codigo)
+      } catch { erro = `Não deu para subir ${f.name}.` }
+    }
+    // as novas não têm tag nem passam por um filtro de formato: tira os dois, para elas aparecerem no topo
+    if (novos.length) { setBancoNovo(await ler<Marcavel[]>('banco')); setTagBanco(''); setFormato('todos'); setSel((x) => [...x, ...novos.filter((c) => !x.includes(c))]) }
+    setSubindo(erro ? { feitos: arquivos.length, total: arquivos.length, erro } : null)
+  }
   const [tagBanco, setTagBanco] = useTagLembrada('banco')
   const [tagMotions, setTagMotions] = useTagLembrada('motions')
   const [tag, setTag] = aba === 'banco' ? [tagBanco, setTagBanco] : [tagMotions, setTagMotions]
@@ -1739,7 +1763,11 @@ function MarcarDoBanco({ banco, motions, onFim, titulo = 'Marcar do banco', acao
   const trocar = (c: string) => setSel((s) => (s.includes(c) ? s.filter((x) => x !== c) : [...s, c]))
   return createPortal(
     <div className="janela-fundo" onMouseDown={() => onFim(null)}>
-      <div className="janela-marcar painel" onMouseDown={(e) => e.stopPropagation()}>
+      <div className={`janela-marcar painel${soltando ? ' soltando' : ''}`} onMouseDown={(e) => e.stopPropagation()}
+        onDragOver={(e) => { if ([...e.dataTransfer.types].includes('Files')) { e.preventDefault(); setSoltando(true) } }}
+        onDragLeave={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node)) setSoltando(false) }}
+        onDrop={(e) => { if (!e.dataTransfer.files.length) return; e.preventDefault(); setSoltando(false); subir([...e.dataTransfer.files]) }}>
+        {soltando && <div className="marcar-soltar"><Icone nome="exportar" />Solte para subir ao banco (vídeo ou imagem)</div>}
         <header>
           <h2>{titulo}</h2>
           <div className="pilulas">
@@ -1753,6 +1781,10 @@ function MarcarDoBanco({ banco, motions, onFim, titulo = 'Marcar do banco', acao
           </div>
           <CampoBusca valor={busca} onValor={setBusca} placeholder="Buscar (nome, tag, código)…" onEnter={() => { if (sel.length) onFim(sel) }} />
           <span className="acoes">
+            {subindo && <span className={`marcar-subindo${subindo.erro ? ' erro' : ''}`} title={subindo.erro}>
+              {subindo.erro ?? `Subindo ${subindo.feitos + 1} de ${subindo.total}…`}</span>}
+            <label className="btn-claro" title="Subir vídeos ou imagens ao banco (ou arraste para esta janela)">
+              <Icone nome="exportar" />Subir<input type="file" multiple accept="video/*,image/*" hidden onChange={(e) => { subir([...(e.target.files ?? [])]); e.target.value = '' }} /></label>
             <button className="btn-claro" onClick={() => onFim(null)}>Cancelar</button>
             <button className="btn-preto" disabled={!sel.length} onClick={() => onFim(sel)}>{sel.length ? `${acao} ${sel.length}` : acao}</button>
           </span>

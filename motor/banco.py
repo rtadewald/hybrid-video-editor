@@ -206,6 +206,53 @@ def _intervalo(pai: dict, corpo: dict, atual: dict | None = None) -> tuple[float
     return ini, fim
 
 
+EXT_VIDEO = ('.mp4', '.mov', '.m4v', '.webm')
+EXT_IMAGEM = ('.png', '.jpg', '.jpeg', '.webp')
+
+
+def adicionar(arquivo: Path, nome: str, tags: list[str] | None = None) -> dict:
+    """Um arquivo solto no app (arrastado para o Banco ou para a escolha de mídia de uma cena) vira mídia nova do banco,
+    com o próximo BAN: o original movido para a pasta dele, a versão leve (vídeo) e a miniatura, como o `banco.py
+    adicionar` do 19. A descrição fica para o Claude (`ia.status: pendente`)."""
+    ext = arquivo.suffix.lower()
+    if ext not in EXT_VIDEO + EXT_IMAGEM:
+        raise Recusa(f'Formato não aceito ({ext or "sem extensão"}): use MP4, MOV, WebM, PNG, JPG ou WebP.')
+    bid = uuid.uuid4().hex[:10]
+    pasta = BANCO / bid
+    pasta.mkdir(parents=True)
+    alvo = pasta / f'original{ext}'
+    arquivo.rename(alvo)
+    tipo = 'video' if ext in EXT_VIDEO else 'imagem'
+    try:
+        info = inspecionar(alvo)
+        if tipo == 'video':
+            ffmpeg('-i', str(alvo), '-vf', "scale='if(gt(iw,ih),min(1280,iw),-2)':'if(gt(iw,ih),-2,min(1280,ih))'",
+                   '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-crf', '23', '-preset', 'veryfast', '-g', '12', '-keyint_min', '12',
+                   '-sc_threshold', '0', '-tune', 'fastdecode', '-c:a', 'aac', '-movflags', '+faststart', str(pasta / 'proxy.mp4'))
+            ffmpeg('-ss', str(min(1.0, (info.get('duracao') or 0) / 2)), '-i', str(pasta / 'proxy.mp4'), '-frames:v', '1',
+                   '-vf', 'scale=-2:360', '-q:v', '4', str(pasta / 'miniatura.jpg'))
+        else:
+            ffmpeg('-i', str(alvo), '-vf', "scale='min(640,iw)':-2,crop=iw:'min(ih,iw*2)':0:0", '-q:v', '4', str(pasta / 'miniatura.jpg'))
+    except Exception:
+        import shutil
+        shutil.rmtree(pasta, ignore_errors=True)
+        raise
+    w, h = info.get('largura'), info.get('altura')
+    formato = _formato(w, h, None) if w and h else None
+    item = {'id': bid, 'nome': nome.strip()[:200] or 'Sem nome', 'descricao': '', 'palavras': [], 'tags': [str(t) for t in tags or []],
+            'tipo': tipo, 'arquivo': alvo.name, 'proxy': 'proxy.mp4' if tipo == 'video' else None, 'proxy_v': 2,
+            'largura': w, 'altura': h, 'duracao': (info.get('duracao') or 0.0) if tipo == 'video' else 0.0, 'formato': formato,
+            'origem': {'tipo': 'upload', 'nome_original': nome}, 'fonte': 'upload', 'projeto': None,
+            'criado_em': datetime.now().isoformat(timespec='seconds'), 'ia': {'status': 'pendente', 'erro': None}}
+    gravar_json(pasta / 'item.json', item)
+    reg = dict(biblioteca.codigos())
+    n = max([int(k[4:]) for k in reg if re.fullmatch(r'BAN-\d+', k)] or [0]) + 1
+    reg[f'BAN-{n}'] = {'tipo': 'midia', 'id': bid}
+    gravar_json(BIBLIOTECA / 'codigos.json', reg)
+    biblioteca.codigos.cache_clear()
+    return {'codigo': f'BAN-{n}', 'id': bid, 'nome': item['nome'], 'tipo': tipo}
+
+
 def criar_trecho(codigo: str, corpo: dict) -> dict:
     """`{inicio?, fim?, recorte?, nome?, tags?}`: uma saída nova do vídeo ou imagem `codigo`, sem arquivo próprio, com o
     próximo código do pai (BAN-074.15). Num vídeo, sem início e fim = o vídeo inteiro (só o recorte); numa imagem, o

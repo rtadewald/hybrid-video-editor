@@ -836,6 +836,33 @@ def para_lixeira(caminho: Path, tipo: str, nome: str) -> dict:
     return meta
 
 
+def enviar_ao_banco(h) -> dict:
+    """Um arquivo solto no app (?arquivo=<nome>&tags=a,b) vem cru no corpo, é gravado aos pedaços e vira mídia nova do
+    banco (`banco.adicionar`: o próximo BAN, a versão leve e a miniatura). Devolve o código."""
+    q = {k: v[0] for k, v in parse_qs(urlparse(h.path).query).items()}
+    arquivo = Path(q.get('arquivo') or 'midia').name
+    ext = Path(arquivo).suffix.lower()
+    if ext not in banco_m.EXT_VIDEO + banco_m.EXT_IMAGEM:
+        raise Recusa(f'{arquivo}: use MP4, MOV, WebM, PNG, JPG ou WebP.')
+    n = int(h.headers.get('Content-Length') or 0)
+    if not n:
+        raise Recusa(f'{arquivo} veio vazio.')
+    envios = BIBLIOTECA / '_envios'
+    envios.mkdir(parents=True, exist_ok=True)
+    destino = envios / f'{uuid.uuid4().hex[:10]}{ext}'
+    with destino.open('wb') as f:
+        while n > 0:
+            pedaco = h.rfile.read(min(n, 1 << 20))
+            if not pedaco:
+                break
+            f.write(pedaco)
+            n -= len(pedaco)
+    try:
+        return banco_m.adicionar(destino, Path(arquivo).stem, [t for t in (q.get('tags') or '').split(',') if t.strip()])
+    finally:
+        destino.unlink(missing_ok=True)
+
+
 def apagar_do_banco(corpo: dict) -> dict:
     """Manda mídias do banco para a lixeira (`{codigos: [BAN-…]}`). Recusa a que alguma cena usa; um vídeo pai leva os
     trechos junto (eles tocam o arquivo dele), e é recusado se algum trecho estiver em uso. O código fica no registro,
@@ -1056,6 +1083,7 @@ rota('GET', '/api/encaixe')(lambda h: encaixe.tabela())
 rota('PUT', '/api/encaixe')(lambda h: gravar_encaixe(h.corpo()))
 rota('GET', '/api/banco')(lambda h: banco())
 rota('POST', '/api/banco/apagar')(lambda h: apagar_do_banco(h.corpo()))
+rota('POST', '/api/banco/enviar')(enviar_ao_banco)
 rota('PATCH', f'/api/banco/{S}')(lambda h, c: editar_midia(c, h.corpo()))
 rota('POST', f'/api/banco/{S}/trechos')(lambda h, c: criar_trecho(c, h.corpo()))
 rota('POST', f'/api/banco/{S}/aparar')(lambda h, c: aparar_midia(c, h.corpo()))

@@ -96,7 +96,8 @@ motion). Onde a mídia é óbvia (uma gravação do criador, o vídeo oficial), 
 ### 2.5 Revisão
 
 - ✅ **Comentários no tempo**, visíveis numa trilha própria da linha do tempo, com **prints colados** e **@mídia** (o
-  `@` abre o Banco). Sem desenho livre sobre o quadro.
+  `@` abre o Banco). Sem desenho livre sobre o quadro. Na janela do Banco (o `@`, a troca e as opções de uma cena), soltar
+  arquivos, ou o botão Subir, sobe vídeos e imagens ao banco (`POST /api/banco/enviar`, o próximo `BAN-`) e já os marca.
 - ✅ Ficam salvos no projeto (JSON). O criador avisa no chat ("marquei tudo") e o Claude aplica. Sem botão que acorda o
   Claude.
 - ✅ **À mão, no app:** trocar a mídia de um insert · trocar o preset · mudar a disposição · posição e tamanho do ator ·

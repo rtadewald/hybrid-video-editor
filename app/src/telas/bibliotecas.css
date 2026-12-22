@@ -520,3 +520,13 @@ button.tr-padrao{background:rgba(255,255,255,.9);color:var(--tinta)}
 .ld-tra{z-index:3;align-self:flex-start;display:inline-flex;align-items:center;height:18px;padding:0 8px;border-radius:9px;font-size:10.5px;white-space:nowrap;background:var(--verde-claro);color:var(--verde-tx);pointer-events:none}
 .ld-tra b{font-weight:600}
 .rd-lista>.ld-tra{margin:2px 0}
+
+/* soltar arquivos no Marcar do banco: a janela inteira recebe, com o aviso por cima; e o andamento do envio no topo */
+.janela-marcar{position:relative}
+.janela-marcar.soltando{box-shadow:0 0 0 3px var(--acento)}
+.marcar-soltar{position:absolute;inset:10px;z-index:30;display:flex;align-items:center;justify-content:center;gap:10px;border-radius:18px;
+  border:2px dashed var(--acento);background:rgba(10,10,10,.62);backdrop-filter:blur(4px);color:#fff;font-size:18px;font-weight:600;pointer-events:none}
+.marcar-soltar .ic{width:20px;height:20px}
+.marcar-subindo{font-size:12px;color:var(--cinza);white-space:nowrap;max-width:260px;overflow:hidden;text-overflow:ellipsis}
+.marcar-subindo.erro{color:#d9452b}
+.janela-marcar .acoes label.btn-claro{cursor:pointer;display:inline-flex;align-items:center;gap:6px}
