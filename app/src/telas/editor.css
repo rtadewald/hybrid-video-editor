@@ -94,6 +94,8 @@ blockquote.fala{font-size:13px;line-height:1.55;color:#3b3b3e;padding-left:12px;
 .selo.fica{background:var(--verde);color:#fff}
 .det-linha{font-size:12.5px;font-variant-numeric:tabular-nums}
 .det-linha.fraca{color:var(--cinza);font-size:12px}
+.det-linha.mao{display:flex;align-items:center;gap:8px;flex-wrap:wrap;color:#a77d00;font-size:12px}
+.det-linha.mao .btn-claro{height:24px;padding:0 10px;font-size:11px}
 .det-fora{font-size:12.5px;color:var(--suave);text-decoration:line-through;line-height:1.45}
 
 /* a linha vertical (Pré-processamento e Direção): o tempo corre de cima para baixo */
@@ -140,6 +142,16 @@ blockquote.fala{font-size:13px;line-height:1.55;color:#3b3b3e;padding-left:12px;
 .ic.cima{transform:rotate(180deg)}
 .lv-sel-faixa{position:absolute;left:0;right:0;z-index:3;background:rgba(240,83,28,.12);border-block:1.5px solid var(--acento);pointer-events:none}
 .lv-sel-faixa span{position:absolute;right:8px;top:4px;font-size:11px;color:var(--acento);font-weight:500}
+/* as alças nas pontas dos cortes (arrastar ou ↑ ↓): a do ajuste à mão fica amarela; a linha da ponta movida mostra o tempo */
+.lv-alca{position:absolute;left:0;width:96px;height:12px;margin-top:-6px;z-index:5;display:flex;align-items:center;justify-content:center;cursor:row-resize;touch-action:none;outline:none}
+.lv-alca i{width:44px;height:4px;border-radius:2px;background:rgba(240,83,28,.55);transition:background .12s}
+.lv-alca:hover i,.lv-alca:focus-visible i,.lv-alca:focus i{background:#e8b100}
+.lv-alca.mao i{background:#e8b100}
+.lv-ponta-orig{position:absolute;left:0;right:0;z-index:6;border-top:1px dashed rgba(232,177,0,.7);pointer-events:none}
+.lv-ponta{position:absolute;left:0;right:0;height:0;z-index:6;border-top:2px solid #e8b100;pointer-events:none}
+.lv-ponta span{position:absolute;right:6px;top:3px;padding:1px 6px;border-radius:6px;background:#e8b100;color:#1a1a1a;font-size:10px;font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap}
+.lv-ponta.aviso{border-color:#d9452b}
+.lv-ponta.aviso span{background:#d9452b;color:#fff}
 .lv-agulha{position:absolute;left:0;right:0;height:0;z-index:4;transition:top .09s linear;border-top:1.5px solid var(--acento);pointer-events:none}
 .lv-agulha span{position:absolute;right:6px;top:-9px;padding:1px 6px;border-radius:6px;background:var(--acento);color:#fff;font-size:10px;font-variant-numeric:tabular-nums}
 .lv-carregando{position:absolute;left:50px;top:12px;font-size:11.5px;color:var(--cinza)}

@@ -44,6 +44,7 @@ ed <slug> cena N ajuste <chave> <valor|->  ajuste fino do encaixe (só --autor c
 ed <slug> legenda <palavra> "<texto>"|-    troca o texto de uma palavra na legenda
 ed <slug> legenda ligada sim|nao | legenda modo palavra|frase
 ed <slug> cortes tirar <ini> <fim> | cortes manter <ini> <fim>   tira ou devolve as palavras de ini a fim (os clipes se refazem)
+ed <slug> cortes borda <palavra> inicio|fim <s|->   acerta à mão a ponta do clipe que começa (ou termina) nessa palavra, em s do bruto (- volta à automática)
 ed <slug> velocidade <1–1,5>               a fala acelerada no vídeo todo (o tom não muda)
 ed <slug> look lut <id|-> | look intensidade <0–1> | look vinheta nenhuma|leve|media|forte
 ed <slug> enquadramento <0–1>              onde fica o recorte 9:16 num bruto deitado (0,5 = centro)
@@ -618,9 +619,12 @@ def _sim(v: str, o_que: str) -> bool:
 
 
 def _cortes(p: Projeto, pasta: Path, resto: list[str]) -> str:
-    """Tira ou devolve uma faixa de palavras e refaz os clipes (bordas no silêncio e na voz), como o `cortes.py aplicar`."""
+    """Tira ou devolve uma faixa de palavras e refaz os clipes (bordas no silêncio e na voz), como o `cortes.py aplicar`;
+    ou acerta à mão uma ponta de clipe (`borda`), que vale por cima da automática enquanto a palavra for ponta."""
     ws = p['palavras']['palavras']
     pos = {w['id']: i for i, w in enumerate(ws)}
+    if resto[:1] == ['borda']:
+        return _borda(p, pasta, resto[1:])
     if len(resto) != 3 or resto[0] not in ('tirar', 'manter') or resto[1] not in pos or resto[2] not in pos:
         raise Recusa('`cortes tirar <palavra inicial> <palavra final>` ou `cortes manter <ini> <fim>` (IDs da transcrição).')
     a, b = sorted((pos[resto[1]], pos[resto[2]]))
@@ -636,14 +640,42 @@ def _cortes(p: Projeto, pasta: Path, resto: list[str]) -> str:
         elif not ok and ini is not None:
             mantidas.append([ws[ini]['id'], ws[i - 1]['id']])
             ini = None
+    _remontar(p, pasta, mantidas, p['cortes'].get('bordas'))
+    n = b - a + 1
+    return f'{"Tiradas" if resto[0] == "tirar" else "Devolvidas"} {n} palavra(s): {" ".join(w["texto"] for w in ws[a:b + 1])[:80]}'
+
+
+def _remontar(p: Projeto, pasta: Path, mantidas: list, bordas: dict | None) -> None:
+    """Refaz os clipes das faixas mantidas (no silêncio e colados na voz), com as pontas acertadas à mão por cima."""
+    ws = p['palavras']['palavras']
     bruto = next(f for f in p['projeto']['fontes'] if f.get('papel') == 'bruto')
     voz = next((x for x in (pasta / 'midia' / 'voz' / 'f1_leve.wav', pasta / 'midia' / 'audio.wav') if x.exists()), None)
     antes = p['cortes']
-    r = cortes_m.montar(ws, p['palavras'].get('silencios', []), mantidas, bruto['duracao'], voz, antes.get('parametros'), antes.get('mover'))
+    r = cortes_m.montar(ws, p['palavras'].get('silencios', []), mantidas, bruto['duracao'], voz, antes.get('parametros'),
+                        antes.get('mover'), bordas)
     r.pop('fica')
     p['cortes'] = {**r, 'duvidas': antes.get('duvidas') or []}
-    n = b - a + 1
-    return f'{"Tiradas" if resto[0] == "tirar" else "Devolvidas"} {n} palavra(s): {" ".join(w["texto"] for w in ws[a:b + 1])[:80]}'
+
+
+def _borda(p: Projeto, pasta: Path, resto: list[str]) -> str:
+    """`cortes borda <palavra> inicio|fim <s|->`: a ponta do clipe que começa (inicio) ou termina (fim) nessa palavra."""
+    pontas = {(c['palavra_ini'], 'inicio') for c in p['cortes'].get('clipes') or []} | {(c['palavra_fim'], 'fim') for c in p['cortes'].get('clipes') or []}
+    if len(resto) != 3 or resto[1] not in ('inicio', 'fim'):
+        raise Recusa('`cortes borda <palavra> inicio|fim <segundos do bruto | ->`.')
+    if (resto[0], resto[1]) not in pontas:
+        raise Recusa(f'{resto[0]} não é o {"começo" if resto[1] == "inicio" else "fim"} de um trecho que fica: a borda de um corte é a ponta do trecho vizinho.')
+    chave = f'{resto[0]}:{resto[1]}'
+    bordas = {k: v for k, v in (p['cortes'].get('bordas') or {}).items() if k != chave}
+    if resto[2] != '-':
+        try:
+            bordas[chave] = {'t': float(resto[2].replace(',', '.'))}
+        except ValueError:
+            raise Recusa(f'tempo inválido: {resto[2]!r}') from None
+    _remontar(p, pasta, p['cortes'].get('mantidas') or [], bordas)
+    feita = (p['cortes'].get('bordas') or {}).get(chave)
+    if not feita:
+        return f'{"Começo" if resto[1] == "inicio" else "Fim"} em {resto[0]}: de volta ao automático.'
+    return f'{"Começo" if resto[1] == "inicio" else "Fim"} em {resto[0]}: {feita["t"]:.3f} s (o automático era {feita["auto"]:.3f} s).'
 
 
 def _do_projeto(p: Projeto, cmd: str, resto: list[str]) -> str:

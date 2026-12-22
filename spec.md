@@ -173,7 +173,10 @@ Calibragem · Lixeira.**
   tempo, barra, velocidade, tela cheia) está em todas;
 - ✅ **Pré-processamento**, sem linha do tempo: à esquerda a **linha vertical do bruto** (a onda, as palavras e os cortes
   hachurados, de cima para baixo; zoom; "Cortar trecho" arrastando na onda; ✕ devolve um corte; o Roteiro com o que
-  saiu riscado); no meio o vídeo e o **detalhe** da palavra ou do corte em ms (ouvir, ouvir a emenda, tirar, devolver);
+  saiu riscado; as **alças** nas pontas de cada corte, como no 18: arrastar move a ponta, focada ↑/↓ andam 10 ms, ⇧ 1 ms,
+  ⌥ 50 ms; a ponta acertada à mão vai para `cortes.json` `bordas` e vale por cima da automática enquanto a palavra for
+  ponta de um trecho, `ed cortes borda <palavra> inicio|fim <s|->`); no meio o vídeo e o **detalhe** da palavra ou do
+  corte em ms (ouvir, ouvir a emenda, tirar, devolver; a ponta ajustada à mão, com o automático e Restaurar);
   à direita **velocidade**, **look** (LUT, intensidade, vinheta) e **enquadramento** (só quando o bruto vem deitado);
 - ✅ **Direção**, sem linha do tempo: à esquerda a **linha vertical das cenas** (a fala, os blocos na cor da disposição,
   a troca entre cenas arrastável até o começo de uma palavra); no meio o vídeo; à direita a cena (a fala, disposição,
@@ -186,7 +189,8 @@ Calibragem · Lixeira.**
   e a palavra sob a agulha (mudar, esconder, voltar) | o vídeo | Comentários;
 - ✅ nessas quatro, embaixo, a **linha do tempo** com as faixas da etapa (Comentários e Cenas, mais Fala/Sons/Trilha nos
   Inserts, Entradas nas Transições, Voz/Sons/Trilha no Áudio, os blocos na Legenda) e os atalhos acima dela;
-- ✅ **atalhos**: Espaço toca · ←/→ um quadro (no Pré-processamento, 0,5 s; com ⇧, 5 s) · ⇧←/→ cena · R repete a cena ·
+- ✅ **atalhos** (o ? da linha do tempo, e no Pré o da linha do bruto, lista os da etapa): Espaço toca · ←/→ um quadro
+  (no Pré-processamento, 0,5 s; com ⇧, 5 s; com ⌥, 10 ms) · ⇧←/→ cena · R repete a cena ·
   C comenta · F tela cheia · ⌘Z desfaz · ⌘B recolhe a lateral · E ouve a próxima emenda · S divide e ⌫ junta (Direção)
   · Esc fecha o menu ou sai do corte. Num campo de texto as teclas são do campo; num slider, as setas são dele.
 - ⏳ Ainda não: a LUT e os faders de sons/transições na prévia, ducking da trilha, trocar limpeza/timbre pelo app, bordas

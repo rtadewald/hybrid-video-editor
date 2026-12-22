@@ -12,7 +12,8 @@ import { escala } from '../tema'
 //   palavra) e os comentários.
 
 export type Clipe = Dados['clipes'][number]
-export type Corte = { n: number; ini: number; fim: number; palavras: PalavraBruta[] }
+// antes/depois: os clipes vizinhos (as pontas do corte são o fim de um e o começo do outro)
+export type Corte = { n: number; ini: number; fim: number; palavras: PalavraBruta[]; antes?: Clipe; depois?: Clipe }
 export type Selecao = { palavra: string } | { corte: number } | null
 
 const ALT_COMPACTO = 34
@@ -23,23 +24,23 @@ const fmt = (s: number, casas = 1) => s.toFixed(casas).replace('.', ',')
 /** Os cortes do bruto: os buracos entre os clipes (antes do 1º e depois do último, só se passam de 50 ms). */
 export function cortesDoBruto(clipes: Clipe[], trans: PalavraBruta[], dur: number): Corte[] {
   const cs = [...clipes].sort((a, b) => a.inicio - b.inicio)
-  const buracos: [number, number][] = []
-  let ant = 0
+  const buracos: [number, number, Clipe?, Clipe?][] = []
+  let ant = 0, antC: Clipe | undefined
   cs.forEach((c, i) => {
-    if (c.inicio - ant > (i === 0 ? 0.05 : 0.001)) buracos.push([ant, c.inicio])
-    ant = Math.max(ant, c.fim)
+    if (c.inicio - ant > (i === 0 ? 0.05 : 0.001)) buracos.push([ant, c.inicio, antC, c])
+    if (c.fim >= ant) { ant = c.fim; antC = c }
   })
-  if (dur - ant > 0.05) buracos.push([ant, dur])
+  if (dur - ant > 0.05) buracos.push([ant, dur, antC, undefined])
   // as palavras de cada buraco por dois ponteiros (os buracos e as palavras em ordem): um filter por buraco eram
   // 500 × 13 mil comparações numa VSL, a cada recarga
   const meio = (w: PalavraBruta) => (w.inicio + w.fim) / 2
   const ws = trans.every((w, i) => i === 0 || meio(trans[i - 1]) <= meio(w)) ? trans : [...trans].sort((a, b) => meio(a) - meio(b))
   let j = 0
-  return buracos.map(([ini, fim], k) => {
+  return buracos.map(([ini, fim, antes, depois], k) => {
     while (j < ws.length && meio(ws[j]) < ini) j++
     const palavras: PalavraBruta[] = []
     for (let i = j; i < ws.length && meio(ws[i]) <= fim; i++) if (!ws[i].fica) palavras.push(ws[i])
-    return { n: k + 1, ini, fim, palavras }
+    return { n: k + 1, ini, fim, palavras, antes, depois }
   })
 }
 
@@ -112,7 +113,14 @@ type PropsBruto = {
   t: number; tocando: boolean; sel: Selecao; travado: boolean
   onSel: (s: Selecao) => void; onIr: (t: number) => void; onCortar: (ini: string, fim: string) => void; onDevolver: (c: Corte) => void
   cortando: boolean; setCortando: (v: boolean) => void; onRoteiro: () => void
+  /** Acerta à mão uma ponta de corte: o começo do clipe que começa na palavra, ou o fim do que termina nela. */
+  onBorda: (palavra: string, lado: 'inicio' | 'fim', t: number) => void
+  onAtalhos: () => void
+  bordas?: Record<string, { t: number; auto: number }>
 }
+
+// a ponta de um corte sendo movida (arrasto ou setas): `t` é onde vai cair, `orig` de onde saiu
+type Ponta = { chave: string; palavra: string; lado: 'inicio' | 'fim'; t: number; orig: number; min: number; max: number; linear: boolean }
 
 export function LinhaBruto(p: PropsBruto) {
   const { trans, clipes, duracao } = p
@@ -249,6 +257,51 @@ export function LinhaBruto(p: PropsBruto) {
     addEventListener('pointermove', mover); addEventListener('pointerup', soltar)
   }
 
+  // as alças nas pontas de cada corte, como no 18: arrastar move a ponta (no corte compacto, no tempo real); focada,
+  // ↑ ↓ andam 10 ms (⇧ 1 ms, ⌥ 50 ms) e o ajuste vai ao motor ~0,35 s depois do último toque
+  const [ponta, setPonta] = useState<Ponta | null>(null)
+  const envio = useRef<number | undefined>(undefined)
+  const pontasDo = (c: Corte, compacto: boolean) => [
+    c.antes && { chave: `${c.antes.palavra_fim}:fim`, palavra: c.antes.palavra_fim, lado: 'fim' as const, t: c.ini, min: c.antes.inicio + 0.05, max: c.fim - 0.02, linear: compacto },
+    c.depois && { chave: `${c.depois.palavra_ini}:inicio`, palavra: c.depois.palavra_ini, lado: 'inicio' as const, t: c.fim, min: c.ini + 0.02, max: c.depois.fim - 0.05, linear: compacto },
+  ].filter(Boolean) as Omit<Ponta, 'orig'>[]
+  const enviar = (x: Ponta) => { if (Math.abs(x.t - x.orig) > 0.0005) p.onBorda(x.palavra, x.lado, x.t) }
+  const pegar = (e: React.PointerEvent<HTMLElement>, a: Omit<Ponta, 'orig'>) => {
+    e.stopPropagation(); e.preventDefault()
+    const y0 = e.clientY
+    let atual: Ponta = { ...a, orig: a.t }, moveu = false
+    const mover = (ev: PointerEvent) => {
+      const dy = (ev.clientY - y0) / escala()
+      if (!moveu && Math.abs(dy) < 3) return
+      moveu = true
+      const t = a.linear ? a.t + dy / px : m.t(m.y(a.t) + dy)
+      atual = { ...atual, t: Math.min(a.max, Math.max(a.min, t)) }
+      setPonta(atual)
+    }
+    const soltar = () => {
+      removeEventListener('pointermove', mover); removeEventListener('pointerup', soltar)
+      setPonta(null)
+      if (moveu) enviar(atual)
+    }
+    addEventListener('pointermove', mover); addEventListener('pointerup', soltar)
+  }
+  const setas = (e: React.KeyboardEvent, a: Omit<Ponta, 'orig'>) => {
+    const lado = e.key === 'ArrowUp' ? -1 : e.key === 'ArrowDown' ? 1 : 0
+    if (!lado) return
+    e.preventDefault(); e.stopPropagation()
+    const base = ponta?.chave === a.chave ? ponta : { ...a, orig: a.t }
+    const novo = { ...base, t: Math.min(a.max, Math.max(a.min, base.t + lado * (e.altKey ? 0.05 : e.shiftKey ? 0.001 : 0.01))) }
+    setPonta(novo)
+    clearTimeout(envio.current)
+    envio.current = window.setTimeout(() => { setPonta(null); enviar(novo) }, 350)
+  }
+  // onde a ponta cai: dentro de uma palavra (o corte a atravessaria) ou entre palavras
+  const ondeCai = (x: number) => {
+    const w = trans.find((v) => x > v.inicio + 0.002 && x < v.fim - 0.002)
+    return w ? { texto: `dentro de “${w.texto}”`, aviso: true } : { texto: 'entre palavras', aviso: false }
+  }
+  const bordas = p.bordas ?? {}
+
   const zoom = (f: number) => {
     const el = rolagem.current
     const tMeio = el ? m.t(el.scrollTop + el.clientHeight / 2) : 0
@@ -286,6 +339,7 @@ export function LinhaBruto(p: PropsBruto) {
             <button title="Afastar" onClick={() => zoom(1 / 1.6)}>−</button>
             <button title="Aproximar" onClick={() => zoom(1.6)}>+</button>
             <button title="Caber o bruto todo" onClick={() => setPx(pxCaber())}><Icone nome="cheia" /></button>
+            <button title="Atalhos" onClick={p.onAtalhos}>?</button>
           </span>
         </div>
         <div className="lv-linha">
@@ -335,6 +389,29 @@ export function LinhaBruto(p: PropsBruto) {
                     {acoes}
                   </div>
             })}
+            {cortes.flatMap((c) => {
+              const compacto = !abertos.has(c.n)
+              const y0 = m.y(c.ini), y1 = compacto ? y0 + ALT_COMPACTO : m.y(c.fim)
+              if (!naVista(y0) && !naVista(y1)) return []
+              return pontasDo(c, compacto).map((a) => {
+                const mao = bordas[a.chave]
+                return (
+                  <span key={a.chave} className={`lv-alca${mao ? ' mao' : ''}`} style={{ top: a.lado === 'fim' ? y0 : y1 }} tabIndex={0} data-alca
+                    title={`Arraste (ou ↑ ↓ com ela focada) para mover a ${a.lado === 'fim' ? 'entrada' : 'saída'} do corte ${c.n}: ${fmt(a.t, 3)} s${mao ? ` · o automático era ${fmt(mao.auto, 3)} s` : ''}`}
+                    onPointerDown={(e) => !p.travado && pegar(e, a)} onKeyDown={(e) => !p.travado && setas(e, a)} onClick={(e) => e.stopPropagation()}><i /></span>
+                )
+              })
+            })}
+            {ponta && (() => {
+              const onde = ondeCai(ponta.t)
+              const y = ponta.linear ? m.y(ponta.orig) + (ponta.t - ponta.orig) * px + (ponta.lado === 'inicio' ? ALT_COMPACTO : 0) : m.y(ponta.t)
+              return <>
+                <div className="lv-ponta-orig" style={{ top: ponta.linear ? m.y(ponta.orig) + (ponta.lado === 'inicio' ? ALT_COMPACTO : 0) : m.y(ponta.orig) }} />
+                <div className={`lv-ponta${onde.aviso ? ' aviso' : ''}`} style={{ top: y }}>
+                  <span>{fmt(ponta.t, 3)} s · {ponta.t >= ponta.orig ? '+' : '−'}{Math.round(Math.abs(ponta.t - ponta.orig) * 1000)} ms · {onde.texto}</span>
+                </div>
+              </>
+            })()}
             {faixa && <div className="lv-sel-faixa" style={{ top: m.y(Math.min(...faixa)), height: Math.abs(m.y(faixa[1]) - m.y(faixa[0])) }}><span>✂ −{fmt(Math.abs(faixa[1] - faixa[0]), 3)} s</span></div>}
             <div className="lv-agulha" style={{ top: m.y(tb) }}><span>{fmt(tb, 3)}</span></div>
           </div>

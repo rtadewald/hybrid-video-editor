@@ -208,6 +208,26 @@ def test_cortes_tirar_e_manter(ed, pasta):
         ed('cortes', 'tirar', 'w00003')
 
 
+def test_cortes_borda_a_mao(ed, pasta):
+    """A ponta acertada à mão vale por cima da automática, sobrevive a outro corte enquanto a palavra for ponta, fica
+    dentro do clipe e `-` a devolve ao automático."""
+    ed('cortes', 'tirar', 'w00003', 'w00004', autor='criador')
+    cl = lambda: {c['palavra_ini']: c for c in json.loads((pasta / 'cortes.json').read_text())['clipes']}
+    auto = cl()['w00005']['inicio']
+    ed('cortes', 'borda', 'w00005', 'inicio', f'{auto - 0.03:.3f}', autor='criador')
+    c = json.loads((pasta / 'cortes.json').read_text())
+    assert abs(cl()['w00005']['inicio'] - (auto - 0.03)) < 1e-6 and c['bordas']['w00005:inicio']['auto'] == round(auto, 3)
+    ed('cortes', 'tirar', 'w00009', 'w00009', autor='criador')  # outro corte: a borda fica
+    assert abs(cl()['w00005']['inicio'] - (auto - 0.03)) < 1e-6
+    ed('cortes', 'borda', 'w00005', 'inicio', '99', autor='criador')  # além do fim do clipe: fica dentro dele
+    k = cl()['w00005']
+    assert k['inicio'] < k['fim']
+    ed('cortes', 'borda', 'w00005', 'inicio', '-', autor='criador')
+    assert abs(cl()['w00005']['inicio'] - auto) < 1e-6 and 'bordas' not in json.loads((pasta / 'cortes.json').read_text())
+    with pytest.raises(Recusa):
+        ed('cortes', 'borda', 'w00006', 'inicio', '1.0')  # w00006 não é ponta de trecho
+
+
 def test_mover_a_troca_entre_cenas(ed, pasta):
     """`cena N inicio <palavra>` move a troca: a cena N começa na palavra e a anterior acaba na que ficou antes dela."""
     ed('cena', '2', 'inicio', 'w00002', autor='criador')

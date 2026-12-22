@@ -39,7 +39,8 @@ const QUADRO = 1 / 30
 const decimos = (s: number) => { const d = Math.floor(Math.max(0, s) * 10 + 1e-6); return `${Math.floor(d / 600)}:${String(Math.floor(d / 10) % 60).padStart(2, '0')},${d % 10}` }
 const BASE = [['Espaço', 'tocar'], ['C', 'comentar / geral'], ['I O', 'trecho'], ['F', 'tela cheia'], ['⌘Z', 'desfazer'], ['⌘+ ⌘−', 'zoom'], ['⌘1…⌘6', 'etapas']]
 const ATALHOS: Record<Etapa, string[][]> = {
-  pre: [['Espaço', 'tocar'], ['↑ ↓', 'palavra'], ['⇧ ↑ ↓', 'frase'], ['← →', '0,5 s'], ['⇧ ← →', '5 s'], ['E', 'ouvir a emenda'], ['Esc', 'sair do corte'], ['⌘ roda', 'zoom']],
+  pre: [['Espaço', 'tocar'], ['↑ ↓', 'palavra'], ['⇧ ↑ ↓', 'frase'], ['← →', '0,5 s'], ['⇧ ← →', '5 s'], ['⌥ ← →', '10 ms'], ['E', 'ouvir a emenda'],
+    ['arrastar a alça', 'mover a ponta do corte'], ['↑ ↓ na alça', '10 ms'], ['⇧ ↑ ↓ na alça', '1 ms'], ['⌥ ↑ ↓ na alça', '50 ms'], ['Esc', 'sair do corte'], ['⌘ roda', 'zoom']],
   direcao: [...BASE, ['← →', 'quadro'], ['⇧ ← →', 'cena'], ['S', 'dividir'], ['⌫', 'juntar'], ['R', 'repetir a cena']],
   inserts: [...BASE, ['← →', 'quadro'], ['⇧ ← →', 'cena'], ['R', 'repetir a cena']],
   transicoes: [...BASE, ['← →', 'quadro'], ['⇧ ← →', 'corte'], ['R', 'ver o corte']],
@@ -449,7 +450,7 @@ export default function Editor({ slug, ativo = true }: { slug?: string | null; a
     alternar: () => { if (t >= duracao) setT(0); ateFim.current = null; setAmostra(null); setTocando((v) => !v) },
     passo: (lado = 1, cena = false) => {
       setTocando(false)
-      if (etapa === 'pre') { ir(mapa.naSaida(Math.max(0, mapa.noBruto(t) + lado * (cena ? 5 : 0.5)))); return }
+      if (etapa === 'pre') { ir(mapa.naSaida(Math.max(0, mapa.noBruto(t) + lado * (cena === null ? 0.01 : cena ? 5 : 0.5)))); return }
       if (cena) {
         const inis = cenas.map((c) => c.ini)
         const alvo = lado > 0 ? inis.find((x) => x > t + 0.05) : [...inis].reverse().find((x) => x < t - 0.05)
@@ -509,6 +510,10 @@ export default function Editor({ slug, ativo = true }: { slug?: string | null; a
       if ((e.metaKey || e.ctrlKey) && !e.shiftKey && !e.altKey && e.key.toLowerCase() === 'z') { e.preventDefault(); vivo.current.desfazer(); return }
       if ((e.metaKey || e.ctrlKey) && !e.altKey && rolo.current && ['=', '+', '-', '_', '0'].includes(e.key)) {
         e.preventDefault(); vivo.current.zoom(e.key === '0' ? 0 : e.key === '-' || e.key === '_' ? 1 / 1.6 : 1.6); return
+      }
+      // ⌥ ← → no Pré-processamento: 10 ms no bruto (o ajuste fino do 18)
+      if (e.altKey && !e.metaKey && !e.ctrlKey && etapaViva.current === 'pre' && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) {
+        e.preventDefault(); vivo.current.passo(e.key === 'ArrowLeft' ? -1 : 1, null as unknown as boolean); return
       }
       if (e.metaKey || e.ctrlKey || e.altKey) return
       const k = e.key.length === 1 ? e.key.toLowerCase() : e.key
@@ -822,16 +827,18 @@ export default function Editor({ slug, ativo = true }: { slug?: string | null; a
     </div>
   )
 
+  // a janela dos atalhos da etapa (o ? da linha do tempo; no Pré-processamento, o ? da linha do bruto)
+  const janelaAtalhos = verAtalhos && createPortal(
+    <div className="janela-fundo" onMouseDown={() => setVerAtalhos(false)}>
+      <div className="janela-atalhos painel" onMouseDown={(e) => e.stopPropagation()}>
+        <header><h2>Atalhos</h2><button className="icone-btn sem-fundo" title="Fechar (Esc)" onClick={() => setVerAtalhos(false)}><Icone nome="fechar" /></button></header>
+        <ul>{ATALHOS[etapa].map(([k, a]) => <li key={k}><span>{a}</span><kbd>{k}</kbd></li>)}</ul>
+      </div>
+    </div>, document.body)
   // a linha do tempo horizontal (Inserts, Transições, Áudio, Legenda): os atalhos em cima e as faixas da etapa
   const linhaDoTempo = (faixas: Faixa[]) => (
     <section className="painel p-tempo" data-surge style={{ '--n': faixas.reduce((n, [, , c]) => n + (c?.includes('dupla') ? 2 : 1), 0) } as React.CSSProperties}>
-        {verAtalhos && createPortal(
-          <div className="janela-fundo" onMouseDown={() => setVerAtalhos(false)}>
-            <div className="janela-atalhos painel" onMouseDown={(e) => e.stopPropagation()}>
-              <header><h2>Atalhos</h2><button className="icone-btn sem-fundo" title="Fechar (Esc)" onClick={() => setVerAtalhos(false)}><Icone nome="fechar" /></button></header>
-              <ul>{ATALHOS[etapa].map(([k, a]) => <li key={k}><span>{a}</span><kbd>{k}</kbd></li>)}</ul>
-            </div>
-          </div>, document.body)}
+        {janelaAtalhos}
       <div className="rotulos">
         {/* no canto, acima dos rótulos: ajustar à largura e os atalhos (o zoom é ⌘+ ⌘− ou o gesto de pinça) */}
         <span className="canto-tempo">
@@ -903,6 +910,13 @@ export default function Editor({ slug, ativo = true }: { slug?: string | null; a
           <p className="det-linha">{num(c.ini, 3)} → {num(c.fim, 3)} s · −{num(c.fim - c.ini, 3)} s</p>
           {antes && <p className="det-linha fraca">Começa {ms(c.ini - antes.fim)} depois do fim de “{antes.texto}”</p>}
           {depois && <p className="det-linha fraca">Acaba {ms(depois.inicio - c.fim)} antes de “{depois.texto}”</p>}
+          {([[c.antes && `${c.antes.palavra_fim}:fim`, 'Entrada'], [c.depois && `${c.depois.palavra_ini}:inicio`, 'Saída']] as const).map(([k, rot]) => {
+            const b = k ? (d.cortes as { bordas?: Record<string, { t: number; auto: number }> }).bordas?.[k] : undefined
+            if (!k || !b) return null
+            const [w, lado] = k.split(':')
+            return <p key={k} className="det-linha mao">✎ {rot} ajustada à mão: o automático era {num(b.auto, 3)} s ({b.t >= b.auto ? '+' : '−'}{ms(Math.abs(b.t - b.auto))})
+              <button className="btn-claro mini" disabled={travado} onClick={() => cmd(['cortes', 'borda', w, lado, '-'])}>Restaurar</button></p>
+          })}
           {c.palavras.length > 0 && <p className="det-fora">“{c.palavras.map((w) => w.texto).join(' ')}”</p>}
           <div className="botoes">
             <button className="btn-claro" onClick={() => tocarTrecho(x - 2, x + 2)}><Icone nome="tocar" />Ouvir a emenda</button>
@@ -918,7 +932,10 @@ export default function Editor({ slug, ativo = true }: { slug?: string | null; a
         {topo}
         <LinhaBruto trans={trans} clipes={clipes} duracao={duracaoBruto} picos={picos} t={t} tocando={tocando} sel={sel} travado={travado}
           onSel={setSel} onIr={irE} onCortar={(a, b) => { cmd(['cortes', 'tirar', a, b]); setCortando(false) }} onDevolver={devolver}
-          cortando={cortando} setCortando={setCortando} onRoteiro={() => setRoteiro(true)} />
+          cortando={cortando} setCortando={setCortando} onRoteiro={() => setRoteiro(true)}
+          bordas={(d.cortes as { bordas?: Record<string, { t: number; auto: number }> }).bordas} onAtalhos={() => setVerAtalhos(true)}
+          onBorda={(w, lado, s) => cmd(['cortes', 'borda', w, lado, s.toFixed(3)])} />
+        {janelaAtalhos}
         <div className="centro">
           {video}
           <section className="painel detalhe" data-surge>{detalhe}</section>

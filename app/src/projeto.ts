@@ -155,6 +155,8 @@ export function emCampo(alvo: EventTarget | null, tecla?: string) {
   const el = alvo as HTMLElement | null
   if (!el?.closest) return false
   if (el.closest('textarea, select, [contenteditable]:not([contenteditable="false"])')) return true
+  // a alça de um corte focada: as setas são dela (o ajuste fino)
+  if (el.closest('[data-alca]') && tecla?.startsWith('Arrow')) return true
   const i = el.closest('input')
   if (i?.type === 'range' && tecla?.startsWith('Arrow')) return true
   return !!i && !NAO_TEXTO.has(i.type)

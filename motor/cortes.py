@@ -295,8 +295,32 @@ def repeticoes(palavras: list[dict], fica: list[bool], n: int = 5, janela: int =
     return avisos
 
 
+def aplicar_bordas(clipes: list[dict], bordas: dict) -> dict:
+    """As pontas acertadas à mão (o arrasto e as setas nas alças de um corte, no Pré-processamento), por cima das
+    automáticas: `bordas` é {"<palavra>:inicio": t} para o começo do clipe que começa nessa palavra e {"<palavra>:fim": t}
+    para o fim do que termina nela. Valem enquanto essa palavra for a ponta de um clipe (depois de tirar ou devolver
+    palavras, as que não são mais ponta saem); cada uma guarda a automática (`auto`), para mostrar e restaurar. O tempo
+    fica dentro do clipe (20 ms no mínimo) e sem passar pelo vizinho."""
+    cs = sorted(clipes, key=lambda c: c['inicio'])
+    out = {}
+    for i, c in enumerate(cs):
+        for lado, palavra in (('inicio', c['palavra_ini']), ('fim', c['palavra_fim'])):
+            b = bordas.get(f'{palavra}:{lado}')
+            if b is None:
+                continue
+            t = float(b['t'] if isinstance(b, dict) else b)
+            auto = c[lado]
+            if lado == 'inicio':
+                t = max(cs[i - 1]['fim'] + 0.001 if i else 0.0, min(t, c['fim'] - 0.02))
+            else:
+                t = min(cs[i + 1]['inicio'] - 0.001 if i + 1 < len(cs) else t, max(t, c['inicio'] + 0.02))
+            c[lado] = round(t, 3)
+            out[f'{palavra}:{lado}'] = {'t': c[lado], 'auto': round(auto, 3)}
+    return out
+
+
 def montar(palavras: list[dict], silencios: list[dict], mantidas: list, duracao: float, voz: Path | None = None,
-           parametros: dict | None = None, mover: list | None = None) -> dict:
+           parametros: dict | None = None, mover: list | None = None, bordas: dict | None = None) -> dict:
     """Das faixas mantidas ao `cortes.json` inteiro: valida, monta os clipes no silêncio, cola na voz (se há o arquivo)
     e aplica os trechos movidos. `fica` (uma marca por palavra) vai junto, para o resumo e os avisos."""
     mantidas = validar(mantidas, palavras)
@@ -305,8 +329,10 @@ def montar(palavras: list[dict], silencios: list[dict], mantidas: list, duracao:
     clipes = montar_clipes(palavras, fica, silencios, duracao, **parametros)
     if voz:
         clipes = colar_na_voz(clipes, palavras, fica, voz, parametros['pausa_max'], parametros['folga_inicio'], parametros['folga_fim'])
+    bordas = aplicar_bordas(clipes, bordas or {})
     mover_clipes(clipes, mover or [], palavras)
-    return {'mantidas': mantidas, 'parametros': parametros, 'clipes': clipes, **({'mover': mover} if mover else {}), 'fica': fica}
+    return {'mantidas': mantidas, 'parametros': parametros, 'clipes': clipes, **({'mover': mover} if mover else {}),
+            **({'bordas': bordas} if bordas else {}), 'fica': fica}
 
 
 def resumo(clipes: list[dict], palavras: list[dict], fica: list[bool], duracao: float, vel: float = 1.0) -> str:
