@@ -270,7 +270,10 @@ blockquote.fala{font-size:13px;line-height:1.55;color:#3b3b3e;padding-left:12px;
 .vel-escolha{position:relative;display:inline-flex}
 .vel-fora{position:fixed;inset:0;z-index:20}
 .vel-opcoes{position:absolute;right:0;bottom:calc(100% + 8px);z-index:21;display:flex;flex-direction:column;gap:2px;min-width:92px;padding:6px;
-  border-radius:12px;background:var(--menu);color:inherit;box-shadow:0 10px 30px rgba(0,0,0,.3);border:1px solid var(--painel-borda)}
+  border-radius:12px;background:var(--menu,#1f1f21);color:var(--tinta);box-shadow:0 10px 30px rgba(0,0,0,.3);border:1px solid var(--painel-borda)}
+/* a cor do texto é a do tema, não a herdada da barra do vídeo (branca: no tema Claro o menu é branco e as opções sumiam);
+   o Claro v2 não tem --menu, então o menu fica escuro e o texto, branco */
+:root:not(.neo) .vel-opcoes{color:#fff}
 .vel-opcoes small{padding:4px 8px 2px;font-size:10.5px;color:var(--suave);text-transform:uppercase;letter-spacing:.06em}
 .vel-opcoes button{height:28px;padding:0 10px;border-radius:8px;text-align:left;font-size:12.5px;color:inherit;font-variant-numeric:tabular-nums}
 .vel-opcoes button:hover{background:rgba(127,127,127,.14)}
