@@ -148,13 +148,17 @@ export function LinhaBruto(p: PropsBruto) {
     if (c && !abertos.has(c.n)) setAbertos((a) => new Set(a).add(c.n))
   }, [selPalavra, cortes, abertos])
 
-  // tocando, a agulha fica a ~30% do topo
-  useEffect(() => {
+  // a agulha fica à vista, a ~30% do topo: ao abrir (vindo de outra etapa, no tempo em que estava) e sempre que ela sai da
+  // vista, tocando ou não (antes só tocando: a linha abria no começo do bruto). O zoom não chama isto: ele guarda o que
+  // está sob o cursor
+  const mVivo = useRef(m)
+  mVivo.current = m
+  useLayoutEffect(() => {
     const el = rolagem.current
-    if (!el || !p.tocando) return
-    const y = m.y(tb)
+    if (!el) return
+    const y = mVivo.current.y(tb)
     if (y < el.scrollTop + 20 || y > el.scrollTop + el.clientHeight * 0.8) el.scrollTop = y - el.clientHeight * 0.3
-  }, [tb, p.tocando, m])
+  }, [tb, p.tocando])
 
   // a vista (para desenhar só a onda visível)
   useLayoutEffect(() => {
@@ -515,12 +519,13 @@ export function LinhaCenas(p: PropsCenas) {
   const y = (s: number) => s * px
   const total = y(p.duracao)
 
-  useEffect(() => {
+  // a agulha à vista: ao abrir e sempre que ela sai da vista, tocando ou não (como na linha do bruto)
+  useLayoutEffect(() => {
     const el = rolagem.current
-    if (!el || !p.tocando) return
+    if (!el) return
     const yy = y(p.t)
     if (yy < el.scrollTop + 20 || yy > el.scrollTop + el.clientHeight * 0.8) el.scrollTop = yy - el.clientHeight * 0.3
-  })
+  }, [p.t, p.tocando]) // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     const el = rolagem.current
     if (!el) return
