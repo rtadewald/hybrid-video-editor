@@ -1,4 +1,4 @@
-import { Fragment, memo, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { Fragment, memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import Icone from '../Icone'
 import { useApi } from '../api'
 import { tempo, type Cena, type Comentario, type Dados, type Palavra, type PalavraBruta } from '../projeto'
@@ -569,6 +569,11 @@ function RoteiroCenas(p: PropsCenas & { completo: boolean }) {
   const lista = useRef<HTMLDivElement>(null)
   const ativa = useRef<HTMLDivElement>(null)
   const porCena = useMemo(() => p.cenas.map((c) => p.palavras.filter((w) => w.ini >= c.ini - 1e-4 && w.ini < c.fim - 1e-4)), [p.cenas, p.palavras])
+  // o dividir sempre a mesma função: o do Editor nasce a cada render, e um prop novo tira o memo dos 500 blocos (tocando,
+  // a lista toda se redesenhava ~12 vezes por segundo)
+  const dividirRef = useRef(p.onDividir)
+  dividirRef.current = p.onDividir
+  const dividir = useCallback((n: number, w: string) => dividirRef.current?.(n, w), [])
   const n = p.atual?.n
   // a cena atual fica à vista (um quarto abaixo do topo), rolando suave quando a cena troca
   useEffect(() => {
@@ -583,7 +588,7 @@ function RoteiroCenas(p: PropsCenas & { completo: boolean }) {
         const at = c.n === n
         const tc = at ? p.t : p.t >= c.fim ? Infinity : -1
         return <Fragment key={c.n}>{i > 0 && chip(c)}
-          <BlocoRoteiro c={c} ws={porCena[i]} t={tc} ativa={at} completo={p.completo} nomeDisp={p.nomeDisp} onIr={p.onIr} refAtiva={at ? ativa : undefined} nome={p.nome} onDividir={p.travado ? undefined : p.onDividir} /></Fragment>
+          <BlocoRoteiro c={c} ws={porCena[i]} t={tc} ativa={at} completo={p.completo} nomeDisp={p.nomeDisp} onIr={p.onIr} refAtiva={at ? ativa : undefined} nome={p.nome} onDividir={p.travado || !p.onDividir ? undefined : dividir} /></Fragment>
       })}
     </div>
   )
