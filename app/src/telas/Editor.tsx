@@ -478,7 +478,8 @@ export default function Editor({ slug, ativo = true }: { slug?: string | null; a
       const j = lado > 0 ? i + 1 : atual && t - atual.ini > 0.4 ? i : i - 1
       const alvo = cenas[Math.max(0, Math.min(cenas.length - 1, j))]
       if (lado > 0 && j >= cenas.length) return
-      ir(alvo.ini); setTocando(true)
+      // tocando, a prévia, ao parar, devolve o relógio dela e desfaz a busca: para primeiro, e busca e toca depois
+      if (tocando) { setTocando(false); setTimeout(() => { ir(alvo.ini); setTocando(true) }, 60) } else { ir(alvo.ini); setTocando(true) }
     },
     emenda: () => {
       if (etapa !== 'pre') return
