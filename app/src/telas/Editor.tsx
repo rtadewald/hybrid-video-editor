@@ -245,6 +245,8 @@ export default function Editor({ slug, ativo = true }: { slug?: string | null; a
   const transicoes = useApi<Transicao[]>('transicoes').dados
   const paresTra = useApi<OrdemTransicoes>('transicoes/pares').dados
   const motions = useApi<BibliotecaPrevia['motions']>('motions').dados
+  // as mídias e os motions pelo código: os chips das marcas do @ nos comentários
+  const porCodigo = useMemo(() => new Map<string, Midia>([...(banco ?? []), ...((motions ?? []) as unknown as Midia[])].map((x) => [x.codigo, x])), [banco, motions])
   const sonsBib = useApi<BibliotecaPrevia['sons']>('sons').dados
   // a biblioteca da prévia num objeto estável: um objeto novo a cada render (12x/s tocando) fazia a prévia remontar o
   // projeto e reiniciar o laço de reprodução (pausa e play no ator) a cada aviso de tempo: as travadinhas
@@ -326,6 +328,7 @@ export default function Editor({ slug, ativo = true }: { slug?: string | null; a
     return () => removeEventListener('keydown', esc, true)
   }, [verAtalhos])
   const [arrobaEm, setArrobaEm] = useState<number | null>(null) // onde o @ foi digitado (o Marcar do banco aberto)
+  const arrobaEdicao = useRef<{ id: string; texto: string } | null>(null) // o @ digitado editando um comentário (o texto de então)
   const [verAplicados, setVerAplicados] = useState(false) // os já aplicados somem, como as versões do 19 fazem
   const [rascunho, setRascunho] = useState<{ chave: string; v: string } | null>(null)
   // o valor arrastado (e, solto, gravado) vale no controle e na prévia até o projeto voltar com ele: antes o controle
@@ -647,8 +650,15 @@ export default function Editor({ slug, ativo = true }: { slug?: string | null; a
   const quandoTx = (q: { geral?: boolean; t: number; fim?: number | null }) => (q.geral ? 'Geral' : q.fim != null ? `${tempo(q.t)}–${tempo(q.fim)}` : tempo(q.t))
   // o @ (no começo ou depois de um espaço) abre o Marcar do banco, como no 19: as mídias e os motions escolhidos entram no lugar dele
   const marcar = (cods: string[] | null) => {
-    const i = arrobaEm
-    setArrobaEm(null)
+    const i = arrobaEm, ed = arrobaEdicao.current
+    setArrobaEm(null); arrobaEdicao.current = null
+    if (ed && i != null) { // editando um comentário: o campo fechou (e gravou) ao abrir o seletor; grava com as marcas e reabre
+      const novo = cods?.length ? `${cods.map((c) => `@${c}`).join(' ')} ` : null
+      const v = novo ? ed.texto.slice(0, i) + novo + ed.texto.slice(i + 1) : ed.texto
+      if (novo) pj.mudarComentario(ed.id, { texto: v.trim() })
+      setEditando({ id: ed.id, texto: v })
+      return
+    }
     const el = campo.current
     if (i == null) return
     const novo = cods?.length ? `${cods.map((c) => `@${c}`).join(' ')} ` : null
@@ -656,6 +666,15 @@ export default function Editor({ slug, ativo = true }: { slug?: string | null; a
     if (novo) setTexto(v)
     setTimeout(() => { if (el) { el.focus(); const p = novo ? i + novo.length : i + 1; el.setSelectionRange(p, p) } })
   }
+  // as marcas do @ (`@BAN-111`, `@BAN-099.1`, `@MOT-07`) no texto de um comentário viram chips: a miniatura e o código
+  const comMarcas = (texto: string) => texto.split(/@((?:BAN-\d+(?:\.\d+)?)|(?:MOT-\d+))\b/).map((parte, k) => {
+    if (k % 2 === 0) return parte
+    const m = porCodigo.get(parte)
+    if (!m) return `@${parte}`
+    return parte.startsWith('MOT-')
+      ? <span key={k} className="marca-banco marca-motion" title={`${parte} · ${m.nome}`}><b>Motion</b>{parte}</span>
+      : <span key={k} className="marca-banco" title={`${parte} · ${m.nome}`}>{m.miniatura && <img src={m.miniatura} alt="" loading="lazy" />}{parte}</span>
+  })
   const buscar = (e: React.MouseEvent<HTMLDivElement>) => {
     const r = e.currentTarget.getBoundingClientRect()
     const x = ((e.clientX - r.left) / r.width) * duracao
@@ -764,13 +783,17 @@ export default function Editor({ slug, ativo = true }: { slug?: string | null; a
               {editando?.id === c.id
                 ? <textarea className="com-editar" autoFocus value={editando.texto} onClick={(e) => e.stopPropagation()}
                     onFocus={(e) => { const n = e.target.value.length; e.target.setSelectionRange(n, n) }}
-                    onChange={(e) => { setEditando({ id: c.id, texto: e.target.value }); crescer(e.target) }} ref={crescer}
+                    onChange={(e) => {
+                      const v = e.target.value, p = e.target.selectionStart
+                      setEditando({ id: c.id, texto: v }); crescer(e.target)
+                      if ((e.nativeEvent as InputEvent).data?.endsWith('@') && v[p - 1] === '@' && (p < 2 || /[\s(]/.test(v[p - 2]))) { arrobaEdicao.current = { id: c.id, texto: v }; setArrobaEm(p - 1) }
+                    }} ref={crescer}
                     onBlur={() => { if (editando.texto.trim() !== c.texto) pj.mudarComentario(c.id, { texto: editando.texto.trim() }); setEditando(null) }}
                     onKeyDown={(e) => {
                       if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); (e.target as HTMLElement).blur() }
                       if (e.key === 'Escape') { e.preventDefault(); setEditando(null) }
                     }} />
-                : c.texto && <small>{c.texto}</small>}
+                : c.texto && <small>{comMarcas(c.texto)}</small>}
               {c.anexos.length > 0 && (
                 <span className="com-anexos">
                   {c.anexos.map((a) => (
