@@ -4,6 +4,7 @@ chama é `ferramentas/cortes.py`. Só biblioteca padrão.
 
 Ficaram no 19, para a fase das saídas e dos CTAs: os finais falados (`saidas`) e as gravações extras (`fontes` extras).
 """
+from bisect import bisect_left, bisect_right
 from pathlib import Path
 
 from .base import Recusa
@@ -20,6 +21,23 @@ SILENCIO_DENTRO = 0.18
 ALCANCE = 0.25  # s: o quanto a voz pode ir além da borda que o transcritor deu para a palavra
 FIM_MAIS_JUSTO = 4  # dB: no fim, a cauda e o ar depois da palavra saem antes (o começo guarda o ataque da palavra)
 ABAIXO_DO_PICO = 26  # dB abaixo do pico da palavra: daí para baixo não é mais voz
+LONGA = 60.0  # s: nenhuma palavra nem silêncio é mais longo que isto (a busca por posição olha essa folga para trás)
+
+
+class _Ordem:
+    """A busca por posição numa lista em ordem de tempo (as palavras, os silêncios): os índices dos que podem cair entre
+    `a` e `b`, na ordem da lista. Uma VSL de 33 min tem 13 mil palavras e 800 trechos: varrer tudo a cada trecho levava
+    segundos. Fora de ordem (não acontece), devolve a lista toda, e o resultado é o mesmo de antes."""
+
+    def __init__(self, itens: list[dict]):
+        self.n = len(itens)
+        self.ini = [x['inicio'] for x in itens]
+        self.ok = all(self.ini[k] <= self.ini[k + 1] for k in range(self.n - 1))
+
+    def entre(self, a: float, b: float) -> range:
+        if not self.ok:
+            return range(self.n)
+        return range(bisect_left(self.ini, a - LONGA), bisect_right(self.ini, b))
 
 
 
@@ -87,16 +105,19 @@ def montar_clipes(palavras: list[dict], fica: list[bool], silencios: list[dict],
                   folga_inicio: float = PARAMETROS['folga_inicio'], folga_fim: float = PARAMETROS['folga_fim']) -> list[dict]:
     """Transforma as palavras mantidas em clipes da V1 (tempo do bruto). Do 18: cortes.montar_clipes, sem mudanças."""
 
+    sil = _Ordem(silencios)
+    perto = lambda a, b: [silencios[k] for k in sil.entre(a, b)]  # noqa: E731  os silêncios que podem tocar [a, b], na ordem
+
     # `lim` é a palavra removida vizinha: a borda nunca invade o áudio dela
     def inicio(t: float, lim: float) -> float:
-        c = [s for s in silencios if t - JANELA_ANTES <= s['fim'] <= t + JANELA_DEPOIS and s['inicio'] >= lim - 0.02]
+        c = [s for s in perto(t - JANELA_ANTES, t + JANELA_DEPOIS) if t - JANELA_ANTES <= s['fim'] <= t + JANELA_DEPOIS and s['inicio'] >= lim - 0.02]
         if not c:
             return max(t - folga_inicio, min(lim, t))
         s = min(c, key=lambda s: abs(s['fim'] - t))
         return max(s['fim'] - min(folga_inicio, s['dur']), s['inicio'], min(lim, t))
 
     def fim(t: float, lim: float) -> float:
-        c = [s for s in silencios if t - JANELA_DEPOIS <= s['inicio'] <= t + JANELA_ANTES and s['inicio'] <= lim + 0.02]
+        c = [s for s in perto(t - JANELA_DEPOIS, t + JANELA_ANTES) if t - JANELA_DEPOIS <= s['inicio'] <= t + JANELA_ANTES and s['inicio'] <= lim + 0.02]
         if not c:
             return min(t + folga_fim, max(lim, t), duracao)
         s = min(c, key=lambda s: abs(s['inicio'] - t))
@@ -106,7 +127,7 @@ def montar_clipes(palavras: list[dict], fica: list[bool], silencios: list[dict],
     def pausa_longa(k: int) -> bool:
         p, q = palavras[k], palavras[k + 1]
         return q['inicio'] - p['fim'] >= pausa_max or any(
-            s['dur'] >= pausa_max and s['inicio'] >= p['inicio'] and s['fim'] <= q['fim'] for s in silencios)
+            s['dur'] >= pausa_max and s['inicio'] >= p['inicio'] and s['fim'] <= q['fim'] for s in perto(p['inicio'], q['fim']))
 
     intervalos: list[list[float]] = []
     i = 0
@@ -131,7 +152,7 @@ def montar_clipes(palavras: list[dict], fica: list[bool], silencios: list[dict],
         # o contrário: o transcritor esticou a palavra da borda por cima do silêncio que vem depois dela ("chat." de 73,8 a
         # 76,6 s com a voz acabando em 74,1; PRJ-34 v2 c3, v3 c2) e o clipe levava o silêncio junto. Um silêncio de pelo
         # menos `pausa_max` dentro da palavra é sobra, não voz fraca (o "s" final ocupa bem menos): a borda vai até a voz
-        for s in silencios:
+        for s in perto(a, max(a, b, pi['fim'])):
             if pj['inicio'] + 0.08 <= s['inicio'] < b and min(s['fim'], pj['fim']) - s['inicio'] >= pausa_max:
                 b = min(b, s['inicio'] + folga_fim)
             if a < s['fim'] <= pi['fim'] - 0.08 and s['fim'] - max(s['inicio'], pi['inicio']) >= pausa_max:
@@ -143,10 +164,11 @@ def montar_clipes(palavras: list[dict], fica: list[bool], silencios: list[dict],
         i = j + 1
 
     clipes = []
+    pal = _Ordem(palavras)
     for a, b in intervalos:
         # a palavra conta se o meio dela está no clipe ou, numa palavra esticada que a borda aparou, se ela entra nele
-        dentro = [p for p, ok in zip(palavras, fica) if ok and (a <= (p['inicio'] + p['fim']) / 2 <= b
-                                                               or min(p['fim'], b) - max(p['inicio'], a) >= 0.05)]
+        dentro = [palavras[k] for k in pal.entre(a, b) if fica[k] and (a <= (palavras[k]['inicio'] + palavras[k]['fim']) / 2 <= b
+                                                                       or min(palavras[k]['fim'], b) - max(palavras[k]['inicio'], a) >= 0.05)]
         if not dentro:
             continue
         clipes.append({'id': f'c{len(clipes) + 1}', 'fonte': 'f1', 'inicio': round(a, 3), 'fim': round(b, 3),
@@ -193,32 +215,50 @@ def colar_na_voz(clipes: list[dict], palavras: list[dict], fica: list[bool], aud
     import array
     import math
     import wave
+    from operator import mul
     if not audio.exists() or pausa_max >= 99:  # 99: um vídeo que já veio editado passa como está
         return clipes
-    with wave.open(str(audio)) as w:
-        if w.getsampwidth() != 2:
-            return clipes
-        sr, canais = w.getframerate(), w.getnchannels()
-        amostras = array.array('h', w.readframes(w.getnframes()))[::canais]
+    w = wave.open(str(audio))
+    if w.getsampwidth() != 2:
+        w.close()
+        return clipes
+    sr, canais, total = w.getframerate(), w.getnchannels(), w.getnframes()
     jan = sr // 100
-    cache: dict[int, float] = {}
+    # o nível de cada janela de 10 ms, medido uma vez por arquivo e guardado (na memória e ao lado dele): a voz de uma VSL
+    # tem 600 MB e medir tudo de novo a cada corte levava ~10 s; agora só se lê o que nunca foi medido
+    cache = _niveis(audio, (total + jan - 1) // jan)
+    medidos = 0
     # as outras gravações (`extras`: o `desloca` e a voz de cada uma): cada uma no seu trecho do eixo do projeto
     outras = []
     for desloca, arq in extras or []:
         with wave.open(str(arq)) as w:
             if w.getsampwidth() == 2 and w.getframerate() == sr:
                 outras.append((round(desloca * 100), array.array('h', w.readframes(w.getnframes()))[::w.getnchannels()]))
-    fim_da_voz = max([len(amostras) / sr, *(n0 / 100 + len(x) / sr for n0, x in outras)])
+    fim_da_voz = max([total / sr, *(n0 / 100 + len(x) / sr for n0, x in outras)])
+    extra: dict[int, float] = {}
+
+    def db(bloco) -> float:
+        return 20 * math.log10(math.sqrt(sum(map(mul, bloco, bloco)) / max(len(bloco), 1)) / 32768 + 1e-9)
 
     def nivel(n: int) -> float:  # n: a janela de 10 ms
-        if n not in cache:
-            daqui, m = next(((x, n - n0) for n0, x in outras if n >= n0), (amostras, n))
-            bloco = daqui[m * jan:(m + 1) * jan]
-            cache[n] = 20 * math.log10(math.sqrt(sum(x * x for x in bloco) / max(len(bloco), 1)) / 32768 + 1e-9)
-        return cache[n]
+        nonlocal medidos
+        de_outra = outras and next(((x, n - n0) for n0, x in outras if n >= n0), None)
+        if de_outra:  # as outras gravações não se guardam (são raras)
+            if n not in extra:
+                x, m = de_outra
+                extra[n] = db(x[m * jan:(m + 1) * jan])
+            return extra[n]
+        if n < 0 or n >= len(cache):
+            return db(())
+        v = cache[n]
+        if v != v:  # NaN: nunca medida
+            w.setpos(n * jan)
+            v = cache[n] = db(array.array('h', w.readframes(min(jan, total - n * jan)))[::canais])
+            medidos += 1
+        return v
 
     # o chão da gravação: numa palavra fraca, o limiar nunca desce até o ruído (senão o "fim da voz" não chega nunca)
-    amostra = sorted(nivel(n) for n in range(0, len(amostras) // jan, 50))
+    amostra = sorted(nivel(n) for n in range(0, total // jan, 50))
     chao = (amostra[len(amostra) // 10] if amostra else -70) + 8
 
     def limiar(p: dict) -> float:
@@ -227,9 +267,10 @@ def colar_na_voz(clipes: list[dict], palavras: list[dict], fica: list[bool], aud
 
     meio = lambda p: (p['inicio'] + p['fim']) / 2  # noqa: E731
     indice = {p['id']: k for k, p in enumerate(palavras)}
+    pal = _Ordem(palavras)
     saida = []
     for c in clipes:
-        dentro = [p for p, ok in zip(palavras, fica) if ok and (c['inicio'] <= meio(p) <= c['fim'] or min(p['fim'], c['fim']) - max(p['inicio'], c['inicio']) >= 0.05)]
+        dentro = [palavras[k] for k in pal.entre(c['inicio'], c['fim']) if fica[k] and (c['inicio'] <= meio(palavras[k]) <= c['fim'] or min(palavras[k]['fim'], c['fim']) - max(palavras[k]['inicio'], c['inicio']) >= 0.05)]
         if not dentro:
             continue
         pedacos = [[c['inicio'], None, dentro[0]]]
@@ -274,7 +315,58 @@ def colar_na_voz(clipes: list[dict], palavras: list[dict], fica: list[bool], aud
             elif b - a >= 0.05:
                 saida.append({'id': f'c{len(saida) + 1}', 'fonte': c.get('fonte', 'f1'), 'inicio': round(a, 3), 'fim': round(b, 3),
                               'palavra_ini': pri['id'], 'palavra_fim': ult['id']})
+    w.close()
+    if medidos:
+        _guardar_niveis(audio, cache)
     return saida
+
+
+_NIVEIS: dict = {}
+
+
+def _arquivo_niveis(audio: Path) -> Path:
+    return audio.with_name(audio.name + '.niveis')
+
+
+def _niveis(audio: Path, n: int):
+    """Os níveis (dB) das janelas de 10 ms da voz, NaN onde nunca medidos: da memória, do arquivo `<voz>.niveis` ao lado
+    (float32; vale enquanto a voz não muda: o tamanho e a data dela vão no começo) ou novos."""
+    import array
+    import struct
+    st = audio.stat()
+    chave = (str(audio), st.st_size, st.st_mtime_ns)
+    g = _NIVEIS.get(str(audio))
+    if g and g[0] == chave and len(g[1]) == n:
+        return g[1]
+    v = None
+    arq = _arquivo_niveis(audio)
+    try:
+        dados = arq.read_bytes()
+        if dados[:16] == struct.pack('<qq', st.st_size, st.st_mtime_ns):
+            v = array.array('f')
+            v.frombytes(dados[16:])
+            if len(v) != n:
+                v = None
+    except OSError:
+        pass
+    if v is None:
+        v = array.array('f', [float('nan')]) * n
+    _NIVEIS[str(audio)] = (chave, v)
+    return v
+
+
+def _guardar_niveis(audio: Path, v) -> None:
+    import os
+    import struct
+    import tempfile
+    st = audio.stat()
+    try:
+        with tempfile.NamedTemporaryFile('wb', dir=audio.parent, suffix='.tmp', delete=False) as f:
+            f.write(struct.pack('<qq', st.st_size, st.st_mtime_ns))
+            f.write(v.tobytes())
+        os.replace(f.name, _arquivo_niveis(audio))
+    except OSError:
+        pass
 
 
 def repeticoes(palavras: list[dict], fica: list[bool], n: int = 5, janela: int = 30) -> list[str]:

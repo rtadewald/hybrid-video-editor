@@ -122,7 +122,7 @@ type PropsBruto = {
 }
 
 // a ponta de um corte sendo movida (arrasto ou setas): `t` é onde vai cair, `orig` de onde saiu
-type Ponta = { chave: string; palavra: string; lado: 'inicio' | 'fim'; t: number; orig: number; min: number; max: number; linear: boolean; corte: [number, number] }
+type Ponta = { chave: string; palavra: string; lado: 'inicio' | 'fim'; t: number; orig: number; min: number; max: number; linear: boolean; corte: [number, number]; solta?: boolean }
 
 export function LinhaBruto(p: PropsBruto) {
   const { trans, clipes, duracao } = p
@@ -263,6 +263,13 @@ export function LinhaBruto(p: PropsBruto) {
   // ↑ ↓ andam 10 ms (⇧ 1 ms, ⌥ 50 ms) e o ajuste vai ao motor ~0,35 s depois do último toque
   const [ponta, setPonta] = useState<Ponta | null>(null)
   const envio = useRef<number | undefined>(undefined)
+  // a ponta solta some quando os cortes mudam (o motor respondeu) ou, se ele recusou, em 4 s
+  useEffect(() => { setPonta((x) => (x?.solta ? null : x)) }, [p.clipes])
+  useEffect(() => {
+    if (!ponta?.solta) return
+    const k = window.setTimeout(() => setPonta(null), 4000)
+    return () => clearTimeout(k)
+  }, [ponta])
   // a ponta anda livre: passar do meio de uma palavra corta a palavra (ou, para dentro do corte, devolve); chegar a outro
   // corte junta os dois. Sem palavra atravessada, é o ajuste fino da ponta no silêncio (a borda)
   const pontasDo = (c: Corte, compacto: boolean) => [
@@ -297,8 +304,8 @@ export function LinhaBruto(p: PropsBruto) {
     }
     const soltar = () => {
       removeEventListener('pointermove', mover); removeEventListener('pointerup', soltar)
-      setPonta(null)
-      if (moveu) enviar(atual)
+      // a ponta fica onde foi solta até os cortes novos chegarem (sem voltar ao lugar antigo e pular de novo)
+      if (moveu) { setPonta({ ...atual, solta: true }); enviar(atual) } else setPonta(null)
     }
     addEventListener('pointermove', mover); addEventListener('pointerup', soltar)
   }
@@ -310,7 +317,7 @@ export function LinhaBruto(p: PropsBruto) {
     const novo = { ...base, t: Math.min(a.max, Math.max(a.min, base.t + lado * (e.altKey ? 0.05 : e.shiftKey ? 0.001 : 0.01))) }
     setPonta(novo)
     clearTimeout(envio.current)
-    envio.current = window.setTimeout(() => { setPonta(null); enviar(novo) }, 350)
+    envio.current = window.setTimeout(() => { setPonta({ ...novo, solta: true }); enviar(novo) }, 350)
   }
   // onde a ponta cai: dentro de uma palavra (o corte a atravessaria) ou entre palavras
   const ondeCai = (x: Ponta) => {
