@@ -301,3 +301,13 @@ def test_o_zoom_e_do_encaixe_e_nao_vaza_para_o_seguinte(ed, pasta):
     assert cenas(pasta)[1]['encaixe']['ajustes'] == {'cheio': False, 'zoom': 1.8, 'y': -14}
     ed('cena', '2', 'ajuste', 'cheio', 'true', autor='criador')
     assert cenas(pasta)[1]['encaixe']['ajustes'] == {'cheio': True, 'zoom': 1.1}
+
+
+def test_tirar_palavras_as_cenas_seguem_o_que_fica(ed, pasta):
+    # as cenas: w0..w2 · w3..w5 · w8..w11 (w6 e w7 já saíram nos cortes)
+    ed('cortes', 'tirar', 'w00002', 'w00003')  # a 1ª perde o fim, a 2ª o começo
+    assert [c['palavras'] for c in cenas(pasta)] == [['w00000', 'w00001'], ['w00004', 'w00005'], ['w00008', 'w00011']]
+    ed('cortes', 'manter', 'w00002', 'w00007')  # devolvidas fora de toda cena: entram na cena de antes
+    assert [c['palavras'] for c in cenas(pasta)] == [['w00000', 'w00003'], ['w00004', 'w00007'], ['w00008', 'w00011']]
+    assert 'saiu' in ed('cortes', 'tirar', 'w00004', 'w00007')  # a 2ª fica sem palavras e sai; a dividida vai junto
+    assert [c['palavras'] for c in cenas(pasta)] == [['w00000', 'w00003'], ['w00008', 'w00011']]

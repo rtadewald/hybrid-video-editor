@@ -642,7 +642,40 @@ def _cortes(p: Projeto, pasta: Path, resto: list[str]) -> str:
             ini = None
     _remontar(p, pasta, mantidas, p['cortes'].get('bordas'))
     n = b - a + 1
-    return f'{"Tiradas" if resto[0] == "tirar" else "Devolvidas"} {n} palavra(s): {" ".join(w["texto"] for w in ws[a:b + 1])[:80]}'
+    return (f'{"Tiradas" if resto[0] == "tirar" else "Devolvidas"} {n} palavra(s): {" ".join(w["texto"] for w in ws[a:b + 1])[:80]}'
+            + _cenas_seguem(p))
+
+
+def _cenas_seguem(p: Projeto) -> str:
+    """Depois de tirar ou devolver palavras, as cenas seguem o que fica: cada uma começa e acaba numa palavra mantida
+    (a primeira e a última dela que ficaram); a que perdeu todas sai (com o insert dela); e as palavras devolvidas fora de
+    toda cena entram na cena de antes (antes da primeira, na primeira). A direção e os inserts das outras ficam."""
+    cenas = p['cenas'].get('cenas') or []
+    fica = _fica(p)
+    if not cenas or not fica:
+        return ''
+    ws = p['palavras']['palavras']
+    pos = {w['id']: i for i, w in enumerate(ws)}
+    ficam, saem = [], []
+    for n, k in enumerate(cenas, 1):
+        a, b = pos[k['palavras'][0]], pos[k['palavras'][1]]
+        idx = [i for i in range(a, b + 1) if fica[i]]
+        if idx:
+            ficam.append((k, idx[0], idx[-1]))
+        else:
+            saem.append(n)
+    if not ficam:
+        return ''
+    mantidas = [i for i, ok in enumerate(fica) if ok]
+    for j, (k, a, b) in enumerate(ficam):
+        # sem buraco: a cena vai até a última palavra mantida antes da seguinte (a primeira começa na primeira mantida)
+        if j == 0:
+            a = min(a, mantidas[0])
+        prox = ficam[j + 1][1] if j + 1 < len(ficam) else len(ws)
+        b = max(i for i in mantidas if i < prox)
+        k['palavras'] = [ws[a]['id'], ws[b]['id']]
+    p['cenas']['cenas'] = [k for k, _, _ in ficam]
+    return f'\n(a{"s" if len(saem) > 1 else ""} cena{"s" if len(saem) > 1 else ""} {", ".join(map(str, saem))} ficou sem palavras e saiu; `desfazer` traz de volta)' if saem else ''
 
 
 def _remontar(p: Projeto, pasta: Path, mantidas: list, bordas: dict | None) -> None:

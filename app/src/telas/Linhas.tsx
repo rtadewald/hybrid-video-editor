@@ -115,12 +115,14 @@ type PropsBruto = {
   cortando: boolean; setCortando: (v: boolean) => void; onRoteiro: () => void
   /** Acerta à mão uma ponta de corte: o começo do clipe que começa na palavra, ou o fim do que termina nela. */
   onBorda: (palavra: string, lado: 'inicio' | 'fim', t: number) => void
+  /** Devolve ao vídeo as palavras de `ini` a `fim` (a ponta de um corte arrastada para dentro dele). */
+  onManter: (ini: string, fim: string) => void
   onAtalhos: () => void
   bordas?: Record<string, { t: number; auto: number }>
 }
 
 // a ponta de um corte sendo movida (arrasto ou setas): `t` é onde vai cair, `orig` de onde saiu
-type Ponta = { chave: string; palavra: string; lado: 'inicio' | 'fim'; t: number; orig: number; min: number; max: number; linear: boolean }
+type Ponta = { chave: string; palavra: string; lado: 'inicio' | 'fim'; t: number; orig: number; min: number; max: number; linear: boolean; corte: [number, number] }
 
 export function LinhaBruto(p: PropsBruto) {
   const { trans, clipes, duracao } = p
@@ -261,11 +263,26 @@ export function LinhaBruto(p: PropsBruto) {
   // ↑ ↓ andam 10 ms (⇧ 1 ms, ⌥ 50 ms) e o ajuste vai ao motor ~0,35 s depois do último toque
   const [ponta, setPonta] = useState<Ponta | null>(null)
   const envio = useRef<number | undefined>(undefined)
+  // a ponta anda livre: passar do meio de uma palavra corta a palavra (ou, para dentro do corte, devolve); chegar a outro
+  // corte junta os dois. Sem palavra atravessada, é o ajuste fino da ponta no silêncio (a borda)
   const pontasDo = (c: Corte, compacto: boolean) => [
-    c.antes && { chave: `${c.antes.palavra_fim}:fim`, palavra: c.antes.palavra_fim, lado: 'fim' as const, t: c.ini, min: c.antes.inicio + 0.05, max: c.fim - 0.02, linear: compacto },
-    c.depois && { chave: `${c.depois.palavra_ini}:inicio`, palavra: c.depois.palavra_ini, lado: 'inicio' as const, t: c.fim, min: c.ini + 0.02, max: c.depois.fim - 0.05, linear: compacto },
+    c.antes && { chave: `${c.antes.palavra_fim}:fim`, palavra: c.antes.palavra_fim, lado: 'fim' as const, t: c.ini, min: 0, max: c.fim, linear: compacto, corte: [c.ini, c.fim] },
+    c.depois && { chave: `${c.depois.palavra_ini}:inicio`, palavra: c.depois.palavra_ini, lado: 'inicio' as const, t: c.fim, min: c.ini, max: p.duracao, linear: compacto, corte: [c.ini, c.fim] },
   ].filter(Boolean) as Omit<Ponta, 'orig'>[]
-  const enviar = (x: Ponta) => { if (Math.abs(x.t - x.orig) > 0.0005) p.onBorda(x.palavra, x.lado, x.t) }
+  // as palavras que a ponta atravessou: as que entram no corte (o meio delas passou a estar dentro) e as que saem dele
+  const atravessadas = (x: Ponta) => {
+    const [ini, fim] = x.corte
+    const [a, b] = x.lado === 'fim' ? [x.t, fim] : [ini, x.t]
+    const dentro = (w: PalavraBruta, i: number, f: number) => { const meio = (w.inicio + w.fim) / 2; return meio > i && meio < f }
+    return { cortar: trans.filter((w) => dentro(w, a, b) && !dentro(w, ini, fim)), devolver: trans.filter((w) => dentro(w, ini, fim) && !dentro(w, a, b)) }
+  }
+  const enviar = (x: Ponta) => {
+    if (Math.abs(x.t - x.orig) <= 0.0005) return
+    const { cortar, devolver } = atravessadas(x)
+    if (cortar.length) p.onCortar(cortar[0].id, cortar[cortar.length - 1].id)
+    else if (devolver.length) p.onManter(devolver[0].id, devolver[devolver.length - 1].id)
+    else p.onBorda(x.palavra, x.lado, x.t)
+  }
   const pegar = (e: React.PointerEvent<HTMLElement>, a: Omit<Ponta, 'orig'>) => {
     e.stopPropagation(); e.preventDefault()
     const y0 = e.clientY
@@ -296,8 +313,12 @@ export function LinhaBruto(p: PropsBruto) {
     envio.current = window.setTimeout(() => { setPonta(null); enviar(novo) }, 350)
   }
   // onde a ponta cai: dentro de uma palavra (o corte a atravessaria) ou entre palavras
-  const ondeCai = (x: number) => {
-    const w = trans.find((v) => x > v.inicio + 0.002 && x < v.fim - 0.002)
+  const ondeCai = (x: Ponta) => {
+    const { cortar, devolver } = atravessadas(x)
+    const lista = (ws: PalavraBruta[]) => `${ws.length} palavra${ws.length > 1 ? 's' : ''}: “${ws.map((w) => w.texto).join(' ').slice(0, 40)}”`
+    if (cortar.length) return { texto: `corta ${lista(cortar)}`, aviso: false }
+    if (devolver.length) return { texto: `devolve ${lista(devolver)}`, aviso: false }
+    const w = trans.find((v) => x.t > v.inicio + 0.002 && x.t < v.fim - 0.002)
     return w ? { texto: `dentro de “${w.texto}”`, aviso: true } : { texto: 'entre palavras', aviso: false }
   }
   const bordas = p.bordas ?? {}
@@ -403,7 +424,7 @@ export function LinhaBruto(p: PropsBruto) {
               })
             })}
             {ponta && (() => {
-              const onde = ondeCai(ponta.t)
+              const onde = ondeCai(ponta)
               const y = ponta.linear ? m.y(ponta.orig) + (ponta.t - ponta.orig) * px + (ponta.lado === 'inicio' ? ALT_COMPACTO : 0) : m.y(ponta.t)
               return <>
                 <div className="lv-ponta-orig" style={{ top: ponta.linear ? m.y(ponta.orig) + (ponta.lado === 'inicio' ? ALT_COMPACTO : 0) : m.y(ponta.orig) }} />

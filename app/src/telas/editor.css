@@ -143,7 +143,10 @@ blockquote.fala{font-size:13px;line-height:1.55;color:#3b3b3e;padding-left:12px;
 .lv-sel-faixa{position:absolute;left:0;right:0;z-index:3;background:rgba(240,83,28,.12);border-block:1.5px solid var(--acento);pointer-events:none}
 .lv-sel-faixa span{position:absolute;right:8px;top:4px;font-size:11px;color:var(--acento);font-weight:500}
 /* as alças nas pontas dos cortes (arrastar ou ↑ ↓): a do ajuste à mão fica amarela; a linha da ponta movida mostra o tempo */
-.lv-alca{position:absolute;left:0;width:96px;height:12px;margin-top:-6px;z-index:5;display:flex;align-items:center;justify-content:center;cursor:row-resize;touch-action:none;outline:none}
+.lv-alca{position:absolute;left:0;right:0;height:12px;margin-top:-6px;z-index:5;display:flex;align-items:center;padding-left:26px;cursor:row-resize;touch-action:none;outline:none}
+/* a alça pega a largura toda da borda do corte; passando o mouse, a borda acende de ponta a ponta */
+.lv-alca::after{content:"";position:absolute;left:0;right:0;top:50%;border-top:1.5px solid transparent;transition:border-color .12s}
+.lv-alca:hover::after,.lv-alca:focus::after{border-color:#e8b100}
 .lv-alca i{width:44px;height:4px;border-radius:2px;background:rgba(240,83,28,.55);transition:background .12s}
 .lv-alca:hover i,.lv-alca:focus-visible i,.lv-alca:focus i{background:#e8b100}
 .lv-alca.mao i{background:#e8b100}

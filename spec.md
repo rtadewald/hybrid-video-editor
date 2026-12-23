@@ -176,7 +176,9 @@ Calibragem · Lixeira.**
   hachurados, de cima para baixo; zoom; "Cortar trecho" arrastando na onda; ✕ devolve um corte; o Roteiro com o que
   saiu riscado; as **alças** nas pontas de cada corte, como no 18: arrastar move a ponta, focada ↑/↓ andam 10 ms, ⇧ 1 ms,
   ⌥ 50 ms; a ponta acertada à mão vai para `cortes.json` `bordas` e vale por cima da automática enquanto a palavra for
-  ponta de um trecho, `ed cortes borda <palavra> inicio|fim <s|->`); no meio o vídeo e o **detalhe** da palavra ou do
+  ponta de um trecho, `ed cortes borda <palavra> inicio|fim <s|->`. A alça pega a borda toda e anda livre: passar do
+  meio de uma palavra corta a palavra (para dentro do corte, devolve), e chegar a outro corte junta os dois; as cenas
+  seguem o que fica: começam e acabam numa palavra mantida, a que perde todas sai e as devolvidas entram na de antes); no meio o vídeo e o **detalhe** da palavra ou do
   corte em ms (ouvir, ouvir a emenda, tirar, devolver; a ponta ajustada à mão, com o automático e Restaurar);
   à direita **velocidade**, **look** (LUT, intensidade, vinheta) e **enquadramento** (só quando o bruto vem deitado);
 - ✅ **Direção**, sem linha do tempo: à esquerda a **linha vertical das cenas** (a fala, os blocos na cor da disposição,

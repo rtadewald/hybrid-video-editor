@@ -934,7 +934,7 @@ export default function Editor({ slug, ativo = true }: { slug?: string | null; a
           onSel={setSel} onIr={irE} onCortar={(a, b) => { cmd(['cortes', 'tirar', a, b]); setCortando(false) }} onDevolver={devolver}
           cortando={cortando} setCortando={setCortando} onRoteiro={() => setRoteiro(true)}
           bordas={(d.cortes as { bordas?: Record<string, { t: number; auto: number }> }).bordas} onAtalhos={() => setVerAtalhos(true)}
-          onBorda={(w, lado, s) => cmd(['cortes', 'borda', w, lado, s.toFixed(3)])} />
+          onBorda={(w, lado, s) => cmd(['cortes', 'borda', w, lado, s.toFixed(3)])} onManter={(a, b) => cmd(['cortes', 'manter', a, b])} />
         {janelaAtalhos}
         <div className="centro">
           {video}
