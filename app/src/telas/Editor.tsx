@@ -41,11 +41,11 @@ const BASE = [['Espaço', 'tocar'], ['C', 'comentar / geral'], ['I O', 'trecho']
 const ATALHOS: Record<Etapa, string[][]> = {
   pre: [['Espaço', 'tocar'], ['↑ ↓', 'palavra'], ['⇧ ↑ ↓', 'frase'], ['← →', '0,5 s'], ['⇧ ← →', '5 s'], ['⌥ ← →', '10 ms'], ['E', 'ouvir a emenda'],
     ['arrastar a alça', 'mover a ponta do corte'], ['↑ ↓ na alça', '10 ms'], ['⇧ ↑ ↓ na alça', '1 ms'], ['⌥ ↑ ↓ na alça', '50 ms'], ['Esc', 'sair do corte'], ['⌘ roda', 'zoom']],
-  direcao: [...BASE, ['← →', 'quadro'], ['⇧ ← →', 'cena'], ['S', 'dividir'], ['⌫', 'juntar'], ['R', 'repetir a cena']],
-  inserts: [...BASE, ['← →', 'quadro'], ['⇧ ← →', 'cena'], ['R', 'repetir a cena']],
+  direcao: [...BASE, ['← →', 'quadro'], ['⇧ ← →', 'cena'], ['S', 'dividir'], ['⌫', 'juntar'], ['R', 'começo da cena / anterior'], ['T', 'próxima cena']],
+  inserts: [...BASE, ['← →', 'quadro'], ['⇧ ← →', 'cena'], ['R', 'começo da cena / anterior'], ['T', 'próxima cena']],
   transicoes: [...BASE, ['← →', 'quadro'], ['⇧ ← →', 'corte'], ['R', 'ver o corte']],
-  audio: [...BASE, ['← →', 'quadro'], ['⇧ ← →', 'cena'], ['R', 'repetir a cena']],
-  legenda: [...BASE, ['← →', 'quadro'], ['⇧ ← →', 'cena'], ['R', 'repetir a cena']],
+  audio: [...BASE, ['← →', 'quadro'], ['⇧ ← →', 'cena'], ['R', 'começo da cena / anterior'], ['T', 'próxima cena']],
+  legenda: [...BASE, ['← →', 'quadro'], ['⇧ ← →', 'cena'], ['R', 'começo da cena / anterior'], ['T', 'próxima cena']],
 }
 const DIAGRAMA: Record<string, string> = {
   'full-ator': 'dfull', 'dividida-50-50': 'd5050', 'dividida-70-30': 'd7030', caixa: 'dcaixa', canto: 'dcanto',
@@ -470,6 +470,16 @@ export default function Editor({ slug, ativo = true }: { slug?: string | null; a
       if (!atual) return
       tocarTrecho(atual.ini, atual.fim - 0.03)
     },
+    // R: volta ao começo da cena; se já está nele, à cena anterior. T: a próxima. Tocam a partir dali.
+    cena: (lado = 1) => {
+      if (etapa === 'pre' || !cenas.length) return
+      if (etapa === 'transicoes' && lado < 0) { vivo.current.repetir(); return }
+      const i = atual ? cenas.indexOf(atual) : -1
+      const j = lado > 0 ? i + 1 : atual && t - atual.ini > 0.4 ? i : i - 1
+      const alvo = cenas[Math.max(0, Math.min(cenas.length - 1, j))]
+      if (lado > 0 && j >= cenas.length) return
+      ir(alvo.ini); setTocando(true)
+    },
     emenda: () => {
       if (etapa !== 'pre') return
       const tb = mapa.noBruto(t)
@@ -523,7 +533,8 @@ export default function Editor({ slug, ativo = true }: { slug?: string | null; a
         ArrowRight: () => vivo.current.passo(1, e.shiftKey),
         ArrowDown: () => vivo.current.palavra(1, e.shiftKey),
         ArrowUp: () => vivo.current.palavra(-1, e.shiftKey),
-        r: () => vivo.current.repetir(),
+        r: () => vivo.current.cena(-1),
+        t: () => vivo.current.cena(1),
         e: () => vivo.current.emenda(),
         s: () => vivo.current.dividir(),
         Delete: () => vivo.current.juntar(),
