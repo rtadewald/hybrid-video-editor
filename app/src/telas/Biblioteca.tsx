@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState, type ReactNode, type CSSPropertie
 import Icone from '../Icone'
 import type { Estado } from '../api'
 import './bibliotecas.css'
-import Trechos from './Trechos'
+import Trechos, { type UsarTrechos } from './Trechos'
 
 // A casca das telas de biblioteca: em cima, as abas de dentro da página (os filtros) e, à direita delas, a busca; embaixo,
 // o conteúdo e, quando a tela tem, o detalhe do que se escolheu à direita. Sem título: a lateral já diz onde se está.
@@ -229,7 +229,7 @@ function VideoNoTrecho({ url, poster, base, total, uso }: { url: string; poster?
 
 // `onTrechos`: no Banco, um vídeo original abre com os trechos dele para ver e marcar (Trechos.tsx); salvar chama
 // `onTrechos` (a página relê o banco). Um trecho aberto mostra o vídeo pai com o intervalo dele marcado na faixa.
-export function DetalheMidia({ m, todas, onFechar, onTag, acao, uso, onTrechos }: { m: MidiaBanco; todas: MidiaBanco[]; onFechar: () => void; onTag?: (t: string) => void; acao?: ReactNode; uso?: UsoNaCena; onTrechos?: () => void }) {
+export function DetalheMidia({ m, todas, onFechar, onTag, acao, uso, onTrechos, usar }: { m: MidiaBanco; todas: MidiaBanco[]; onFechar: () => void; onTag?: (t: string) => void; acao?: ReactNode; uso?: UsoNaCena; onTrechos?: () => void; usar?: UsarTrechos }) {
   const pai = m.pai ? todas.find((x) => x.id === m.pai) : null
   const trechos = m.id ? todas.filter((x) => x.pai === m.id).length : 0
   const usos = m.usado_em ?? []
@@ -247,7 +247,7 @@ export function DetalheMidia({ m, todas, onFechar, onTag, acao, uso, onTrechos }
     <Modal onFechar={onFechar} midia={ehVideo(url) && uso
       ? <VideoNoTrecho url={url!} poster={m.miniatura ?? undefined} base={fragmento(url)} total={m.duracao ?? 0} uso={uso} />
       : onTrechos && !m.pai && ((m.tipo === 'video' && ehVideo(url)) || (m.tipo === 'imagem' && !!url))
-      ? <Trechos key={m.codigo} m={m} todas={todas} onSalvo={onTrechos} />
+      ? <Trechos key={m.codigo} m={m} todas={todas} onSalvo={onTrechos} usar={usar} />
       : pai && ehVideo(pai.url) && /#t=[\d.]+,[\d.]+/.test(url ?? '')
       ? <VideoNoTrecho key={m.codigo} url={pai.url!} poster={m.miniatura ?? undefined} base={0} total={pai.duracao ?? 0}
           uso={{ de: fragmento(url), ate: Number(/#t=[\d.]+,([\d.]+)/.exec(url!)![1]), titulo: 'Este trecho' }} />

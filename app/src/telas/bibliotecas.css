@@ -327,6 +327,7 @@ body > .modal-fundo{--vh:1vh;--vw:1vw}
 .tr-lista{display:flex;flex-direction:column;gap:4px;max-height:150px;overflow:auto;padding:4px 16px}
 .tr-item{display:flex;align-items:center;gap:8px;padding:4px 8px;border-radius:8px;background:rgba(255,255,255,.06);font-size:12px;cursor:pointer}
 .tr-item.sel{background:rgba(240,83,28,.25)}
+.tr-usar{width:15px;height:15px;flex:none;accent-color:var(--acento);cursor:pointer}
 .tr-item b{width:16px;text-align:center;font-weight:600}
 .tr-item input{flex:1;min-width:0;background:transparent;border:0;color:#fff;font:inherit;padding:2px 0}
 .tr-item small{color:rgba(255,255,255,.5);white-space:nowrap;font-variant-numeric:tabular-nums}
