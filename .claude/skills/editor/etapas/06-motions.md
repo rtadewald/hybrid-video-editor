@@ -39,6 +39,11 @@ request, the format and stage, the duration, the speech, and the rules below) wh
   EffectComposer with a `samples: 4` render target, pixel ratio `MOTION.pr || Math.min(2, devicePixelRatio)`); 2D only
   for the window of a real app, which copies the real app (fonts, colors, the whole window).
 - Each element enters on the word that names it; something is on screen on the 1st frame.
+- A 2D diagram on the `chuva` background (cards, links, a flow) speaks the language of MOT-80 `wp-visita` and MOT-67
+  `codigo-jaula`: read both before writing one. Glass cards (`#ffffff0d`, a 1.5 px `#ffffff1f` border, a 12 px blur),
+  the chuva visible through them (never a dark fill); Inter **400**, white at ~90%, labels of 32–36 px on the 1080
+  stage, short words only; thin white links (`#ffffff8c`, 3 px) with a white light that runs along them; the highlight
+  is a white ring, and at most one accent color. Bold big type, colored pills and blue/orange halos read as AI slop.
 - Sounds only from `biblioteca/sons/catalogo.json`, each one on a visible movement (`motion.som(m, t)` puts the peak at t).
 - From a reference (`REF-…·pN` or "como este"): resolve it (`ed codigo`), extract and look at its frames
   (`biblioteca/exemplos/<id>/proxy.mp4` at `ini`–`fim`) and copy the rhythm, switch, size and curve; never from memory.

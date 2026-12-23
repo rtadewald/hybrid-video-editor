@@ -351,7 +351,9 @@ export function motionNoLugar(p: { chave: string; doc: string | null; formato: F
         tag: 'iframe',
         classe: 'absolute top-0 left-0 origin-top-left border-0',
         atributos: { title: 'motion' },
-        estilo: { width: `${palco.w}px`, height: `${palco.h}px`, transform: transformacao },
+        // color-scheme claro como o da página do motion: no tema escuro, um iframe de esquema diferente do da página ganha
+        // um fundo branco opaco por cima da chuva
+        estilo: { width: `${palco.w}px`, height: `${palco.h}px`, transform: transformacao, colorScheme: 'light' },
         criar: (el) => {
           const f = el as HTMLIFrameElement
           f.dataset.pronto = '0'
