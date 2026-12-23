@@ -139,6 +139,9 @@ def test_dividir_e_juntar(ed, pasta):
     assert ed('cena', '3', 'dividir', 'w00010').count('\n') == 1
     assert [c['palavras'] for c in cenas(pasta)] == [['w00000', 'w00002'], ['w00003', 'w00005'], ['w00008', 'w00009'], ['w00010', 'w00011']]
     ed('cena', '3', 'juntar')
+    ed('cena', '2', 'dividir', 'w00004')  # a de depois nasce na mesma disposição, sem o que aparece
+    assert [(c['disposicao'], c['aparece']) for c in cenas(pasta)][1:3] == [('dividida-70-30', 'o agente abre o Mail'), ('dividida-70-30', '')]
+    ed('cena', '2', 'juntar')
     assert [c['palavras'] for c in cenas(pasta)][2:] == [['w00008', 'w00011']]
     with pytest.raises(Recusa, match='dentro da cena'):
         ed('cena', '3', 'dividir', 'w00002')

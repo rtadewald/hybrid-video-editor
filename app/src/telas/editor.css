@@ -314,3 +314,5 @@ blockquote.fala{font-size:13px;line-height:1.55;color:#3b3b3e;padding-left:12px;
 .marca-banco img{width:34px;height:20px;object-fit:cover;border-radius:4px}
 .marca-motion{padding-left:7px}
 .marca-motion b{font-size:9.5px;font-weight:600;text-transform:uppercase;letter-spacing:.06em;opacity:.6}
+/* a palavra que o botão direito corta: a marca do corte antes dela, no hover */
+.rd-fala span.cortavel:hover{box-shadow:inset 2px 0 0 var(--acento)}

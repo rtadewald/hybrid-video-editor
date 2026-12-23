@@ -183,7 +183,8 @@ Calibragem · Lixeira.**
   à direita **velocidade**, **look** (LUT, intensidade, vinheta) e **enquadramento** (só quando o bruto vem deitado);
 - ✅ **Direção**, sem linha do tempo: à esquerda a **linha vertical das cenas** (a fala, os blocos na cor da disposição,
   a troca entre cenas arrastável até o começo de uma palavra); no meio o vídeo; à direita a cena (a fala, disposição,
-  insert, o que aparece, dividir, juntar) e os Comentários;
+  insert, o que aparece, dividir, juntar) e os Comentários; o botão direito numa palavra da lista corta a cena antes
+  dela (a de depois nasce na mesma disposição, sem a mídia; vale também para o S e o Dividir);
 - ✅ **Inserts** (desenho de Rodrigo): o vídeo à esquerda e o **painel da cena** em três colunas: **Opções** (as
   miniaturas), **Encaixe** (disposição e preset em pílulas, posição e tamanho do ator) e **Comentários**;
 - ✅ **Transições**: as entradas da cena (os cartões com o vídeo de cada uma, o escolhido com o anel verde; R mostra o

@@ -1010,7 +1010,7 @@ export default function Editor({ slug, ativo = true }: { slug?: string | null; a
       {topo}
       <LinhaCenas cenas={cenas} palavras={d.palavras} comentarios={coms} duracao={duracao} t={t} tocando={tocando} atual={atual}
         nomeDisp={nomeDisp} travado={travado} onIr={irE}
-        onInicio={(n, w) => cmd(['cena', n, 'inicio', w])} />
+        onInicio={(n, w) => cmd(['cena', n, 'inicio', w])} onDividir={(n, w) => cmd(['cena', n, 'dividir', w])} />
       <div className="centro">{video}</div>
       <aside className="painel lado" data-surge>
         {atual ? <>

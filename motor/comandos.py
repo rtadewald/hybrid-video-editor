@@ -38,7 +38,7 @@ ed <slug> cena N pedido "<texto>"|-         o Personalizado: o criador explica o
 ed <slug> pedidos [feito N]                os pedidos abertos (feito N: o da cena N foi atendido)
 ed <slug> cena N palavras <ini> <fim>      estica ou encolhe a cena
 ed <slug> cena N inicio <palavra>          move a troca com a cena anterior: a cena passa a começar nesta palavra
-ed <slug> cena N dividir <palavra>         a cena acaba antes da palavra; nasce outra (full-ator) a partir dela
+ed <slug> cena N dividir <palavra>         a cena acaba antes da palavra; nasce outra, na mesma disposição, a partir dela
 ed <slug> cena N juntar                    junta com a cena seguinte
 ed <slug> cena N ajuste <chave> <valor|->  ajuste fino do encaixe (só --autor criador)
 ed <slug> legenda <palavra> "<texto>"|-    troca o texto de uma palavra na legenda
@@ -486,7 +486,8 @@ def _cmd_cena_corpo(p: Projeto, n: int, cena: dict, cmd: str, resto: list[str], 
         while fica and not fica[k] and k > ws.index(ini):  # a cena acaba numa palavra que ficou
             k -= 1
         cena['palavras'] = [ini, ws[k]]
-        cenas.insert(n, cena_nova(resto[0], fim, autor=autor))
+        # a de depois nasce na disposição que está na tela (a da opção escolhida), sem a mídia: o resto da direção é dela
+        cenas.insert(n, cena_nova(resto[0], fim, efetiva(cena)['disposicao'], autor=autor))
         nota = '\n' + linha_da_cena(p, n + 1)
     elif cmd == 'juntar':
         if n == len(cenas):

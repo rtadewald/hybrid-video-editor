@@ -503,6 +503,8 @@ type PropsCenas = {
   cenas: Cena[]; palavras: Palavra[]; comentarios: Comentario[]; duracao: number; t: number; tocando: boolean; atual?: Cena
   nomeDisp: (id: string) => string; travado: boolean
   onIr: (t: number) => void; onInicio: (n: number, palavra: string) => void
+  /** Corta a cena `n` antes da palavra (o botão direito numa palavra da Direção): a de depois nasce na mesma disposição. */
+  onDividir?: (n: number, palavra: string) => void
   /** O nome de um código (mídia, motion, preset, transição, som), para o modo Completo. */
   nome?: (codigo: string) => string | undefined
 }
@@ -511,9 +513,10 @@ type PropsCenas = {
 // (o tempo é o começo da fala no vídeo cortado). No modo Completo, dentro dos colchetes entram também a mídia (ou o
 // motion), o preset, a transição de entrada e os sons. Enquanto toca, a palavra que o ator diz marca-se uma a uma; só o
 // bloco da cena atual recebe o tempo (os outros ficam parados).
-const BlocoRoteiro = memo(function BlocoRoteiro({ c, ws, t, ativa, completo, nomeDisp, onIr, refAtiva, nome }: {
+const BlocoRoteiro = memo(function BlocoRoteiro({ c, ws, t, ativa, completo, nomeDisp, onIr, refAtiva, nome, onDividir }: {
   c: Cena; ws: Palavra[]; t: number; ativa: boolean; completo: boolean; nomeDisp: (id: string) => string
   onIr: (t: number) => void; refAtiva?: React.Ref<HTMLDivElement>; nome?: (codigo: string) => string | undefined
+  onDividir?: (n: number, palavra: string) => void
 }) {
   const ef = c.efetiva ?? c
   const op = c.opcoes?.[c.escolhida ?? 0]
@@ -540,8 +543,10 @@ const BlocoRoteiro = memo(function BlocoRoteiro({ c, ws, t, ativa, completo, nom
         {c.autor === 'criador' && <i className="sua" title="Mudada por você" />}
       </p>
       <p className="rd-fala"><span className="rd-tempo">{(ws[0]?.ini ?? c.ini).toFixed(1)}s:</span> “{ws.map((w, i) => (
-        <Fragment key={w.id}>{i > 0 && ' '}<span className={t >= w.ini && t < w.fim ? 'agora' : t >= w.fim ? 'dita' : ''}
-          onClick={(e) => { e.stopPropagation(); onIr(w.ini + 0.001) }}>{w.texto}</span></Fragment>
+        <Fragment key={w.id}>{i > 0 && ' '}<span className={`${t >= w.ini && t < w.fim ? 'agora' : t >= w.fim ? 'dita' : ''}${onDividir && i > 0 ? ' cortavel' : ''}`}
+          title={onDividir && i > 0 ? `Botão direito: cortar a cena antes de “${w.texto}”` : undefined}
+          onClick={(e) => { e.stopPropagation(); onIr(w.ini + 0.001) }}
+          onContextMenu={onDividir && i > 0 ? (e) => { e.preventDefault(); e.stopPropagation(); onDividir(c.n, w.id) } : undefined}>{w.texto}</span></Fragment>
       ))}”</p>
     </div>
   )
@@ -578,7 +583,7 @@ function RoteiroCenas(p: PropsCenas & { completo: boolean }) {
         const at = c.n === n
         const tc = at ? p.t : p.t >= c.fim ? Infinity : -1
         return <Fragment key={c.n}>{i > 0 && chip(c)}
-          <BlocoRoteiro c={c} ws={porCena[i]} t={tc} ativa={at} completo={p.completo} nomeDisp={p.nomeDisp} onIr={p.onIr} refAtiva={at ? ativa : undefined} nome={p.nome} /></Fragment>
+          <BlocoRoteiro c={c} ws={porCena[i]} t={tc} ativa={at} completo={p.completo} nomeDisp={p.nomeDisp} onIr={p.onIr} refAtiva={at ? ativa : undefined} nome={p.nome} onDividir={p.travado ? undefined : p.onDividir} /></Fragment>
       })}
     </div>
   )
