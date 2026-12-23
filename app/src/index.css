@@ -621,7 +621,7 @@ button.link{font-size:inherit;color:var(--acento);text-decoration:underline;text
 /* as três faixas da cena: o cabeçalho (a cena e a direção dela), o meio (a mídia | o encaixe | o caso), o pé (os sons do
    preset, só quando há: a transição de entrada é da etapa Transições) */
 .cena-grade{flex:1;min-height:0;display:grid;grid-template-columns:minmax(240px,.75fr) minmax(0,1.9fr);grid-template-rows:auto auto minmax(0,1fr) auto;grid-template-areas:"cab cab" "encaixe midia" "encaixe caso" "pe pe";column-gap:22px;row-gap:18px}
-.cena-grade.caso-ator{grid-template-columns:minmax(240px,.75fr) minmax(0,1.9fr);grid-template-areas:"cab cab" "encaixe caso" "pe pe"}
+.cena-grade.caso-ator{grid-template-columns:minmax(240px,.75fr) minmax(0,1.9fr);grid-template-rows:auto minmax(0,1fr) auto;grid-template-areas:"cab cab" "encaixe caso" "pe pe"}
 .cg-cab{grid-area:cab;display:flex;align-items:center;gap:16px;min-width:0}
 .cg-cab .setas{display:flex;gap:6px}
 .cg-cab .setas button{width:28px;height:28px;border-radius:14px;display:grid;place-items:center;color:var(--cinza);background:var(--linha);transition:background .2s,color .2s}
