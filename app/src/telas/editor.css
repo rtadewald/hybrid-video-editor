@@ -295,3 +295,14 @@ blockquote.fala{font-size:13px;line-height:1.55;color:#3b3b3e;padding-left:12px;
 .vel-opcoes button.ativa{background:var(--acento);color:#fff}
 .vel-ciclo.aberta{background:rgba(255,255,255,.22)}
 .faixa.dupla,.rotulos>.dupla{grid-row:span 2}
+
+/* o tempo de cada mídia: uma faixa com uma parte por mídia e as divisas arrastáveis */
+.proporcoes{display:grid;grid-template-columns:132px 1fr;align-items:center;gap:8px;margin-top:8px}
+.proporcoes .rotulo{font-size:11.5px;color:var(--cinza);margin:0}
+.prop-linha{display:flex;align-items:center;gap:6px}
+.prop-faixa{position:relative;flex:1;height:30px;border-radius:8px;background:var(--linha);overflow:hidden;touch-action:none}
+.prop-parte{position:absolute;top:0;bottom:0;display:flex;align-items:center;justify-content:center;overflow:hidden;border-right:1px solid rgba(255,255,255,.5)}
+.prop-parte img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:.7;filter:brightness(.7);pointer-events:none}
+.prop-parte span{position:relative;font-size:11px;font-weight:600;color:#fff;white-space:nowrap;text-shadow:0 1px 3px rgba(0,0,0,.75)}
+.prop-divisa{position:absolute;left:-5px;top:0;bottom:0;width:10px;cursor:ew-resize;z-index:2}
+.prop-divisa::after{content:'';position:absolute;left:3px;top:6px;bottom:6px;width:4px;border-radius:2px;background:var(--acento)}

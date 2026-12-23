@@ -274,3 +274,37 @@ export const noFormato = (p: Preset, formato: string, n?: number): Preset & { ad
   const q = r === p.receita ? p : { ...p, receita: r }
   return q.formato === formato || (formato !== 'vertical' && formato !== 'dividida') ? q : { ...q, receita: paraFormato(q.receita, formato), adaptado: true }
 }
+
+/** As fronteiras entre as mídias de uma receita já posta nas mídias: a fração do insert em que cada mídia (da 2ª em
+ *  diante) entra, com 0 e 1 nas pontas. Sem uma ordem crescente (cards que não seguem as mídias), null. */
+export function fronteiras(r: Receita, n: number): number[] | null {
+  if (n < 2) return null
+  const b = [0]
+  for (let k = 1; k < n; k++) {
+    const ini = r.cards.filter((c, j) => (c.midia ?? j) === k).map((c) => c.inicio_frac)
+    if (!ini.length) return null
+    b.push(Math.min(...ini))
+  }
+  b.push(1)
+  return b.every((v, k) => k === 0 || v > b[k - 1]) ? b : null
+}
+
+/** A receita com o tempo de cada mídia na proporção escolhida na cena (`ajustes.tempos`, uma parte por mídia, somando 1):
+ *  os tempos dos cards se esticam entre as fronteiras de antes e as novas (o que entrava no meio da parte da mídia 2 entra
+ *  no meio da parte nova dela). Sem `tempos` (ou num número de mídias diferente), a receita como está. */
+export function comTempos(r: Receita, tempos?: unknown): Receita {
+  if (!Array.isArray(tempos) || tempos.length < 2 || tempos.some((t) => typeof t !== 'number' || !(t > 0))) return r
+  const n = tempos.length
+  const de = fronteiras(r, n)
+  if (!de) return r
+  const soma = (tempos as number[]).reduce((a, b) => a + b, 0)
+  const para = [0]
+  for (const t of tempos as number[]) para.push(para[para.length - 1] + t / soma)
+  para[n] = 1
+  const w = (t: number) => {
+    const k = Math.max(0, Math.min(n - 1, de.findIndex((v, j) => j > 0 && t <= v) - 1))
+    const f = de[k + 1] > de[k] ? (t - de[k]) / (de[k + 1] - de[k]) : 0
+    return para[k] + Math.max(0, Math.min(1, f)) * (para[k + 1] - para[k])
+  }
+  return { ...r, cards: r.cards.map((c) => ({ ...c, inicio_frac: w(c.inicio_frac), ...(c.fim_frac != null ? { fim_frac: w(c.fim_frac) } : {}) })) }
+}

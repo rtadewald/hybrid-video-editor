@@ -1414,6 +1414,8 @@ export default function Editor({ slug, ativo = true }: { slug?: string | null; a
           </div>
           <div className="cg-insert">
             {caso === 'midia' && faixaPresets}
+            {caso === 'midia' && midsE.length > 1 && <Proporcoes key={`${atual.n}-${midsE.length}`} midias={midsE} valores={aj.tempos} dur={atual.fim - atual.ini} travado={travado}
+              onMudar={(v) => cmd(['cena', atual.n, 'ajuste', 'tempos', v ? JSON.stringify(v) : '-'])} />}
             {caso === 'motion' && blocoMotion}
             {caso === 'vazio' && blocoVazio}
             {caso === 'ator' && porInsert}
@@ -1822,5 +1824,58 @@ function CampoBusca({ valor, onValor, placeholder, onEnter }: { valor: string; o
       spellCheck={false} data-vazio={valor ? undefined : ''} data-placeholder={placeholder}
       onInput={(e) => onValor((e.currentTarget.textContent ?? '').replace(/\n/g, ' '))}
       onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); onEnter?.() } }} />
+  )
+}
+
+/** O tempo de cada mídia na cena (`ajustes.tempos`): uma faixa com uma parte por mídia, na ordem, e as divisas
+ *  arrastáveis (cada parte fica com ao menos 10%). Sem escolha, partes iguais. Solta = grava; ↺ volta às partes iguais. */
+function Proporcoes(p: { midias: { codigo: string; miniatura?: string | null }[]; valores: unknown; dur: number; travado: boolean; onMudar: (v: number[] | null) => void }) {
+  const n = p.midias.length
+  const salvo = Array.isArray(p.valores) && p.valores.length === n && p.valores.every((v) => typeof v === 'number' && v > 0) ? (p.valores as number[]) : null
+  const base = salvo ? salvo.map((v) => v / salvo.reduce((a, b) => a + b, 0)) : Array(n).fill(1 / n)
+  const [vivo, setVivo] = useState<number[] | null>(null)
+  const partes = vivo ?? base
+  const faixa = useRef<HTMLDivElement>(null)
+  const pegar = (k: number) => (e: React.PointerEvent) => {
+    if (p.travado || !faixa.current) return
+    e.preventDefault()
+    const r = faixa.current.getBoundingClientRect()
+    const ini = partes.slice()
+    let atual = ini
+    const antes = ini.slice(0, k).reduce((a, b) => a + b, 0) // onde começa a parte k-1… a divisa fica entre k-1 e k
+    const par = ini[k - 1] + ini[k]
+    const mover = (ev: PointerEvent) => {
+      const x = Math.min(Math.max((ev.clientX - r.left) / r.width, 0), 1)
+      const esq = Math.min(Math.max(x - (antes - ini[k - 1]), 0.1), par - 0.1)
+      atual = ini.map((v, j) => (j === k - 1 ? esq : j === k ? par - esq : v))
+      setVivo(atual)
+    }
+    const soltar = () => {
+      removeEventListener('pointermove', mover); removeEventListener('pointerup', soltar)
+      const r3 = atual.map((v) => Math.round(v * 1000) / 1000)
+      if (r3.some((v, j) => Math.abs(v - base[j]) > 0.004)) p.onMudar(r3.every((v) => Math.abs(v - 1 / n) < 0.006) ? null : r3)
+      setTimeout(() => setVivo(null), 600)
+    }
+    addEventListener('pointermove', mover); addEventListener('pointerup', soltar)
+  }
+  let acc = 0
+  return (
+    <div className="bloco proporcoes">
+      <label className="rotulo">Tempo de cada mídia</label>
+      <div className="prop-linha">
+        <div className="prop-faixa" ref={faixa}>
+          {partes.map((v, k) => {
+            const esq = acc
+            acc += v
+            return <div key={k} className="prop-parte" style={{ left: `${esq * 100}%`, width: `${v * 100}%` }} title={p.midias[k].codigo}>
+              {p.midias[k].miniatura && <img src={p.midias[k].miniatura!} alt="" />}
+              <span>{Math.round(v * 100)}% · {(v * p.dur).toFixed(1)}s</span>
+              {k > 0 && <i className="prop-divisa" onPointerDown={pegar(k)} />}
+            </div>
+          })}
+        </div>
+        {salvo && <button className="zerar" disabled={p.travado} title="Partes iguais" onClick={() => p.onMudar(null)}><Icone nome="desfazer" /></button>}
+      </div>
+    </div>
   )
 }

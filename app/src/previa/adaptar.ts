@@ -8,7 +8,7 @@ import type { AjusteAtor, ModoAtor } from './ator'
 import type { Divisao } from './divisao'
 import type { AjusteEncaixe, FormatoMotion, MidiaPrevia } from './desenho'
 import type { Fala } from './motions'
-import { noFormato, type Receita } from './presets'
+import { comTempos, noFormato, type Receita } from './presets'
 import { divisaoPelaMidia, formaDoPreset, RECEITA_CARD, receitaParaInsert, type Forma } from './divisao'
 import { eventoNoTempo, eventosDaReceita, INTENSIDADES, type Catalogo, type EventoSom } from './sons'
 import { blocosDaLegenda, type Bloco } from './legenda'
@@ -165,7 +165,8 @@ function insertDa(c: CenaApi, d: Disposicao, bib: BibliotecaPrevia): InsertMidia
     const pronto = noFormato({ id: 'card', nome: 'Card', formato: 'dividida', receita: RECEITA_CARD }, 'dividida', midias.length)
     receita = receitaParaInsert(pronto.receita, d.divisao, midias.map((m) => m.aspecto), d.formato)
   }
-  return { tipo: 'midia', midias, receita, preset: p?.codigo ?? null }
+  // o tempo de cada mídia escolhido na cena (`ajustes.tempos`)
+  return { tipo: 'midia', midias, receita: receita && comTempos(receita, c.encaixe?.ajustes?.tempos), preset: p?.codigo ?? null }
 }
 
 function presetDa(c: CenaApi, bib: BibliotecaPrevia) {
