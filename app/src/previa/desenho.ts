@@ -305,7 +305,7 @@ export function insertNoLugar(p: { midias: MidiaPrevia[]; rel: number; dur: numb
 /** O palco de cada formato do motion (px): a tela cheia, a metade de cima (dividida 50/50) e os 70% de cima (70/30). */
 export const PALCO = { vertical: { w: 1080, h: 1920 }, dividida: { w: 1080, h: 960 }, alto: { w: 1080, h: 1344 } }
 export type FormatoMotion = keyof typeof PALCO
-type Janela = Window & { __ir?: (t: number) => Promise<void> }
+type Janela = Window & { __ir?: (t: number, op?: { vivo: boolean; velocidade: number }) => Promise<void> }
 let pinturas = 0
 
 /** Leva a cena do iframe ao instante `rel`; enquanto pinta, o iframe fica marcado (a página espera antes da foto). Ao
@@ -316,7 +316,8 @@ function pintar(f: HTMLIFrameElement, rel: number) {
   if (!MODO.exato && f.dataset.pintando) return
   const n = String(++pinturas)
   f.dataset.pintando = n
-  void ir(rel).finally(() => {
+  // tocando na prévia, o motion vai no modo vivo (os vídeos dele tocam, sem buscar o quadro exato a cada quadro)
+  void ir(rel, { vivo: MODO.tocando && !MODO.exato, velocidade: MODO.velocidade }).finally(() => {
     if (f.dataset.pintando === n) delete f.dataset.pintando
   })
 }

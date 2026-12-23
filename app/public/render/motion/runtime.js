@@ -117,7 +117,30 @@
   function quadro() {
     return new Promise(function (r) { requestAnimationFrame(function () { requestAnimationFrame(r) }) })
   }
+  // tocando na prévia (`vivo`), os vídeos tocam sozinhos e só saltam se escapam do tempo: buscar o quadro exato a cada
+  // quadro (o que a exportação precisa) esperava o decodificador e o motion parecia travado. Sem pedido por 0,2 s (a
+  // prévia parou ou saiu da cena), eles param
+  var parar = 0
+  function videosTocando(t, vel) {
+    clearTimeout(parar)
+    var vs = Array.prototype.slice.call(document.querySelectorAll('video'))
+    vs.forEach(function (v) {
+      var ini = parseFloat(v.getAttribute('data-inicio') || '0')
+      var base = parseFloat(v.getAttribute('data-desde') || '0')
+      var alvo = base + Math.max(0, t - ini)
+      if (v.duration) alvo = Math.min(alvo, v.duration - 0.01)
+      v.muted = true
+      if (Math.abs(v.playbackRate - vel) > 1e-3) v.playbackRate = vel
+      var dif = Math.abs(v.currentTime - alvo)
+      // no fim (ou antes de ter a duração): parado no último quadro; dar play num vídeo acabado o recomeçava do zero
+      if (!v.duration || alvo >= v.duration - 0.05) { if (!v.paused) v.pause(); if (!v.seeking && dif > 0.05) v.currentTime = alvo; return }
+      if (!v.seeking && (v.paused ? dif > 0.05 : dif > 0.3)) v.currentTime = alvo
+      if (v.paused) v.play().catch(function () {})
+    })
+    parar = setTimeout(function () { vs.forEach(function (v) { v.pause() }) }, 200)
+  }
   function videosProntos(t) {
+    clearTimeout(parar)
     var vs = Array.prototype.slice.call(document.querySelectorAll('video'))
     return Promise.all(vs.map(function (v) {
       var ini = parseFloat(v.getAttribute('data-inicio') || '0')
@@ -151,7 +174,8 @@
     }
     return new Promise(function (r) { tl ? r(ler()) : esperando.push(function () { r(ler()) }) })
   }
-  window.__ir = function (t) {
+  /** `op.vivo` (a prévia tocando): os vídeos seguem tocando e nada espera o quadro pintar; sem ele, o quadro exato. */
+  window.__ir = function (t, op) {
     var feito = function () {
       if (!tl) return Promise.resolve()
       var dur = tl.duration() || 1
@@ -159,6 +183,11 @@
       tl.time(Math.max(0, Math.min(t * escala, dur)), false)
       aCada.forEach(function (f) { f(tl.time()) })
       var tt = tl.time()
+      if (op && op.vivo) {
+        videosTocando(t, op.velocidade || 1)
+        depois.forEach(function (f) { f(tt) })
+        return Promise.resolve()
+      }
       return Promise.all([document.fonts.ready, videosProntos(t)]).then(function () { depois.forEach(function (f) { f(tt) }) }).then(quadro)
     }
     // um motion que nunca chama motion.pronto (erro no código) não pode travar a prévia nem a exportação
