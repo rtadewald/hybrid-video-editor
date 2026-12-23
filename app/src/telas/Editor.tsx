@@ -1415,7 +1415,8 @@ export default function Editor({ slug, ativo = true }: { slug?: string | null; a
           <div className="cg-insert">
             {caso === 'midia' && faixaPresets}
             {caso === 'midia' && midsE.length > 1 && <Proporcoes key={`${atual.n}-${midsE.length}`} midias={midsE} valores={aj.tempos} dur={atual.fim - atual.ini} travado={travado}
-              onMudar={(v) => cmd(['cena', atual.n, 'ajuste', 'tempos', v ? JSON.stringify(v) : '-'])} />}
+              onMudar={(v) => cmd(['cena', atual.n, 'ajuste', 'tempos', v ? JSON.stringify(v) : '-'])}
+              onOrdem={async (cods, t) => { if (travado) return; await pj.comando(['cena', atual.n, 'midia', ...cods]); if (t) await pj.comando(['cena', atual.n, 'ajuste', 'tempos', JSON.stringify(t)]) }} />}
             {caso === 'motion' && blocoMotion}
             {caso === 'vazio' && blocoVazio}
             {caso === 'ator' && porInsert}
@@ -1828,25 +1829,31 @@ function CampoBusca({ valor, onValor, placeholder, onEnter }: { valor: string; o
 }
 
 /** O tempo de cada mídia na cena (`ajustes.tempos`): uma faixa com uma parte por mídia, na ordem, e as divisas
- *  arrastáveis (cada parte fica com ao menos 10%). Sem escolha, partes iguais. Solta = grava; ↺ volta às partes iguais. */
-function Proporcoes(p: { midias: { codigo: string; miniatura?: string | null }[]; valores: unknown; dur: number; travado: boolean; onMudar: (v: number[] | null) => void }) {
+ *  arrastáveis (cada parte fica com ao menos 10%). Sem escolha, partes iguais. Solta = grava; ↺ volta às partes iguais.
+ *  Arrastar uma parte (fora da divisa) para outro lugar troca a ordem das mídias, cada uma com o seu tempo. */
+function Proporcoes(p: { midias: { codigo: string; miniatura?: string | null }[]; valores: unknown; dur: number; travado: boolean; onMudar: (v: number[] | null) => void; onOrdem: (codigos: string[], tempos: number[] | null) => void }) {
   const n = p.midias.length
   const salvo = Array.isArray(p.valores) && p.valores.length === n && p.valores.every((v) => typeof v === 'number' && v > 0) ? (p.valores as number[]) : null
   const base = salvo ? salvo.map((v) => v / salvo.reduce((a, b) => a + b, 0)) : Array(n).fill(1 / n)
   const [vivo, setVivo] = useState<number[] | null>(null)
+  // a ordem enquanto uma parte é arrastada (índices das mídias) e qual está na mão
+  const [ordem, setOrdem] = useState<number[] | null>(null)
+  const [mao, setMao] = useState<number | null>(null)
   const partes = vivo ?? base
   const faixa = useRef<HTMLDivElement>(null)
+  const ondeX = (ev: PointerEvent) => {
+    const r = faixa.current!.getBoundingClientRect()
+    return Math.min(Math.max((ev.clientX - r.left) / r.width, 0), 1)
+  }
   const pegar = (k: number) => (e: React.PointerEvent) => {
     if (p.travado || !faixa.current) return
-    e.preventDefault()
-    const r = faixa.current.getBoundingClientRect()
+    e.preventDefault(); e.stopPropagation()
     const ini = partes.slice()
     let atual = ini
-    const antes = ini.slice(0, k).reduce((a, b) => a + b, 0) // onde começa a parte k-1… a divisa fica entre k-1 e k
+    const antes = ini.slice(0, k).reduce((a, b) => a + b, 0) // a divisa k fica entre as partes k-1 e k
     const par = ini[k - 1] + ini[k]
     const mover = (ev: PointerEvent) => {
-      const x = Math.min(Math.max((ev.clientX - r.left) / r.width, 0), 1)
-      const esq = Math.min(Math.max(x - (antes - ini[k - 1]), 0.1), par - 0.1)
+      const esq = Math.min(Math.max(ondeX(ev) - (antes - ini[k - 1]), 0.1), par - 0.1)
       atual = ini.map((v, j) => (j === k - 1 ? esq : j === k ? par - esq : v))
       setVivo(atual)
     }
@@ -1858,19 +1865,54 @@ function Proporcoes(p: { midias: { codigo: string; miniatura?: string | null }[]
     }
     addEventListener('pointermove', mover); addEventListener('pointerup', soltar)
   }
+  const arrastar = (k: number) => (e: React.PointerEvent) => {
+    if (p.travado || !faixa.current || e.button !== 0) return
+    e.preventDefault()
+    const x0 = e.clientX
+    let nova = [...Array(n).keys()]
+    let moveu = false
+    const mover = (ev: PointerEvent) => {
+      if (!moveu && Math.abs(ev.clientX - x0) < 4) return
+      moveu = true
+      setMao(k)
+      // a parte vai para onde o ponteiro está: antes da 1ª outra parte cujo meio fica à direita dele
+      const x = ondeX(ev)
+      const outras = [...Array(n).keys()].filter((j) => j !== k)
+      let acc = 0, pos = outras.length
+      for (let j = 0; j < outras.length; j++) {
+        const w = partes[outras[j]]
+        if (x < acc + w / 2) { pos = j; break }
+        acc += w
+      }
+      nova = [...outras.slice(0, pos), k, ...outras.slice(pos)]
+      setOrdem(nova)
+    }
+    const soltar = () => {
+      removeEventListener('pointermove', mover); removeEventListener('pointerup', soltar)
+      setMao(null)
+      if (moveu && nova.some((v, j) => v !== j)) {
+        p.onOrdem(nova.map((j) => p.midias[j].codigo), salvo ? nova.map((j) => salvo[j]) : null)
+        setTimeout(() => setOrdem(null), 800)
+      } else setOrdem(null)
+    }
+    addEventListener('pointermove', mover); addEventListener('pointerup', soltar)
+  }
+  const seq = ordem ?? [...Array(n).keys()]
   let acc = 0
   return (
     <div className="bloco proporcoes">
       <label className="rotulo">Tempo de cada mídia</label>
       <div className="prop-linha">
         <div className="prop-faixa" ref={faixa}>
-          {partes.map((v, k) => {
+          {seq.map((k, pos) => {
+            const v = partes[k]
             const esq = acc
             acc += v
-            return <div key={k} className="prop-parte" style={{ left: `${esq * 100}%`, width: `${v * 100}%` }} title={p.midias[k].codigo}>
+            return <div key={p.midias[k].codigo + k} className={`prop-parte${mao === k ? ' na-mao' : ''}`} style={{ left: `${esq * 100}%`, width: `${v * 100}%` }}
+              title={`${p.midias[k].codigo}: arraste para trocar a ordem`} onPointerDown={arrastar(k)}>
               {p.midias[k].miniatura && <img src={p.midias[k].miniatura!} alt="" />}
               <span>{Math.round(v * 100)}% · {(v * p.dur).toFixed(1)}s</span>
-              {k > 0 && <i className="prop-divisa" onPointerDown={pegar(k)} />}
+              {pos > 0 && !ordem && <i className="prop-divisa" onPointerDown={pegar(k)} />}
             </div>
           })}
         </div>

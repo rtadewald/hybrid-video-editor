@@ -304,5 +304,7 @@ blockquote.fala{font-size:13px;line-height:1.55;color:#3b3b3e;padding-left:12px;
 .prop-parte{position:absolute;top:0;bottom:0;display:flex;align-items:center;justify-content:center;overflow:hidden;border-right:1px solid rgba(255,255,255,.5)}
 .prop-parte img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:.7;filter:brightness(.7);pointer-events:none}
 .prop-parte span{position:relative;font-size:11px;font-weight:600;color:#fff;white-space:nowrap;text-shadow:0 1px 3px rgba(0,0,0,.75)}
+.prop-parte{cursor:grab;transition:left .15s,width .15s}
+.prop-parte.na-mao{cursor:grabbing;z-index:3;outline:2px solid var(--acento);outline-offset:-2px;transition:none}
 .prop-divisa{position:absolute;left:-5px;top:0;bottom:0;width:10px;cursor:ew-resize;z-index:2}
 .prop-divisa::after{content:'';position:absolute;left:3px;top:6px;bottom:6px;width:4px;border-radius:2px;background:var(--acento)}
