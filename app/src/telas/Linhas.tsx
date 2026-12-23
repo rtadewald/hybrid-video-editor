@@ -148,6 +148,16 @@ export function LinhaBruto(p: PropsBruto) {
     return s
   }, [cortes, abertos, trans])
   const tb = mapa.noBruto(p.t)
+  // a agulha presa ao ponto do bruto: tirar ou devolver palavras antes dela muda o instante da saída daquele ponto, e ela
+  // pulava para outra palavra (o “criar” virava “sistemas”). Quando os cortes mudam, ela volta ao mesmo ponto do bruto
+  const antes = useRef({ clipes, tb })
+  useEffect(() => {
+    if (antes.current.clipes !== clipes && !p.tocando) {
+      const novo = mapa.naSaida(antes.current.tb)
+      if (Math.abs(novo - p.t) > 0.0005) p.onIr(novo)
+    }
+    antes.current = { clipes, tb }
+  })
   const final = clipes.reduce((s, c) => s + (c.fim_saida - c.ini), 0)
 
   // a seleção de fora (a palavra cortada dentro de um corte compacto) abre o corte
