@@ -176,6 +176,35 @@ def montar_clipes(palavras: list[dict], fica: list[bool], silencios: list[dict],
     return clipes
 
 
+def cortar_pausas(clipes: list[dict], pausas: list, palavras: list[dict]) -> list[dict]:
+    """Os silêncios cortados à mão (o Cortar trecho sobre uma pausa, no Pré-processamento): cada [a, b], em s do bruto,
+    sai do clipe que o contém. No meio, o clipe parte em dois; numa ponta, ela recua; a parte que fica sem palavra sai.
+    Um trecho com palavra dentro (o meio dela) não corta: palavra se tira com `cortes tirar`."""
+    if not pausas:
+        return clipes
+    pos = {w['id']: i for i, w in enumerate(palavras)}
+    meio = lambda w: (w['inicio'] + w['fim']) / 2  # noqa: E731
+    partes = sorted(clipes, key=lambda c: c['inicio'])
+    for a, b in sorted(pausas):
+        novas = []
+        for c in partes:
+            x, y = max(a, c['inicio']), min(b, c['fim'])
+            ws = palavras[pos[c['palavra_ini']]:pos[c['palavra_fim']] + 1]
+            if y - x < 0.01 or any(x < meio(w) < y for w in ws):
+                novas.append(c)
+                continue
+            antes = [w for w in ws if meio(w) <= x]
+            depois = [w for w in ws if meio(w) >= y]
+            if antes:
+                novas.append({**c, 'fim': round(x, 3), 'palavra_fim': antes[-1]['id']})
+            if depois:
+                novas.append({**c, 'inicio': round(y, 3), 'palavra_ini': depois[0]['id']})
+        partes = novas
+    for k, c in enumerate(partes, 1):
+        c['id'] = f'c{k}'
+    return partes
+
+
 def lacunas(clipes: list[dict], duracao: float) -> list[tuple[dict | None, dict | None]]:
     """Os cortes entre os clipes (e antes do 1º e depois do último), como a tela do 18 conta (preprocessamento/cortes.ts)."""
     cs = sorted(clipes, key=lambda c: c['inicio'])
@@ -412,7 +441,7 @@ def aplicar_bordas(clipes: list[dict], bordas: dict) -> dict:
 
 
 def montar(palavras: list[dict], silencios: list[dict], mantidas: list, duracao: float, voz: Path | None = None,
-           parametros: dict | None = None, mover: list | None = None, bordas: dict | None = None) -> dict:
+           parametros: dict | None = None, mover: list | None = None, bordas: dict | None = None, pausas: list | None = None) -> dict:
     """Das faixas mantidas ao `cortes.json` inteiro: valida, monta os clipes no silêncio, cola na voz (se há o arquivo)
     e aplica os trechos movidos. `fica` (uma marca por palavra) vai junto, para o resumo e os avisos."""
     mantidas = validar(mantidas, palavras)
@@ -421,10 +450,11 @@ def montar(palavras: list[dict], silencios: list[dict], mantidas: list, duracao:
     clipes = montar_clipes(palavras, fica, silencios, duracao, **parametros)
     if voz:
         clipes = colar_na_voz(clipes, palavras, fica, voz, parametros['pausa_max'], parametros['folga_inicio'], parametros['folga_fim'])
+    clipes = cortar_pausas(clipes, pausas or [], palavras)
     bordas = aplicar_bordas(clipes, bordas or {})
     mover_clipes(clipes, mover or [], palavras)
     return {'mantidas': mantidas, 'parametros': parametros, 'clipes': clipes, **({'mover': mover} if mover else {}),
-            **({'bordas': bordas} if bordas else {}), 'fica': fica}
+            **({'bordas': bordas} if bordas else {}), **({'pausas': pausas} if pausas else {}), 'fica': fica}
 
 
 def resumo(clipes: list[dict], palavras: list[dict], fica: list[bool], duracao: float, vel: float = 1.0) -> str:

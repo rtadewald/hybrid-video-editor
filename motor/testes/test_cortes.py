@@ -102,3 +102,13 @@ def test_montar_do_comeco_ao_fim(tmp_path):
 
 def test_o_texto_para_decidir_mostra_as_pausas():
     assert cortes.linhas(PALAVRAS, SILENCIOS).splitlines()[:5] == ['[pausa 0.9s]', 'w00000\toi', 'w00001\ttudo', 'w00002\tbem', '[pausa 0.9s]']
+
+
+def test_pausa_cortada_a_mao():
+    """Um silêncio no meio de um clipe parte o clipe; numa ponta, ela recua; com palavra dentro, não corta."""
+    ws = [{'id': f'w{i}', 'texto': t, 'inicio': a, 'fim': b} for i, (t, a, b) in enumerate([('um', 0.0, 0.4), ('dois', 1.0, 1.4), ('tres', 1.5, 1.9)])]
+    c = [{'id': 'c1', 'fonte': 'f1', 'inicio': 0.0, 'fim': 2.0, 'palavra_ini': 'w0', 'palavra_fim': 'w2'}]
+    meio = cortes.cortar_pausas([dict(x) for x in c], [[0.5, 0.9]], ws)
+    assert [(x['inicio'], x['fim'], x['palavra_ini'], x['palavra_fim'], x['id']) for x in meio] == [(0.0, 0.5, 'w0', 'w0', 'c1'), (0.9, 2.0, 'w1', 'w2', 'c2')]
+    assert [(x['inicio'], x['fim']) for x in cortes.cortar_pausas([dict(x) for x in c], [[1.92, 2.5]], ws)] == [(0.0, 1.92)]
+    assert cortes.cortar_pausas([dict(x) for x in c], [[0.9, 1.3]], ws) == c  # "dois" tem o meio dentro: não corta

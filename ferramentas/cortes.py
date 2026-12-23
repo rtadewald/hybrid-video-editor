@@ -41,7 +41,7 @@ def aplicar(slug: str, arquivo: str) -> None:
                for d in sel.get('duvidas') or [] if d.get('ini') in ids and d.get('fim') in ids]
     # os parâmetros que o projeto já tem; senão, os padrões
     r = cortes.montar(ws, p['palavras'].get('silencios', []), sel.get('manter') or [], duracao(p['projeto']), voz_de(p.pasta),
-                      p['cortes'].get('parametros'), sel.get('mover'), p['cortes'].get('bordas'))
+                      p['cortes'].get('parametros'), sel.get('mover'), p['cortes'].get('bordas'), p['cortes'].get('pausas'))
     fica = r.pop('fica')
     p['cortes'] = {**r, 'duvidas': duvidas}
     if p['projeto']['estado'] == 'preparado':

@@ -44,6 +44,7 @@ ed <slug> cena N ajuste <chave> <valor|->  ajuste fino do encaixe (só --autor c
 ed <slug> legenda <palavra> "<texto>"|-    troca o texto de uma palavra na legenda
 ed <slug> legenda ligada sim|nao | legenda modo palavra|frase
 ed <slug> cortes tirar <ini> <fim> | cortes manter <ini> <fim>   tira ou devolve as palavras de ini a fim (os clipes se refazem)
+ed <slug> cortes pausa <ini> <fim> | cortes pausa - <ini> <fim>   corta (ou devolve) um silêncio do bruto, em s, sem palavra dentro
 ed <slug> cortes borda <palavra> inicio|fim <s|->   acerta à mão a ponta do clipe que começa (ou termina) nessa palavra, em s do bruto (- volta à automática)
 ed <slug> velocidade <1–1,5>               a fala acelerada no vídeo todo (o tom não muda)
 ed <slug> look lut <id|-> | look intensidade <0–1> | look vinheta nenhuma|leve|media|forte
@@ -626,6 +627,8 @@ def _cortes(p: Projeto, pasta: Path, resto: list[str]) -> str:
     pos = {w['id']: i for i, w in enumerate(ws)}
     if resto[:1] == ['borda']:
         return _borda(p, pasta, resto[1:])
+    if resto[:1] == ['pausa']:
+        return _pausa(p, pasta, resto[1:])
     if len(resto) != 3 or resto[0] not in ('tirar', 'manter') or resto[1] not in pos or resto[2] not in pos:
         raise Recusa('`cortes tirar <palavra inicial> <palavra final>` ou `cortes manter <ini> <fim>` (IDs da transcrição).')
     a, b = sorted((pos[resto[1]], pos[resto[2]]))
@@ -686,9 +689,38 @@ def _remontar(p: Projeto, pasta: Path, mantidas: list, bordas: dict | None) -> N
     voz = next((x for x in (pasta / 'midia' / 'voz' / 'f1_leve.wav', pasta / 'midia' / 'audio.wav') if x.exists()), None)
     antes = p['cortes']
     r = cortes_m.montar(ws, p['palavras'].get('silencios', []), mantidas, bruto['duracao'], voz, antes.get('parametros'),
-                        antes.get('mover'), bordas)
+                        antes.get('mover'), bordas, antes.get('pausas'))
     r.pop('fica')
     p['cortes'] = {**r, 'duvidas': antes.get('duvidas') or []}
+
+
+def _pausa(p: Projeto, pasta: Path, resto: list[str]) -> str:
+    """`cortes pausa <ini> <fim>`: corta um silêncio do bruto (s) que fica dentro de um clipe, sem palavra mantida no
+    meio (o Cortar trecho sobre uma pausa); `cortes pausa - <ini> <fim>` devolve os que tocam esse trecho."""
+    tirar = resto[:1] == ['-']
+    try:
+        a, b = sorted(float(x.replace(',', '.')) for x in resto[1 if tirar else 0:])
+    except ValueError:
+        a = b = None
+    if a is None or len(resto) != (3 if tirar else 2):
+        raise Recusa('`cortes pausa <ini> <fim>` ou `cortes pausa - <ini> <fim>` (em s do bruto).')
+    pausas = [list(x) for x in p['cortes'].get('pausas') or []]
+    if tirar:
+        ficam = [x for x in pausas if x[1] < a - 0.005 or x[0] > b + 0.005]
+        if len(ficam) == len(pausas):
+            raise Recusa(f'Não há silêncio cortado à mão entre {a:.2f} e {b:.2f} s.')
+        pausas = ficam
+    else:
+        ws, fica = p['palavras']['palavras'], _fica(p) or [True] * len(p['palavras']['palavras'])
+        dentro = [w['texto'] for w, ok in zip(ws, fica) if ok and a < (w['inicio'] + w['fim']) / 2 < b]
+        if dentro:
+            raise Recusa(f'O trecho tem palavra ({" ".join(dentro)[:40]}): palavras se tiram com `cortes tirar`.')
+        if not any(c['inicio'] < b and c['fim'] > a for c in p['cortes'].get('clipes') or []):
+            raise Recusa('Esse trecho já está fora do vídeo.')
+        pausas = sorted(pausas + [[round(a, 3), round(b, 3)]])
+    p['cortes']['pausas'] = pausas
+    _remontar(p, pasta, p['cortes'].get('mantidas') or [], p['cortes'].get('bordas'))
+    return f'{"Devolvido" if tirar else "Cortado"} o silêncio de {a:.2f} a {b:.2f} s ({b - a:.2f} s).'
 
 
 def _borda(p: Projeto, pasta: Path, resto: list[str]) -> str:

@@ -916,7 +916,10 @@ export default function Editor({ slug, ativo = true }: { slug?: string | null; a
   if (etapa === 'pre') {
     const palavraSel = sel && 'palavra' in sel ? trans.find((w) => w.id === sel.palavra) : undefined
     const corteSel = sel && 'corte' in sel ? cortes.find((c) => c.n === sel.corte) : undefined
-    const devolver = (c: Corte) => { if (c.palavras.length) cmd(['cortes', 'manter', c.palavras[0].id, c.palavras[c.palavras.length - 1].id]) }
+    const devolver = (c: Corte) => {
+      if (c.palavras.length) cmd(['cortes', 'manter', c.palavras[0].id, c.palavras[c.palavras.length - 1].id])
+      else cmd(['cortes', 'pausa', '-', c.ini.toFixed(3), c.fim.toFixed(3)]) // um silêncio cortado à mão
+    }
     const fonte = Object.values(d.fontes)[0]
     const vertical = !fonte || fonte.altura >= fonte.largura
     const velAtual = pr.velocidade ?? 1
@@ -967,6 +970,8 @@ export default function Editor({ slug, ativo = true }: { slug?: string | null; a
         {topo}
         <LinhaBruto trans={trans} clipes={clipes} duracao={duracaoBruto} picos={picos} t={t} tocando={tocando} sel={sel} travado={travado}
           onSel={setSel} onIr={irE} onCortar={(a, b) => { cmd(['cortes', 'tirar', a, b]); setCortando(false) }} onDevolver={devolver}
+          onCortarPausa={(a, b) => { cmd(['cortes', 'pausa', a.toFixed(3), b.toFixed(3)]); setCortando(false) }}
+          pausas={((d.cortes as { pausas?: [number, number][] }).pausas) ?? []}
           cortando={cortando} setCortando={setCortando} onRoteiro={() => setRoteiro(true)}
           bordas={(d.cortes as { bordas?: Record<string, { t: number; auto: number }> }).bordas} onAtalhos={() => setVerAtalhos(true)}
           onBorda={(w, lado, s) => cmd(['cortes', 'borda', w, lado, s.toFixed(3)])} onManter={(a, b) => cmd(['cortes', 'manter', a, b])} />

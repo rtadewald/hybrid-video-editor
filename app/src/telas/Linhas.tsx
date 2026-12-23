@@ -112,6 +112,8 @@ type PropsBruto = {
   trans: PalavraBruta[]; clipes: Clipe[]; duracao: number; picos: { por_segundo: number; picos: number[] } | null
   t: number; tocando: boolean; sel: Selecao; travado: boolean
   onSel: (s: Selecao) => void; onIr: (t: number) => void; onCortar: (ini: string, fim: string) => void; onDevolver: (c: Corte) => void
+  /** Um trecho sem palavra (s do bruto): corta o silêncio. `pausas`: os já cortados à mão (o ✕ do corte os devolve). */
+  onCortarPausa: (ini: number, fim: number) => void; pausas: [number, number][]
   cortando: boolean; setCortando: (v: boolean) => void; onRoteiro: () => void
   /** Acerta à mão uma ponta de corte: o começo do clipe que começa na palavra, ou o fim do que termina nela. */
   onBorda: (palavra: string, lado: 'inicio' | 'fim', t: number) => void
@@ -259,6 +261,7 @@ export function LinhaBruto(p: PropsBruto) {
         if (y - x < 0.02) return
         const ws = trans.filter((w) => w.fica && (w.inicio + w.fim) / 2 >= x && (w.inicio + w.fim) / 2 <= y)
         if (ws.length) p.onCortar(ws[0].id, ws[ws.length - 1].id)
+        else p.onCortarPausa(x, y) // só silêncio: corta ele (no meio de um clipe, o clipe parte em dois)
       }
       addEventListener('pointermove', mover); addEventListener('pointerup', soltar)
       return
@@ -366,7 +369,8 @@ export function LinhaBruto(p: PropsBruto) {
     }
   }
   const selCorte = p.sel && 'corte' in p.sel ? p.sel.corte : null
-  const tirarTodos = (c: Corte) => c.palavras.length > 0
+  const pausaManual = (c: Corte) => p.pausas.some(([a, b]) => a < c.fim + 0.005 && b > c.ini - 0.005)
+  const tirarTodos = (c: Corte) => c.palavras.length > 0 || pausaManual(c)
 
   return (
     <section className="painel lv" data-surge>
@@ -411,7 +415,7 @@ export function LinhaBruto(p: PropsBruto) {
               const texto = c.palavras.map((w) => w.texto).join(' ')
               const acoes = (
                 <span className="lv-acoes">
-                  {tirarTodos(c) && <button title="Devolver as palavras deste corte ao vídeo" disabled={p.travado} onClick={(e) => { e.stopPropagation(); p.onDevolver(c) }}><Icone nome="fechar" /></button>}
+                  {tirarTodos(c) && <button title={c.palavras.length ? 'Devolver as palavras deste corte ao vídeo' : 'Devolver o silêncio cortado à mão'} disabled={p.travado} onClick={(e) => { e.stopPropagation(); p.onDevolver(c) }}><Icone nome="fechar" /></button>}
                   <button title={abertos.has(c.n) ? 'Compactar' : 'Abrir no tempo real'} onClick={(e) => { e.stopPropagation(); alternar(c.n) }}><Icone nome="seta" className={abertos.has(c.n) ? 'cima' : ''} /></button>
                 </span>
               )
