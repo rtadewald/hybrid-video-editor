@@ -1060,6 +1060,49 @@ def picos_da_midia(h) -> dict:
     return d
 
 
+def recentes(slug: str, h) -> dict:
+    """O que o Claude mudou nas cenas nos últimos `min` minutos (15 por padrão), do mais recente ao mais antigo, para o
+    criador revisar: o número no histórico, quando, o comando (sem o `cena N`) e a 1ª palavra da cena antes da mudança (a
+    cena se acha por ela, mesmo que a numeração mude depois). Lê o histórico de trás para frente, só até o corte."""
+    from datetime import datetime, timedelta
+    q = {k: v[0] for k, v in parse_qs(urlparse(h.path).query).items()}
+    minutos = max(1, min(24 * 60, int(q.get('min') or 15)))
+    corte = (datetime.now() - timedelta(minutes=minutos)).isoformat(timespec='seconds')
+    arq = pasta_do(slug) / 'historico.jsonl'
+    out: list[dict] = []
+
+    def ler(linha: bytes) -> bool:  # False: passou do corte
+        try:
+            e = json.loads(linha)
+        except ValueError:
+            return True
+        if (e.get('quando') or '') < corte:
+            return False
+        m = re.match(r'cena (\d+) (.*)', e.get('comando') or '', re.S)
+        if e.get('autor') == 'criador' or not m:
+            return True
+        antes = next((x.get('antes') for x in e.get('mudancas') or [] if x.get('arquivo') == 'cenas' and x.get('antes')), None)
+        palavra = next((c['palavras'][0] for c in antes or [] if isinstance(c, dict) and c.get('palavras')), None)
+        out.append({'n': e.get('n'), 'quando': e['quando'], 'cena': int(m.group(1)), 'palavra': palavra, 'comando': m.group(2)[:240]})
+        return True
+
+    if arq.is_file():
+        with arq.open('rb') as f:
+            pos, resto = f.seek(0, 2), b''
+            while pos > 0:
+                tam = min(pos, 1 << 20)
+                pos -= tam
+                f.seek(pos)
+                partes = (f.read(tam) + resto).split(b'\n')
+                resto = partes.pop(0) if pos > 0 else b''
+                if not all(ler(x) for x in reversed(partes) if x.strip()):
+                    break
+            else:
+                if resto.strip():
+                    ler(resto)
+    return {'minutos': minutos, 'mudancas': out}
+
+
 def rota(metodo: str, padrao: str):
     def registrar(f):
         ROTAS.append((metodo, re.compile(f'^{padrao}$'), f))
@@ -1076,6 +1119,7 @@ rota('DELETE', f'/api/projetos/{S}/comentarios/{S}')(lambda h, s, c: apagar_come
 rota('POST', f'/api/projetos/{S}/exportar')(lambda h, s: exportar(s))
 rota('GET', f'/api/projetos/{S}/exportacao')(lambda h, s: exportacao(s))
 rota('GET', f'/api/projetos/{S}/picos')(lambda h, s: picos(s))
+rota('GET', f'/api/projetos/{S}/recentes')(lambda h, s: recentes(s, h))
 rota('GET', '/api/picos')(picos_da_midia)
 rota('GET', '/api/claude')(lambda h: claude())
 rota('GET', '/api/catalogo')(lambda h: catalogo())
