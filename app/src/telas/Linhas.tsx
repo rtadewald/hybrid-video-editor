@@ -446,9 +446,11 @@ export function LinhaBruto(p: PropsBruto) {
             })}
             {ponta && (() => {
               const onde = ondeCai(ponta)
-              const y = ponta.linear ? m.y(ponta.orig) + (ponta.t - ponta.orig) * px + (ponta.lado === 'inicio' ? ALT_COMPACTO : 0) : m.y(ponta.t)
+              // no corte compacto, m.y(fim do corte) já é a borda de baixo da faixa (o trecho seguinte começa ali): somar a
+              // altura da faixa de novo desenhava a linha 34 px abaixo de onde a ponta estava, e o corte caía antes da fala
+              const y = ponta.linear ? m.y(ponta.orig) + (ponta.t - ponta.orig) * px : m.y(ponta.t)
               return <>
-                <div className="lv-ponta-orig" style={{ top: ponta.linear ? m.y(ponta.orig) + (ponta.lado === 'inicio' ? ALT_COMPACTO : 0) : m.y(ponta.orig) }} />
+                <div className="lv-ponta-orig" style={{ top: m.y(ponta.orig) }} />
                 <div className={`lv-ponta${onde.aviso ? ' aviso' : ''}`} style={{ top: y }}>
                   <span>{fmt(ponta.t, 3)} s · {ponta.t >= ponta.orig ? '+' : '−'}{Math.round(Math.abs(ponta.t - ponta.orig) * 1000)} ms · {onde.texto}</span>
                 </div>
