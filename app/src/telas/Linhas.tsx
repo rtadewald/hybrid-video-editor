@@ -579,12 +579,16 @@ function RoteiroCenas(p: PropsCenas & { completo: boolean }) {
   dividirRef.current = p.onDividir
   const dividir = useCallback((n: number, w: string) => dividirRef.current?.(n, w), [])
   const n = p.atual?.n
-  // a cena atual fica à vista (um quarto abaixo do topo), rolando suave quando a cena troca
+  // a cena atual fica à vista (um quarto abaixo do topo), rolando suave quando a cena troca; ao abrir a lista, vai direto
+  // (rolar desde o topo até a cena atual, a cada troca de aba, era só espera)
+  const abriu = useRef(false)
   useEffect(() => {
     const el = ativa.current, box = lista.current
     if (!el || !box) return
     const r = el.getBoundingClientRect(), b = box.getBoundingClientRect()
-    if (r.top < b.top + 8 || r.bottom > b.bottom - 8 || p.tocando) box.scrollTo({ top: box.scrollTop + (r.top - b.top - b.height * 0.25) / escala(), behavior: 'smooth' })
+    const direto = !abriu.current
+    abriu.current = true
+    if (direto || r.top < b.top + 8 || r.bottom > b.bottom - 8 || p.tocando) box.scrollTo({ top: box.scrollTop + (r.top - b.top - b.height * 0.25) / escala(), behavior: direto ? 'instant' : 'smooth' })
   }, [n, p.tocando])
   return (
     <div className="rd-lista" ref={lista}>
