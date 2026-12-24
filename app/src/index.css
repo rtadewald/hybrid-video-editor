@@ -671,8 +671,11 @@ button.link{font-size:inherit;color:var(--acento);text-decoration:underline;text
 .cg-insert .presets-faixa>button:nth-child(2){animation-delay:.03s}.cg-insert .presets-faixa>button:nth-child(3){animation-delay:.06s}.cg-insert .presets-faixa>button:nth-child(4){animation-delay:.09s}.cg-insert .presets-faixa>button:nth-child(5){animation-delay:.12s}.cg-insert .presets-faixa>button:nth-child(6){animation-delay:.15s}.cg-insert .presets-faixa>button:nth-child(n+7){animation-delay:.18s}
 @keyframes pf-entra{from{opacity:0;transform:translateY(10px) scale(.97)}}
 .mc-previa{height:clamp(200px,calc(100cqh - 10px),330px)}
-.cg-insert .bloco-presets{flex:1;min-height:0;display:flex;flex-direction:column}
-.cg-insert .grade-cabe{flex:1;min-height:0;align-content:start;justify-content:start;overflow-x:hidden;overflow-y:auto;scrollbar-width:thin;scrollbar-gutter:stable}
+/* tela baixa (full HD): nada se espreme; cada coluna rola inteira, com a barra à vista, e tudo fica no tamanho natural */
+.cg-insert .bloco-presets{flex:none;display:flex;flex-direction:column}
+.cg-insert .grade-cabe{flex:none;align-content:start;justify-content:start;overflow:visible}
+.cg-encaixe,.cg-insert{scrollbar-width:thin;scrollbar-color:rgba(127,127,127,.35) transparent}
+.cg-encaixe>*,.cg-insert>*{flex-shrink:0}
 .cg-insert .grade-cabe .preset b,.cartao-cheio b{font-size:11px}
 /* painel baixo (tela pequena, ou o layout embaixo): a fala sai do cabeçalho */
 .cena-grade{container:cena/size}
