@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useApi, ler } from '../api'
 import Icone from '../Icone'
 import Biblioteca, { ArvoreTags, useTagLembrada, Aviso, Grupo, casa, useLote, Cod, CapaMidia, TagsMidia, Selo, Estrela, mudarMidia, DetalheMidia, separarMotions, FORMATOS, noFormato, orientacao, useFormatoLembrado, ESTADOS, noEstado, type FiltroEstado, type MidiaBanco } from './Biblioteca'
@@ -26,7 +26,13 @@ export default function Banco() {
   const [aberta, setAberta] = useState<string | null>(null)
   const [relido, setRelido] = useState<Midia[] | null>(null)
   const todas = useMemo(() => separarMotions(relido ?? api.dados ?? [])[0], [relido, api.dados])
-  const reler = () => ler<Midia[]>('banco').then(setRelido).catch(() => {})
+  // relido a cada 10 s: só troca a lista quando o servidor mandou algo diferente (uma lista nova a cada leitura refazia
+  // a grade inteira, e ela piscava e voltava ao começo)
+  const ultimoLido = useRef('')
+  const reler = () => ler<Midia[]>('banco').then((d) => {
+    const j = JSON.stringify(d)
+    if (j !== ultimoLido.current) { ultimoLido.current = j; setRelido(d) }
+  }).catch(() => {})
   // os usos são lidos dos projetos a cada pedido: relê a cada 10 s e ao voltar para a janela
   useEffect(() => {
     const t = setInterval(() => { if (!document.hidden) void reler() }, 10000)
@@ -59,7 +65,7 @@ export default function Banco() {
     .filter((m): m is Midia => !!m), [todas, filhos])
   const itens = useMemo(() => cartoes((m) => noEstado(m, estado) && noTipo(m, tipo) && noFormato(m, formato) && temTag(m, tag)
     && casa(busca, m.nome, m.descricao, m.codigo, (m.tags ?? []).join(' '))), [cartoes, estado, tipo, formato, tag, busca])
-  const { visiveis, sentinela } = useLote(itens)
+  const { visiveis, sentinela } = useLote(itens, 120, [estado, tipo, formato, tag, busca].join('|'))
   const sel = todas.find((m) => m.codigo === aberta)
 
   const clicar = (m: Midia, e: React.MouseEvent) => {

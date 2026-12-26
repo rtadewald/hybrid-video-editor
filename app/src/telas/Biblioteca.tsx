@@ -86,10 +86,11 @@ export function Previa({ imagem, video, className = 'capa' }: { imagem?: string 
 }
 
 // Paginação simples: mostra de 120 em 120; quando o fim da lista aparece, entra mais um lote.
-export function useLote<T>(itens: T[], passo = 120) {
+// `chave`: o que, mudando, volta ao começo (os filtros); sem ela, qualquer lista nova volta
+export function useLote<T>(itens: T[], passo = 120, chave?: string) {
   const [n, setN] = useState(passo)
   const fim = useRef<HTMLDivElement>(null)
-  useEffect(() => { setN(passo) }, [itens, passo])
+  useEffect(() => { setN(passo) }, [chave ?? itens, passo])
   useEffect(() => {
     const el = fim.current
     if (!el) return
