@@ -132,10 +132,16 @@ export function useTagLembrada(lugar: string): [string, (t: string) => void] {
   return [t, (v: string) => { localStorage.setItem(`tag.${lugar}`, v); setT(v) }]
 }
 export const temTag = (tags: string[] | undefined, t: string) => !t || (tags ?? []).some((x) => x === t || x.startsWith(t + '/'))
-export function ArvoreTags({ itens, tag, onTag, total }: { itens: { tags?: string[] }[]; tag: string; onTag: (t: string) => void; total?: number }) {
+const contarTags = (itens: { tags?: string[] }[]) => {
   const n = new Map<string, number>()
   for (const m of itens) for (const t of new Set((m.tags ?? []).flatMap((t) => t.split('/').map((_, i, p) => p.slice(0, i + 1).join('/'))))) n.set(t, (n.get(t) ?? 0) + 1)
-  const filhos = (pai: string) => [...n].filter(([t]) => (pai ? t.startsWith(pai + '/') && t.split('/').length === pai.split('/').length + 1 : !t.includes('/'))).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
+  return n
+}
+// `base`: os itens sem os filtros, que dão a ordem (a maior tag do banco primeiro); assim a ordem não pula quando o
+// filtro muda, só os números (que são os de `itens`)
+export function ArvoreTags({ itens, base, tag, onTag, total }: { itens: { tags?: string[] }[]; base?: { tags?: string[] }[]; tag: string; onTag: (t: string) => void; total?: number }) {
+  const n = contarTags(itens), ordem = base ? contarTags(base) : n
+  const filhos = (pai: string) => [...n].filter(([t]) => (pai ? t.startsWith(pai + '/') && t.split('/').length === pai.split('/').length + 1 : !t.includes('/'))).sort((a, b) => (ordem.get(b[0]) ?? 0) - (ordem.get(a[0]) ?? 0) || a[0].localeCompare(b[0]))
   // as abertas ficam lembradas (o modal e a página Banco dividem): abrir uma não fecha a outra; a seta abre e fecha, o
   // nome escolhe (e abre); o caminho até a escolhida fica sempre aberto
   const [abertas, setAbertas] = useState<string[]>(() => { try { return JSON.parse(localStorage.getItem('tags.abertas') ?? '[]') } catch { return [] } })

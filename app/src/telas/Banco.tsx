@@ -127,7 +127,7 @@ export default function Banco() {
 
   return (
     <Biblioteca titulo="Banco" sub={api.dados ? `${itens.length} mídias` : 'de inserts'} filtros={filtros} busca={busca} onBusca={setBusca} topo={topo}
-      esquerda={<ArvoreTags itens={cartoes((m) => noEstado(m, estado) && noTipo(m, tipo) && noFormato(m, formato))} tag={tag} onTag={setTag} />}>
+      esquerda={<ArvoreTags base={cartoes(() => true)} itens={cartoes((m) => noEstado(m, estado) && noTipo(m, tipo) && noFormato(m, formato))} tag={tag} onTag={setTag} />}>
       {aviso && <div className="barra-salvar"><span>{aviso}</span></div>}
       <Aviso estado={api} total={itens.length} filtrado={todas.length > 0} vazio="As mídias dos inserts aparecem aqui." />
       {itens.length > 0 && (

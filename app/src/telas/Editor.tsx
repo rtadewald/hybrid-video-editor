@@ -2162,7 +2162,7 @@ function MarcarDoBanco({ banco: bancoDado, motions, onFim, titulo = 'Marcar do b
           <CampoBusca valor={busca} onValor={setBusca} placeholder="Buscar (nome, tag, código)…" onEnter={() => { if (sel.length) onFim(sel) }} />
         </header>
         <div className={`marcar-corpo${comTags ? ' com-tags' : ''}`}>
-        {comTags && <aside className="b-esquerda"><ArvoreTags itens={daAba.filter((m) => noFormato(m, formato))} tag={tag} onTag={setTag} /></aside>}
+        {comTags && <aside className="b-esquerda"><ArvoreTags base={daAba} itens={daAba.filter((m) => noFormato(m, formato))} tag={tag} onTag={setTag} /></aside>}
         <div className="marcar-grade">
           {colunas(lista).map((col, ci) => <div key={ci} className="marcar-coluna">{col.map((m) => (
             <button key={m.codigo} className={sel.includes(m.codigo) ? 'marcado' : ''} title={`${m.codigo} · ${m.nome ?? m.id}${m.descricao ? `\n${m.descricao}` : ''}\nBotão direito: cortar no original`} onClick={(e) => trocar(m.codigo, e.metaKey || e.shiftKey)} onDoubleClick={() => setAberta(m.codigo)}

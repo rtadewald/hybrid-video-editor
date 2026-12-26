@@ -41,7 +41,7 @@ export default function Motions() {
   </>
   return (
     <Biblioteca titulo="Motions" sub={api.dados ? `${itens.length} prontos` : 'prontos'} filtros={filtros} busca={busca} onBusca={setBusca}
-      esquerda={<ArvoreTags itens={todos.filter(base)} tag={tag} onTag={setTag} />}>
+      esquerda={<ArvoreTags base={todos} itens={todos.filter(base)} tag={tag} onTag={setTag} />}>
       <Aviso estado={api} total={itens.length} filtrado={todos.length > 0} vazio="As animações em HTML e GSAP aparecem aqui." />
       {itens.length > 0 && (
         <div className="grade retrato oito" data-surge>
