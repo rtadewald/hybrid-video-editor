@@ -354,7 +354,7 @@ export function DetalheMidia({ m, todas, onFechar, onTag, acao, uso, onTrechos, 
 
 // O estado das mídias e dos motions (o mesmo filtro no Banco e nos Motions), decidido pelo criador em 25/12:
 // Aprovados junta os aprovados e os usados em alguma cena; Não usados é o que não tem link com vídeo nem cena nenhuma.
-export const ESTADOS = [['tudo', 'Tudo'], ['aprovados', 'Aprovados'], ['nao-usados', 'Não usados'], ['favoritos', '★ Favoritos']] as const
+export const ESTADOS = [['favoritos', '★ Favoritos'], ['tudo', 'Tudo'], ['aprovados', 'Aprovados'], ['nao-usados', 'Não usados']] as const
 export type FiltroEstado = (typeof ESTADOS)[number][0]
 const usada = (m: MidiaBanco) => (m.usado_em?.length ?? 0) > 0 || !!m.trecho_usado
 export const noEstado = (m: MidiaBanco, e: FiltroEstado) => e === 'tudo' ? true : e === 'favoritos' ? !!m.favorito
