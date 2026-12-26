@@ -16,6 +16,7 @@ Responda em PT-BR, direto. Separe o que existe do que é plano.
   `app/render.html?projeto=<slug>` (a mesma prévia, com o ator tirado do bruto) quadro a quadro e grava
   `projetos/<slug>/final/<slug>.mp4`.
 - A skill do editor: `.claude/skills/editor/SKILL.md` (o Claude edita pelo `ed`; `ed <slug> trava ligar|soltar`).
+- Motion novo (o brief do subagente, o teste, a prévia e o código MOT): `uv run ferramentas/motion.py` (passo a passo em `.claude/skills/editor/etapas/06-motions.md`).
 - Testes do motor: `uv run pytest`.
 - Design system: abrir `ds/design-system.html`.
 

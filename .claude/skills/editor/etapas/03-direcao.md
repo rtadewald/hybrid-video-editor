@@ -125,6 +125,17 @@ using it. The tabela de encaixe decides which media fit each one (a portrait med
 - **Pacing**: change screens at the end of a sentence or at a pause, never mid-word; one idea per screen; never the same
   material twice in a row; a list, one item per word; a long sentence over one recording, cut between its moments.
 - A lettering or card scene starts on the word itself; nothing appears before it is said.
+- Never the caption together with a lettering: the app hides the caption during the scene of a motion that writes the
+  spoken words (a `lettering…`, or one with `"escreve_fala": true` in its `preset` header; VSL 19, k78: "legenda com
+  lettering nunca"). A new motion that writes the words on screen gets that flag.
+- **Several media are several media, never a montage.** A sequence of proofs (authority, projects, a grid of apps) goes
+  in the scene as the separate bank items, one after another (`cena N midia A B C`): the app cuts between them (Corte
+  seco) or lays them out by the preset (cascade, grid). A rendered montage (`Montagem…` in the bank) is only a fallback
+  when a piece has no bank item of its own; build that piece first (VSL 19: "você fez todo com montagens, fugindo
+  nossa regra").
+- **A vertical video stays vertical.** A 16:9 bank item that is a 9:16 video centred on its own blurred copy (the
+  phone/reels exports) goes in as its 9:16 crop (`… (em pé, 9:16)`, recorte `0.3418,0,0.3164,1`), never the whole
+  frame with the blurred sides (VSL 19: the Aline b-rolls).
 - Truthful: no generated image pretending to be a product, no invented numbers.
 
 Then update the lock (`trava ligar "inserts 0/N"`) and go to `04-inserts.md`.

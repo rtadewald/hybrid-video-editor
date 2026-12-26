@@ -18,7 +18,8 @@ strongest signal of his taste — follow the final choice, never the one he repl
 ## The preset (how the media moves)
 
 The tabela de encaixe is the lock; the examples are the taste. Each scene starts on its line's default; change it only to
-one of the **allowed** presets of that line:
+one of the **allowed** presets of that line, and only to an **approved** one (`/api/presets` → `aprovado`; the table
+still lists some that aren't):
 
 ```bash
 curl -s localhost:8724/api/projetos/<slug> | python3 -c '
@@ -31,8 +32,11 @@ uv run ferramentas/ed.py <slug> cena N preset PRE-…|padrao
 
 What each preset does: `/api/presets` (`nome`, `descricao`) and the Presets screen (with a preview). Choose what the
 moment calls for, modeled on the preset the similar example scene used; vary between similar neighboring scenes so the
-video doesn't get repetitive, and keep the default on the most important ones (opening, the main tool). With no preset
-that fits, stay simple (PRE-11 Corte seco), never a flashy effect the moment doesn't ask for.
+video doesn't get repetitive, and keep the default on the most important ones (opening, the main tool). Use the range:
+the presets with real movement (a card that rises, a window that opens, a cascade, a mosaic for several media) are the
+point of the library; a video where almost every scene is Corte seco or a full-screen dry preset isn't using it. Never
+a flashy effect the moment doesn't ask for. **With no preset that fits**, don't fall back to Corte seco by default:
+take route 2 (Personalizado) or route 3 (propose a new preset in the chat first), per `SKILL.md`.
 
 ## Sounds
 

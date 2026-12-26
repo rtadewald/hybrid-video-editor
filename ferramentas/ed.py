@@ -76,6 +76,38 @@ def banco_cli(args: list[str]) -> str:
     raise Recusa(f'ed banco {cmd}: não existe.\n{AJUDA_BANCO}')
 
 
+AJUDA_PRESET = """ed preset ver PRE-…                              a receita do preset (JSON), para partir dela
+ed preset propor "<nome>" <arquivo.json|PRE-…> descricao="…" [vale=disp:formato:quantas,…]
+                                                um preset novo, a revisar (rota 3, spec §2.3): a receita de um arquivo
+                                                ou copiada de outro preset; `vale` põe nas linhas do encaixe (* = qualquer)
+ed preset receita PRE-… <arquivo.json>          troca a receita de um preset ainda a revisar
+ed preset vale PRE-… disp:formato:quantas …     põe o preset nas linhas da tabela de encaixe (no fim, nunca padrão)
+    Só se usa numa cena depois que o criador aprova na tela de Presets; antes de construir, proponha no chat."""
+
+
+def preset_cli(args: list[str]) -> str:
+    import json
+    from motor import presets
+    if not args or args[0] in ('ajuda', '-h'):
+        return AJUDA_PRESET
+    cmd, resto = args[0], args[1:]
+    pares = {k: v for a in resto if '=' in a for k, v in [a.split('=', 1)]}
+    soltos = [a for a in resto if '=' not in a]
+    if cmd == 'ver' and soltos:
+        return json.dumps(presets.ler_receita(soltos[0]), ensure_ascii=False, indent=1)
+    if cmd == 'propor' and len(soltos) >= 2:
+        cod = presets.propor(soltos[0], presets.ler_receita(soltos[1]), pares.get('descricao', ''))
+        out = [f'{cod} · {soltos[0]} · a revisar']
+        if pares.get('vale'):
+            out.append(presets.onde_vale(cod, pares['vale'].split(',')))
+        return '\n'.join(out)
+    if cmd == 'receita' and len(soltos) >= 2:
+        return presets.trocar_receita(soltos[0], presets.ler_receita(soltos[1]))
+    if cmd == 'vale' and len(soltos) >= 2:
+        return presets.onde_vale(soltos[0], soltos[1:])
+    raise Recusa(f'ed preset {cmd}: uso errado.\n{AJUDA_PRESET}')
+
+
 def main() -> None:
     args = sys.argv[1:]
     a_pedido = '--a-pedido' in args
@@ -96,6 +128,8 @@ def main() -> None:
         print(comandos.texto_do_catalogo())
     elif args[0] == 'banco':
         print(banco_cli(args[1:]))
+    elif args[0] == 'preset':
+        print(preset_cli(args[1:]))
     else:
         print(comandos.executar(pasta(args[0]), args[1:], autor, a_pedido))
 

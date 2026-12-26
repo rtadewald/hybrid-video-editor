@@ -10,7 +10,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { BibliotecaPrevia, ProjetoApi } from './tipos'
 import { adaptar, efeitoNoTempo, LUZ, midiaPorHost, sonsDoMotion, type CenaMontada, type Montagem, type SomNoTempo } from './adaptar'
 import { geometriaDoAtor, rostoDoArquivo, type Aberto, type ArquivoRosto, type Geometria, type Rosto } from './ator'
-import { desenhar, insertNoLugar, MODO, motionNoLugar, videoNoInstante, type V } from './desenho'
+import { desenhar, insertNoLugar, MODO, definirRelogio, motionNoLugar, sobrepostoNoLugar, videoNoInstante, type V } from './desenho'
 import { lerPreset, marcasDe, paginaDoMotion } from './motions'
 import { ESTILO } from './legenda'
 import { QUADRO } from './quadro'
@@ -361,12 +361,20 @@ export function Previa({ dados, biblioteca, t: tPedido, tocando, velocidade = 1,
   // ---- os sons de apoio: decodificados de antemão (o primeiro toque já sai pelo ganho do Web Audio) e, tocando, cada
   // som cujo instante a agulha acabou de passar
   useEffect(() => { if (!render) for (const u of new Set(m.sons.map((e) => e.url))) bufferDe(u) }, [m, render])
+  // o que sobrou de motions que saíram das cenas é descartado (os sons e as páginas pedidas)
+  useEffect(() => {
+    const chaves = new Set(m.cenas.map(chaveMotion).filter(Boolean) as string[])
+    setSonsMotion((x) => (Object.keys(x).every((k) => chaves.has(k)) ? x : Object.fromEntries(Object.entries(x).filter(([k]) => chaves.has(k)))))
+  }, [m])
   const ultimoT = useRef(t)
   useEffect(() => {
     const antes = ultimoT.current
     ultimoT.current = t
     if (render || !tocando || t <= antes || t - antes > 0.5) return
-    const todos = [...m.sons, ...Object.values(sonsMotion).flat()]
+    // só os sons dos motions que ainda estão nas cenas, e dentro da cena deles: uma cena que deixou de ser motion (ou
+    // mudou de tempo, de campos ou de número) não deixa som para trás
+    const vivos = m.cenas.flatMap((c) => { const k = chaveMotion(c); return k ? (sonsMotion[k] ?? []).filter((e) => e.t >= c.ini - 0.05 && e.t <= c.fim + 0.05) : [] })
+    const todos = [...m.sons, ...vivos]
     for (const e of todos) if (e.t > antes && e.t <= t) tocarSom(e, velocidade)
   }, [t, tocando, render, m, sonsMotion, velocidade])
 
@@ -380,6 +388,7 @@ export function Previa({ dados, biblioteca, t: tPedido, tocando, velocidade = 1,
       const area = c.d.divisao?.modo === 'metade' ? { left: 0, right: 0, top: 0, height: `${c.d.divisao.f * 100}%` } : { inset: 0 }
       return [{ chave: 'vazia', classe: `absolute previa-vazia${c.d.divisao?.modo === 'atras' ? ' inset-0' : ''}`, estilo: area, texto: render ? '' : 'sem mídia' }]
     }
+    if (ins.tipo === 'midia' && c.d.sobreposto) return sobrepostoNoLugar({ midias: ins.midias, rel, dur, ajuste: c.ajuste })
     if (ins.tipo === 'midia') return insertNoLugar({ midias: ins.midias, rel, dur, receita: ins.receita, divisao: c.d.divisao, fundo: m.fundo, caixa, ajuste: c.ajuste })
     const k = chaveMotion(c)!
     const pg = paginas[k]
@@ -412,6 +421,7 @@ export function Previa({ dados, biblioteca, t: tPedido, tocando, velocidade = 1,
     outra.style.visibility = 'hidden'
     MODO.exato = render
     MODO.velocidade = velocidade
+    definirRelogio(t)
     const prox = !render && cena ? m.cenas[i + 1] : undefined
     MODO.tocando = false
     desenhar(outra, prox ? camadaDa(prox, 0, null) : [])

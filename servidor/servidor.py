@@ -122,7 +122,19 @@ def resumo(p: Path) -> dict:
             'estado': proj.get('estado'), 'duracao': round(duracao, 3), 'versao': vs[-1] if vs else None,
             'cenas': len((ler_json(p / 'cenas.json', {}) or {}).get('cenas') or []),
             'pendentes': sum(1 for c in comentarios if not c.get('resolvido')), 'capa': capa(p, proj, cortes),
-            'atualizado': _iso(max(x.stat().st_mtime for x in p.glob('*.json')))}
+            'atualizado': _iso(max(x.stat().st_mtime for x in p.glob('*.json'))), 'tamanho': tamanho(p)}
+
+
+def tamanho(p: Path) -> int:
+    """Os bytes que a pasta do projeto ocupa (o bruto, as derivadas, os finais; os inserts moram no banco e não contam)."""
+    total = 0
+    for raiz, _, arqs in os.walk(p):
+        for a in arqs:
+            try:
+                total += os.lstat(os.path.join(raiz, a)).st_size
+            except OSError:
+                pass
+    return total
 
 
 def lista_projetos() -> list[dict]:
@@ -201,7 +213,9 @@ def motion_info(codigo: str, completo: bool = False) -> dict:
     arq = BIBLIOTECA / 'motions' / 'presets' / f'{i}.html'
     cab = _ler_motion(arq) if arq.is_file() else {'preset': {}, 'campos': {}}
     out = {'codigo': codigo, 'id': i, 'nome': cab['preset'].get('nome') or i,
-           'previa': url(BIBLIOTECA / 'motions' / 'previas' / f'{i}.mp4')}
+           'previa': url(BIBLIOTECA / 'motions' / 'previas' / f'{i}.mp4'),
+           # escreve na tela as palavras ditas (um lettering): a legenda some na cena (VSL 19, k78)
+           'escreve_fala': bool(cab['preset'].get('escreve_fala')) or i.startswith('lettering')}
     if completo:
         out |= {'descricao': cab['preset'].get('descricao'), 'campos': cab['campos'], 'html': url(arq)}
     return out
@@ -246,8 +260,9 @@ def detalhe(slug: str) -> dict:
         linha = encaixe.linha(ef['disposicao'], formatos, len(formatos)) if formatos and None not in formatos else None
         cenas.append({'n': n, **k, 'efetiva': ef, 'ini': ini, 'fim': fim,
                       'fala': ' '.join(w['texto'] for w in ws[a:b + 1] if w['id'] in t_de), 'opcoes_info': info,
-                      'encaixe_linha': {'padrao': linha['padrao'], 'permitidos': linha['permitidos']} if linha else None})
-    comentarios = [{**c, 't': t_da(c['palavra']), **({'fim': t_da(c['ate'])} if c.get('ate') else {})} for c in p['comentarios']['comentarios']]
+                      'encaixe_linha': {'padrao': linha['padrao'], 'permitidos': linha['permitidos'], 'sempre': encaixe.tabela().get('sempre', [])} if linha else None})
+    comentarios = [{**c, 't': t_da(c['palavra']), **({'fim': t_da(c['ate'])} if c.get('ate') else {})}
+                   for c in p['comentarios']['comentarios']]
     def aberto(f: dict) -> dict | None:
         """O bruto deitado de onde saiu o recorte 9:16 (o `enquadramento`), com o proxy dele de 720p: a tela dividida
         abre o ator (o quadro mais largo atrás do recorte). `R`: quantas vezes a largura do recorte; `x`: onde ele fica."""
@@ -267,14 +282,28 @@ def detalhe(slug: str) -> dict:
                         'recorte_hd': url(pasta / 'midia' / 'recorte' / f'{f["id"]}_pessoa_hd.webm') if (pasta / 'midia' / 'recorte' / f'{f["id"]}_pessoa_hd.webm').is_file() else None,
                         'largura': f.get('largura'), 'altura': f.get('altura'), 'duracao': f.get('duracao'), 'aberto': aberto(f)}
               for f in p['projeto'].get('fontes') or []}
+    # os intercalados (um vídeo de fora, com o som dele, entre duas falas): a fonte é a mídia do banco (o arquivo do pai, se
+    # é um trecho); a prévia toca ela no lugar do ator, e o desenho põe a tela do intercalado (o motion e a tradução)
+    intercalados = []
+    for x in p['cortes'].get('intercalados') or []:
+        c = next((c for c in tempo.intercalados if c['fonte'] == x['midia'] and c['id'] == f"i-{x['depois']}"), None)
+        arq = banco_m.arquivo_de(x['midia'])
+        if not c or not arq:
+            continue
+        prox = arq.parent / 'proxy.mp4'
+        fontes[x['midia']] = {'proxy': url(prox if prox.is_file() else arq), 'original': url(arq), 'rosto': None, 'recorte': None,
+                              'recorte_hd': None, 'largura': None, 'altura': None, 'duracao': None, 'aberto': None, 'intercalado': True}
+        intercalados.append({'midia': x['midia'], 'depois': x['depois'], 'ini': c['t'], 'fim': round(c['t'] + c['dur'], 3),
+                             'inicio': x['inicio'], 'motion': x.get('motion'), 'campos': x.get('campos') or {}})
     clipes = [{'id': c.get('id'), 'fonte': c['fonte'], 'inicio': c['inicio'], 'fim': c['fim'], 'ini': c['t'],
-               'fim_saida': round(c['t'] + c['dur'], 3), 'palavra_ini': c['palavra_ini'], 'palavra_fim': c['palavra_fim']}
+               'fim_saida': round(c['t'] + c['dur'], 3), 'palavra_ini': c.get('palavra_ini'), 'palavra_fim': c.get('palavra_fim'),
+               **({'intercalado': True} if c.get('intercalado') else {})}
               for c in tempo.clipes]
     # a transcrição inteira do bruto, com o que ficou (etapas Transcrição e Cortes); `t`: o instante na saída
     transcricao = [{'id': w['id'], 'texto': w['texto'], 'inicio': w.get('inicio'), 'fim': w.get('fim'),
                     'fica': w['id'] in t_de, 't': t_de.get(w['id'])} for w in ws]
     return {'slug': slug, 'transcricao': transcricao, 'projeto': p['projeto'], 'cortes': p['cortes'], 'legenda': p['legenda'], 'comentarios': comentarios,
-            'duracao': tempo.total, 'clipes': clipes, 'fontes': fontes, 'palavras': palavras, 'cenas': cenas,
+            'duracao': tempo.total, 'clipes': clipes, 'fontes': fontes, 'intercalados': intercalados, 'palavras': palavras, 'cenas': cenas,
             'versoes': versoes(pasta), 'historico': ultimo_do_historico(pasta), 'trava': p['projeto'].get('trava')}
 
 
@@ -349,8 +378,25 @@ def mudar_comentario(slug: str, cid: str, corpo: dict) -> dict:
         raise Erro(f'Comentário não encontrado: {cid}', 404)
     if 'resolvido' in corpo:
         c['resolvido'] = bool(corpo['resolvido'])
+        c.pop('andamento', None)
     if 'texto' in corpo:
         c['texto'] = str(corpo['texto'])
+    # o veredito do criador sobre o que o Claude corrigiu (em revisão): aprovado, ou recusado (`refazer`: volta a ficar
+    # aberto para o Claude, com a resposta anterior junto); desfazer o veredito devolve à revisão
+    if 'aprovado' in corpo:
+        c.pop('refazer', None)
+        c['resolvido'] = True
+        if corpo['aprovado']:
+            c['aprovado'] = True
+        else:
+            c.pop('aprovado', None)
+    if 'refazer' in corpo:
+        c.pop('aprovado', None)
+        if corpo['refazer']:
+            c['refazer'], c['resolvido'] = True, False
+        else:
+            c.pop('refazer', None)
+            c['resolvido'] = True
     _gravar_comentarios(pasta, d)
     return c
 
@@ -417,11 +463,14 @@ def _codigos_por_id(tipos: set[str]) -> dict[str, str]:
 
 
 def usos_do_banco() -> dict[str, list[dict]]:
-    """Em que projetos e cenas cada código BAN (e MOT, o motion de uma opção) aparece (em qualquer opção)."""
+    """Em que projetos e cenas cada código BAN (e MOT, o motion de uma opção) está de fato aplicado: só a opção
+    escolhida de cada cena (as alternativas não contam). Lido a cada pedido: tirou da cena, o uso some."""
     usos: dict[str, list[dict]] = {}
     for c in PROJETOS.glob('*/cenas.json'):
         for n, k in enumerate((ler_json(c, {}) or {}).get('cenas') or [], 1):
-            for o in k.get('opcoes') or []:
+            ops = k.get('opcoes') or []
+            esc = k.get('escolhida') or 0
+            for o in ops[esc:esc + 1] if esc < len(ops) else ops[:1]:
                 for m in [*(o.get('midias') or []), *([o['motion']] if isinstance(o.get('motion'), str) else [])]:
                     x = {'projeto': c.parent.name, 'cena': n}
                     if x not in usos.setdefault(m, []):
@@ -463,7 +512,7 @@ def _banco_estatico() -> dict[str, dict]:
                     'largura': m.get('largura') or base.get('largura'), 'altura': m.get('altura') or base.get('altura'),
                     'tags': m.get('tags') or [], 'miniatura': url(BIBLIOTECA / 'banco' / i / 'miniatura.jpg'), 'url': u,
                     'pai': m.get('pai'), 'recorte': m.get('recorte'), 'proporcao': m.get('proporcao'),
-                    'estado': m.get('estado'), 'criado_em': m.get('criado_em')}
+                    'estado': m.get('estado'), 'favorito': bool(m.get('favorito')), 'criado_em': m.get('criado_em')}
     _BANCO.update(chave=chave, linhas=linhas)
     return linhas
 
@@ -471,9 +520,15 @@ def _banco_estatico() -> dict[str, dict]:
 def banco() -> list[dict]:
     usos = usos_do_banco()
     out = []
-    for x in _banco_estatico().values():
+    est = _banco_estatico()
+    # um vídeo conta como usado quando um trecho dele foi usado (o filtro Usados / Não usados olha a família)
+    pais_usados = {x['pai'] for x in est.values() if x.get('pai') and x['codigo'] and usos.get(x['codigo'])}
+    for x in est.values():
         usado = usos.get(x['codigo'], []) if x['codigo'] else []
-        out.append({**x, 'estado': x['estado'] or ('usado' if usado else None), 'usado_em': usado})
+        x = {**x, 'trecho_usado': x['id'] in pais_usados}
+        # o estado é o do item: aprovado, revisar (o padrão) ou recusado; "usado" é o filtro, pelo usado_em
+        e = str(x['estado'] or '')
+        out.append({**x, 'estado': 'recusado' if e.startswith('recusad') else 'aprovado' if e.startswith('aprovad') else 'revisar', 'usado_em': usado})
     return sorted(out, key=lambda x: x.get('criado_em') or '', reverse=True)
 
 
@@ -496,8 +551,8 @@ def presets() -> list[dict]:
 
 def editar_preset(codigo: str, corpo: dict) -> dict:
     """O que a página Presets muda num preset (como o PATCH do 18): `nome`, `aprovado` e `sons` (os sons por momento da
-    receita: `[{momento, som, opcoes?, intensidade, atraso}]`). Onde ele vale é a tabela de encaixe (`PUT /api/encaixe`);
-    a receita em si é do Claude."""
+    receita: `[{momento, som, opcoes?, intensidade, atraso}]`) e `receita` (o "Salvar como padrão do preset" de uma cena:
+    os ajustes rápidos dela passam a valer no preset). Onde ele vale é a tabela de encaixe (`PUT /api/encaixe`)."""
     r = biblioteca.codigos().get(codigo.upper())
     i = r['id'] if r and r.get('tipo') == 'preset' else codigo
     arq = BIBLIOTECA / 'presets' / f'{i}.json'
@@ -524,6 +579,17 @@ def editar_preset(codigo: str, corpo: dict) -> dict:
                     raise Recusa(f'{s_!r} não é um som da biblioteca.')
         d['receita']['sons'] = [{'momento': x['momento'], 'som': x.get('som'), **({'opcoes': x['opcoes']} if x.get('opcoes') else {}),
                                  'intensidade': x.get('intensidade', 'baixo'), 'atraso': float(x.get('atraso') or 0)} for x in sons]
+    if 'rapidos' in corpo:  # "Ajustes na edição do insert": quais ajustes rápidos a cena mostra
+        rap = corpo['rapidos']
+        if not (isinstance(rap, list) and all(isinstance(x, str) for x in rap)) or len(rap) > 9:
+            raise Recusa('rapidos é a lista dos ajustes rápidos que a cena mostra (até 9).')
+        d['rapidos'] = rap
+    if 'receita' in corpo:  # "Salvar como padrão do preset": a receita com os ajustes rápidos de uma cena aplicados
+        rc = corpo['receita']
+        if not (isinstance(rc, dict) and isinstance(rc.get('cards'), list) and rc['cards']
+                and all(isinstance(c, dict) and isinstance(c.get('repouso'), dict) for c in rc['cards'])):
+            raise Recusa('receita é {formato, fundo, duracao_ref, cards: [{repouso, entrada, saida, …}], …}.')
+        d['receita'] = {**rc, 'sons': d['receita'].get('sons', rc.get('sons', []))}  # os sons seguem os da página Presets
     gravar_json(arq, d)
     return next(x for x in presets() if x['id'] == i)
 
@@ -598,6 +664,7 @@ def motions() -> list[dict]:
     cod = _codigos_por_id({'motion'})
     tags = ler_json(BIBLIOTECA / 'motions' / '_tags.json', {}) or {}
     usos = usos_do_banco()
+    estados = ler_json(BIBLIOTECA / 'motions' / '_estados.json', {}) or {}
     arqs = sorted((BIBLIOTECA / 'motions' / 'presets').glob('*.html'))
     previas = [BIBLIOTECA / 'motions' / 'previas' / f'{f.stem}.mp4' for f in arqs]
     with ThreadPoolExecutor(8) as ex:
@@ -612,7 +679,8 @@ def motions() -> list[dict]:
         x |= {'tags': tags.get(f.stem) or [], 'usado_em': usado, 'largura': w, 'altura': h,
               'formato': f'{w // math.gcd(w, h)}:{h // math.gcd(w, h)}' if w and h else None,
               'duracao': cab.get('duracao'), 'tipo': 'motion',
-              'estado': 'aprovado' if not cab.get('a_revisar') or cab.get('estado') == 'aprovado' else ('usado' if usado else None)}
+              'estado': (estados.get(f.stem) or {}).get('estado') or ('aprovado' if not cab.get('a_revisar') or cab.get('estado') == 'aprovado' else 'revisar'),
+              'favorito': bool((estados.get(f.stem) or {}).get('favorito'))}
         out.append(x)
     return sorted(out, key=lambda x: x['codigo'] or 'ZZZ')
 
@@ -912,8 +980,27 @@ def criar_trecho(codigo: str, corpo: dict) -> dict:
 
 
 def editar_midia(codigo: str, corpo: dict) -> dict:
-    """`{nome?, inicio?, fim?, recorte?}`: o nome; num trecho, também o intervalo e o recorte (motor/banco.py)."""
+    """`{nome?, estado?, favorito?, inicio?, fim?, recorte?}`: o nome, o estado (aprovado, revisar, recusado) e o
+    favorito; num trecho, também o intervalo e o recorte (motor/banco.py)."""
     return banco_m.editar(codigo, corpo)
+
+
+def editar_motion(codigo: str, corpo: dict) -> dict:
+    """`{estado?, favorito?}` de um motion, em `biblioteca/motions/_estados.json` (o HTML não muda)."""
+    r = biblioteca.codigos().get(codigo) or {}
+    if r.get('tipo') != 'motion':
+        raise Recusa(f'{codigo} não é um motion.')
+    arq = BIBLIOTECA / 'motions' / '_estados.json'
+    tudo = ler_json(arq, {}) or {}
+    e = tudo.setdefault(r['id'], {})
+    if 'estado' in corpo:
+        if corpo['estado'] not in ('aprovado', 'revisar', 'recusado'):
+            raise Recusa('O estado é aprovado, revisar ou recusado.')
+        e['estado'] = corpo['estado']
+    if 'favorito' in corpo:
+        e['favorito'] = bool(corpo['favorito'])
+    gravar_json(arq, tudo)
+    return {'codigo': codigo, **e}
 
 
 def aparar_midia(codigo: str, corpo: dict) -> dict:
@@ -1060,49 +1147,6 @@ def picos_da_midia(h) -> dict:
     return d
 
 
-def recentes(slug: str, h) -> dict:
-    """O que o Claude mudou nas cenas nos últimos `min` minutos (15 por padrão), do mais recente ao mais antigo, para o
-    criador revisar: o número no histórico, quando, o comando (sem o `cena N`) e a 1ª palavra da cena antes da mudança (a
-    cena se acha por ela, mesmo que a numeração mude depois). Lê o histórico de trás para frente, só até o corte."""
-    from datetime import datetime, timedelta
-    q = {k: v[0] for k, v in parse_qs(urlparse(h.path).query).items()}
-    minutos = max(1, min(24 * 60, int(q.get('min') or 15)))
-    corte = (datetime.now() - timedelta(minutes=minutos)).isoformat(timespec='seconds')
-    arq = pasta_do(slug) / 'historico.jsonl'
-    out: list[dict] = []
-
-    def ler(linha: bytes) -> bool:  # False: passou do corte
-        try:
-            e = json.loads(linha)
-        except ValueError:
-            return True
-        if (e.get('quando') or '') < corte:
-            return False
-        m = re.match(r'cena (\d+) (.*)', e.get('comando') or '', re.S)
-        if e.get('autor') == 'criador' or not m:
-            return True
-        antes = next((x.get('antes') for x in e.get('mudancas') or [] if x.get('arquivo') == 'cenas' and x.get('antes')), None)
-        palavra = next((c['palavras'][0] for c in antes or [] if isinstance(c, dict) and c.get('palavras')), None)
-        out.append({'n': e.get('n'), 'quando': e['quando'], 'cena': int(m.group(1)), 'palavra': palavra, 'comando': m.group(2)[:240]})
-        return True
-
-    if arq.is_file():
-        with arq.open('rb') as f:
-            pos, resto = f.seek(0, 2), b''
-            while pos > 0:
-                tam = min(pos, 1 << 20)
-                pos -= tam
-                f.seek(pos)
-                partes = (f.read(tam) + resto).split(b'\n')
-                resto = partes.pop(0) if pos > 0 else b''
-                if not all(ler(x) for x in reversed(partes) if x.strip()):
-                    break
-            else:
-                if resto.strip():
-                    ler(resto)
-    return {'minutos': minutos, 'mudancas': out}
-
-
 def rota(metodo: str, padrao: str):
     def registrar(f):
         ROTAS.append((metodo, re.compile(f'^{padrao}$'), f))
@@ -1117,9 +1161,18 @@ rota('POST', f'/api/projetos/{S}/comentarios')(lambda h, s: comentar(s, h.corpo(
 rota('PATCH', f'/api/projetos/{S}/comentarios/{S}')(lambda h, s, c: mudar_comentario(s, c, h.corpo()))
 rota('DELETE', f'/api/projetos/{S}/comentarios/{S}')(lambda h, s, c: apagar_comentario(s, c))
 rota('POST', f'/api/projetos/{S}/exportar')(lambda h, s: exportar(s))
+
+
+@rota('POST', f'/api/projetos/{S}/finder')
+def _finder(h, slug):
+    # abre a pasta do projeto no Finder, com a final/ selecionada (onde ficam os exportados)
+    pasta = pasta_do(slug)
+    final = pasta / 'final'
+    subprocess.run(['open', '-R', str(final)] if final.is_dir() else ['open', str(pasta)], check=False)
+    return {'ok': True}
+
 rota('GET', f'/api/projetos/{S}/exportacao')(lambda h, s: exportacao(s))
 rota('GET', f'/api/projetos/{S}/picos')(lambda h, s: picos(s))
-rota('GET', f'/api/projetos/{S}/recentes')(lambda h, s: recentes(s, h))
 rota('GET', '/api/picos')(picos_da_midia)
 rota('GET', '/api/claude')(lambda h: claude())
 rota('GET', '/api/catalogo')(lambda h: catalogo())
@@ -1137,6 +1190,7 @@ rota('PATCH', f'/api/presets/{S}')(lambda h, c: editar_preset(c, h.corpo()))
 rota('GET', '/api/transicoes/pares')(lambda h: pares_de_transicao())
 rota('PUT', '/api/transicoes/ordem/([^/]+)')(lambda h, par: definir_ordem_transicoes(unquote(par), h.corpo()))
 rota('GET', '/api/motions')(lambda h: motions())
+rota('PATCH', f'/api/motions/{S}')(lambda h, c: editar_motion(c, h.corpo()))
 rota('GET', '/api/transicoes')(lambda h: transicoes())
 rota('GET', '/api/transicoes/motivos')(lambda h: {'motivos': biblioteca.motivos()})
 rota('PUT', '/api/transicoes/motivos')(lambda h: gravar_motivos(h.corpo()))
@@ -1163,6 +1217,15 @@ def _comando(h, slug):
     if not isinstance(args, list) or not args:
         raise Recusa('O comando é {"args": ["cena", "4", "opcao", "2"]}.')
     return {'texto': comandos.executar(pasta, [str(a) for a in args], autor='criador', a_pedido=bool(corpo.get('a_pedido')))}
+
+
+@rota('DELETE', f'/api/projetos/{S}')
+def _apagar_projeto(h, slug):
+    """O projeto inteiro vai para a lixeira (a página Lixeira restaura). Recusa se o Claude estiver editando."""
+    pasta = pasta_do(slug)
+    _travado(pasta)
+    nome = (ler_json(pasta / 'projeto.json') or {}).get('nome') or slug
+    return para_lixeira(pasta, 'projeto', nome)
 
 
 @rota('POST', f'/api/projetos/{S}/desfazer')
@@ -1198,6 +1261,9 @@ class Handler(BaseHTTPRequestHandler):
             corpo = gzip.compress(corpo, compresslevel=4)
         self.send_response(status)
         self.send_header('Content-Type', 'application/json; charset=utf-8')
+        if gz:
+            self.send_header('Content-Encoding', 'gzip')
+            self.send_header('Vary', 'Accept-Encoding')
         self.send_header('Content-Length', str(len(corpo)))
         self._cabecalhos_comuns()
         self.end_headers()
@@ -1234,9 +1300,6 @@ class Handler(BaseHTTPRequestHandler):
         except Exception as e:  # noqa: BLE001 — a interface mostra a mensagem em vez de ficar sem resposta
             self._json({'erro': f'{type(e).__name__}: {e}'}, 500)
 
-        if gz:
-            self.send_header('Content-Encoding', 'gzip')
-            self.send_header('Vary', 'Accept-Encoding')
     def do_OPTIONS(self):
         self.send_response(204)
         self._cabecalhos_comuns()

@@ -5,7 +5,8 @@ import pytest
 
 REGISTRO = {'BAN-001': {'tipo': 'midia', 'id': 'a'}, 'BAN-002': {'tipo': 'midia', 'id': 'b'}, 'BAN-002.1': {'tipo': 'trecho', 'id': 'c', 'pai': 'b'},
             'MOT-01': {'tipo': 'motion', 'id': 'lettering'}, 'PRE-01': {'tipo': 'preset', 'id': 'p'},
-            'TRA-01': {'tipo': 'transicao', 'id': 't'}, 'SOM-01': {'tipo': 'som', 'id': 's'}}
+            'TRA-01': {'tipo': 'transicao', 'id': 't'}, 'SOM-01': {'tipo': 'som', 'id': 's'},
+            'TRI-01': {'tipo': 'trilha', 'id': 'tr1'}, 'TRI-02': {'tipo': 'trilha', 'id': 'tr2'}}
 
 
 def palavras(n=12, passo=0.5, dur=0.4):

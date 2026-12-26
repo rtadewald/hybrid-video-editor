@@ -1,5 +1,5 @@
-import { useEffect, useRef, useState } from 'react'
-import { segundos, type MidiaBanco } from './Biblioteca'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { segundos, LinkUso, type MidiaBanco } from './Biblioteca'
 
 // O recorte (motor/banco.py): cada trecho pode levar também uma região do quadro, escolhida por proporção (Livre, 9:16,
 // 4:5, 1:1, 16:9) numa caixa por cima do vídeo (arrastar move; o canto ajusta o tamanho). Sem arquivo novo: a prévia e a
@@ -39,7 +39,10 @@ async function enviar(metodo: string, caminho: string, corpo: unknown) {
  *  novos), e o botão vira "Usar N trechos": salva o que mudou e devolve os códigos marcados, na ordem do vídeo. */
 export type UsarTrechos = { marcados: string[]; onUsar: (codigos: string[]) => void }
 
-export default function Trechos({ m, todas, onSalvo, usar }: { m: MidiaBanco; todas: MidiaBanco[]; onSalvo: () => void; usar?: UsarTrechos }) {
+/** `cabeca` e `info` (o modal do Banco, no desenho do 18): o vídeo à esquerda, com os controles; à direita o nome, os
+ *  trechos e os dados; a faixa embaixo, na largura toda. `destaque`: o código do trecho clicado no Banco, que já abre
+ *  escolhido (em amarelo) e com o vídeo no começo dele. */
+export default function Trechos({ m, todas, onSalvo, usar, destaque, cabeca, info }: { m: MidiaBanco; todas: MidiaBanco[]; onSalvo: () => void; usar?: UsarTrechos; destaque?: string; cabeca?: ReactNode; info?: ReactNode }) {
   const imagem = m.tipo === 'imagem'
   const dur = imagem ? 0 : m.duracao ?? 0
   const fonte = (m.largura ?? 16) / (m.altura ?? 9)
@@ -49,7 +52,10 @@ export default function Trechos({ m, todas, onSalvo, usar }: { m: MidiaBanco; to
   const inicial = () => (todas as Item[]).filter((x) => x.pai === m.id).map((x) => { const [a, b] = intervalo(x.url, dur); const t: T = { codigo: x.codigo, nome: x.nome ?? x.codigo, inicio: a, fim: b, recorte: x.recorte ?? null, proporcao: x.proporcao ?? null, usar: !!usar?.marcados.includes(x.codigo) }; return { ...t, orig: assinatura(t) } }).sort((a, b) => a.inicio - b.inicio)
   const [lista, setLista] = useState<T[]>(inicial)
   const [tirados, setTirados] = useState<T[]>([])
-  const [sel, setSel] = useState(-1)
+  const [sel, setSel] = useState(() => destaque ? inicial().findIndex((t) => t.codigo === destaque) : -1)
+  const primeira = useRef(true)
+  const raiz = useRef<HTMLDivElement>(null)
+  useEffect(() => { raiz.current?.querySelector('.tr-item.sel')?.scrollIntoView({ block: 'nearest' }) }, [])
   const [agora, setAgora] = useState(0)
   const [tocando, setTocando] = useState(false)
   const [entrada, setEntrada] = useState<number | null>(null)
@@ -62,7 +68,9 @@ export default function Trechos({ m, todas, onSalvo, usar }: { m: MidiaBanco; to
   const [aviso, setAviso] = useState('')
   // o banco relido (depois de salvar ou aparar): a lista volta a ser a do servidor, se não há nada por salvar
   const salvo = useRef(false)
-  useEffect(() => { if (!mudou || salvo.current) { salvo.current = false; setLista((l) => { const marc = new Set(l.filter((t) => t.usar && t.codigo).map((t) => t.codigo)); return inicial().map((t) => (marc.has(t.codigo) ? { ...t, usar: true } : t)) }); setSel(-1) } }, [todas]) // eslint-disable-line react-hooks/exhaustive-deps
+  const montado = useRef(false)
+  const selRef = useRef(sel); selRef.current = sel
+  useEffect(() => { if (!montado.current) { montado.current = true; return } if (!mudou || salvo.current) { salvo.current = false; setLista((l) => { const marc = new Set(l.filter((t) => t.usar && t.codigo).map((t) => t.codigo)); const cod = l[selRef.current]?.codigo; const n = inicial().map((t) => (marc.has(t.codigo) ? { ...t, usar: true } : t)); setSel(cod ? n.findIndex((t) => t.codigo === cod) : -1); return n }) } }, [todas]) // eslint-disable-line react-hooks/exhaustive-deps
   const versao = `v=${m.duracao ?? 0}` // o original aparado muda a duração: o navegador não reaproveita o vídeo velho
 
   useEffect(() => { if (imagem) return; fetch(`/api/banco/${m.codigo}/tira`).then((r) => (r.ok ? r.json() : null)).then((j) => j?.url && setTira(j.url)).catch(() => {}) }, [m.codigo, m.duracao, imagem])
@@ -211,13 +219,13 @@ export default function Trechos({ m, todas, onSalvo, usar }: { m: MidiaBanco; to
   const passo = [0.1, 0.2, 0.5, 1, 2, 5, 10, 15, 30, 60, 120, 300].find((p) => dur / p <= 12) ?? 600
   const atual = sel >= 0 ? lista[sel] : null
   const rc = atual?.recorte
-  return (
-    <div className="tr">
+  const pPalco = (
       <div className="tr-palco">
         <div className="tr-quadro" ref={quadro} style={{ ['--a' as string]: fonte }}>
           {imagem
             ? <img src={m.url ?? m.miniatura ?? ''} alt="" />
-            : <video ref={v} src={`${(m.url ?? '').split('#')[0]}?${versao}`} poster={m.miniatura ?? undefined} playsInline preload="auto" muted onClick={alternar} />}
+            : <video ref={v} src={`${(m.url ?? '').split('#')[0]}?${versao}`} poster={m.miniatura ?? undefined} playsInline preload="auto" muted controls={!!cabeca && !rc} onClick={cabeca ? undefined : alternar}
+                onLoadedMetadata={() => { if (primeira.current && sel >= 0 && lista[sel]) buscar(lista[sel].inicio); primeira.current = false }} />}
           {rc && (
             <div className="tr-recorte" onPointerDown={naCaixa} style={{ left: `${rc.x * 100}%`, top: `${rc.y * 100}%`, width: `${rc.w * 100}%`, height: `${rc.h * 100}%` }}>
               <i className="tr-canto" data-canto="1" />
@@ -226,20 +234,26 @@ export default function Trechos({ m, todas, onSalvo, usar }: { m: MidiaBanco; to
           )}
         </div>
       </div>
-      {atual && (
+  )
+  const pProps = (
+      atual && (
         <div className="tr-props">
           <span className="tr-dica">Recorte do trecho {sel + 1}:</span>
           {!imagem && <button className={!atual.recorte ? 'sel' : ''} onClick={() => proporcao(sel, null)}>Sem recorte</button>}
           {PROPS.map(([p]) => <button key={p} className={atual.recorte && (atual.proporcao ?? 'livre') === p ? 'sel' : ''} onClick={() => proporcao(sel, p)}>{p === 'livre' ? 'Livre' : p}</button>)}
           {!imagem && <button className="tr-aparar" disabled={salvando} onClick={aparar} title="Regrava o original só com este intervalo (libera disco); o original de hoje vai para a Lixeira">Aparar o original aqui</button>}
         </div>
-      )}
-      {!imagem && <div className="tr-controles">
+      )
+  )
+  const pCtrl = (
+      !imagem && <div className="tr-controles">
         <button className="tr-tocar" onClick={alternar} title="Tocar / pausar (Espaço)">{tocando ? '❚❚' : '▶'}</button>
         <span className="tr-tempo"><b>{segundos(agora)}</b> / {segundos(dur)}</span>
         <span className="tr-dica">{entrada != null ? `entrada em ${segundos(entrada)} · O fecha` : 'arraste na faixa para criar · I / O · ← → um quadro'}</span>
-      </div>}
-      {!imagem && <div className="tr-linha">
+      </div>
+  )
+  const pLinha = (
+      !imagem && <div className="tr-linha">
         <div className="tr-regua" onPointerDown={(e) => { buscar(emT(e.clientX)); segue((ev) => buscar(emT(ev.clientX))) }}>
           {Array.from({ length: Math.floor(dur / passo) + 1 }, (_, k) => <span key={k} style={{ left: pc(k * passo) }}>{segundos(k * passo)}</span>)}
         </div>
@@ -252,7 +266,9 @@ export default function Trechos({ m, todas, onSalvo, usar }: { m: MidiaBanco; to
           ))}
           <i className="tr-agulha" style={{ left: pc(agora) }} />
         </div>
-      </div>}
+      </div>
+  )
+  const pLista = (
       <div className="tr-lista">
         {lista.length === 0 && <span className="tr-dica">{imagem ? 'Nenhum recorte ainda.' : 'Nenhum trecho ainda: arraste na faixa para marcar um.'}</span>}
         {lista.map((t, k) => (
@@ -264,9 +280,13 @@ export default function Trechos({ m, todas, onSalvo, usar }: { m: MidiaBanco; to
             <small>{t.codigo ?? 'novo'}{imagem ? '' : ` · ${segundos(t.fim - t.inicio)}`}{t.recorte ? ` · recorte ${t.proporcao ?? 'livre'}` : ''}</small>
             {!imagem && <button onClick={(e) => { e.stopPropagation(); tocarTrecho(k) }} title="Tocar só o trecho">▶</button>}
             <button onClick={(e) => { e.stopPropagation(); tirar(k) }} title="Tirar o trecho (vai para a Lixeira ao salvar)">✕</button>
+            {(() => { const us = t.codigo ? todas.find((x) => x.codigo === t.codigo)?.usado_em ?? [] : []
+              return us.length > 0 && <span className="tr-usos">Usado em {us.map((u, i) => <LinkUso key={i} u={u} />)}</span> })()}
           </div>
         ))}
       </div>
+  )
+  const pPe = (
       <div className="tr-pe">
         {erro && <span className="tr-erro">{erro}</span>}
         {aviso && <span className="tr-dica">{aviso}</span>}
@@ -279,6 +299,22 @@ export default function Trechos({ m, todas, onSalvo, usar }: { m: MidiaBanco; to
             </>
           : <button className="tr-salvar" disabled={!mudou || salvando} onClick={() => salvar()}>{salvando ? 'Salvando…' : 'Salvar trechos'}</button>}
       </div>
+  )
+  if (cabeca) return (
+    <div className="tr tr-grande" ref={raiz}>
+      <div className="tr-esq">{pPalco}{pProps}</div>
+      <div className="tr-lado">
+        {cabeca}
+        <small className="rotulo">{imagem ? 'Recortes' : 'Trechos'} · {lista.length}</small>
+        {pLista}
+        {info}
+      </div>
+      <div className="tr-baixo">{pCtrl}{pLinha}{pPe}</div>
+    </div>
+  )
+  return (
+    <div className="tr">
+      {pPalco}{pProps}{pCtrl}{pLinha}{pLista}{pPe}
     </div>
   )
 }

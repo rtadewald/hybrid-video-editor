@@ -37,7 +37,7 @@ export type Geometria = { modo: 'metade' | ModoAtor; s: number; tx: number; ty: 
  *  apoiado embaixo, com a janela começando em 72% do quadro. */
 const PADRAO_MODO: Record<ModoAtor, { x: number; y: number; escala: number }> = {
   janela: { x: 0.5, y: 1 - 0.55 / 2, escala: 0.55 },
-  recortado: { x: 1 - 0.46 / 2 + 0.02, y: 1 - 0.46 / 2, escala: 0.46 }, // no 24, o canto sem o cenário: só a pessoa, apoiada embaixo à direita
+  recortado: { x: 1 - 0.46 / 2, y: 1 - 0.46 / 2, escala: 0.46 }, // no 24, o canto sem o cenário: só a pessoa, apoiada embaixo à direita (rente à borda: passar dela cortava o braço, VSL 19 k22)
   canto: { x: 1 - 0.34 / 2 - 0.04, y: 1 - 0.34 / 2 - 0.035, escala: 0.34 },
   caixa: { x: 0.5, y: 0.82, escala: 0.41 }, // o centro e a largura da caixa
 }

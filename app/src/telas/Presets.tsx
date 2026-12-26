@@ -3,15 +3,17 @@ import Icone from '../Icone'
 import { cache, useApi } from '../api'
 import Biblioteca, { Aviso, Grupo, casa, Cod, segundos } from './Biblioteca'
 import Simulacao, { amostrasDoBanco, aspectosSim, descreverDivisao, PROPORCOES, type Amostras, type Proporcoes } from '../previa/Simulacao'
-import { formaDoPreset, telaTodaPermitida, type Forma } from '../previa/divisao'
+import { formaSemEscolha, telaTodaPermitida, type Forma } from '../previa/divisao'
 import type { PresetApi } from '../previa/tipos'
+import type { Receita } from '../previa/presets'
+import { RapidosDoPreset, ReceitaPreset } from './ReceitaPreset'
 
 // Presets: a tabela de encaixe (spec §2.3), uma disposição por vez. Para cada formato de mídia e quantidade, os presets
 // permitidos e o padrão; o criador marca outro padrão, tira e põe permitidos, e grava (PUT /api/encaixe).
 type Pose = { dx?: number; dy?: number; escala?: number; altura?: number; rot?: number; opacidade?: number; desfoque?: number }
 type Card = { midia?: number; inicio_frac?: number; fim_frac?: number | null; repouso: { cx: number; cy: number; w: number; h: number; rot?: number; raio?: number; z?: number }; entrada?: { duracao?: number; de?: Pose } | null; saida?: { duracao?: number; para?: Pose } | null }
 type Receita = { formato?: string; duracao_ref?: number; cards?: Card[] }
-export type Preset = { codigo: string; id: string; nome: string; descricao?: string; formato?: string; receita?: Receita; previa?: string; referencia?: { url: string; inicio: number; fim: number } | null; aprovado?: boolean | null; fontes?: { ref: string; inicio: number; fim: number }[]; formatos?: string[] }
+export type Preset = { codigo: string; id: string; nome: string; descricao?: string; formato?: string; receita?: Receita; previa?: string; referencia?: { url: string; inicio: number; fim: number } | null; aprovado?: boolean | null; fontes?: { ref: string; inicio: number; fim: number }[]; formatos?: string[]; rapidos?: string[] }
 type Disposicao = { id: string; nome: string; o_que_e?: string; ator?: boolean; aceita?: string[] }
 type Catalogo = { formatos: Record<string, { disposicoes: Disposicao[] }> }
 type Linha = { disposicao?: string; formato?: string; formato_midia?: string; quantas?: number; padrao?: string | null; permitidos: string[]; saida?: string }
@@ -220,8 +222,12 @@ function ModalPreset({ p, amostras, usos, editar, mudarUso, tornarPadrao, fechar
     addEventListener('keydown', tecla); return () => removeEventListener('keydown', tecla)
   }, [fechar])
   const aspectos = useMemo(() => aspectosSim(s.n, s.prop), [s.n, s.prop])
-  const r = p.receita as ReceitaToda
-  const api = p as unknown as PresetApi
+  // a receita em edição (os sliders mexem na simulação na hora; gravam ao soltar)
+  const [rascunho, setRascunho] = useState<Receita | null>(null)
+  const [card, setCard] = useState(0)
+  const r = (rascunho ?? p.receita) as ReceitaToda
+  const api = { ...p, receita: r } as unknown as PresetApi
+  const mudarReceita = (nova: Receita, gravar: boolean) => { setRascunho(nova); if (gravar) void editar({ receita: nova }) }
   const dividida = s.tela.startsWith('dividida')
   const podeTelaToda = telaTodaPermitida('dividida', false, aspectos)
   const forma = dividida ? (s.forma === 'tela-toda' && !podeTelaToda ? 'card' : s.forma) : undefined
@@ -231,7 +237,7 @@ function ModalPreset({ p, amostras, usos, editar, mudarUso, tornarPadrao, fechar
     if (!PROPORCOES(novo.n).some((y) => y.id === novo.prop)) novo.prop = novo.n === 1 ? '16:9' : 'deitada'
     return novo
   })
-  const formaPadrao = formaDoPreset(api)
+  const formaPadrao = formaSemEscolha(api, aspectos)
   return (
     <div className="modal-fundo" onClick={fechar}>
       <div className="painel modal-preset" onClick={(e) => e.stopPropagation()}>
@@ -253,8 +259,6 @@ function ModalPreset({ p, amostras, usos, editar, mudarUso, tornarPadrao, fechar
               <span className="cp-rotulo dir">Simulação</span>
             </div>
             {p.descricao && <p className="mp-desc">{p.descricao}</p>}
-          </div>
-          <div className="mp-lado">
             <section className="mp-bloco">
               <small className="rotulo">Simular</small>
               <div className="chips">{TELAS.map((t) => <button key={t.id} className={s.tela === t.id ? 'ativo' : ''} onClick={() => muda({ tela: t.id })}>{t.nome}</button>)}</div>
@@ -273,8 +277,11 @@ function ModalPreset({ p, amostras, usos, editar, mudarUso, tornarPadrao, fechar
               <p className="mp-divisao">{descreverDivisao(api, s.tela, aspectos, forma)}</p>
             </section>
             <ValeEm usos={usos} mudar={mudarUso} tornarPadrao={tornarPadrao} />
+            <RapidosDoPreset p={api as unknown as Parameters<typeof RapidosDoPreset>[0]['p']} gravar={(rapidos) => void editar({ rapidos })} />
             <SonsDoPreset r={r} salvar={(sons) => editar({ sons })} />
           </div>
+          <div className="mp-lado"><ReceitaPreset r={r as unknown as Receita} mudar={mudarReceita} parte="lugar" card={card} escolherCard={setCard} /></div>
+          <div className="mp-lado"><ReceitaPreset r={r as unknown as Receita} mudar={mudarReceita} parte="movimento" card={card} escolherCard={setCard} /></div>
         </div>
       </div>
     </div>

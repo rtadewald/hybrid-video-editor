@@ -7,9 +7,9 @@ export type MidiaInfo = { codigo: string; nome: string; tipo: string; formato?: 
 export type OpcaoInfo = { midias: MidiaInfo[]; motion: { codigo: string; nome: string; previa?: string } | null }
 export type Opcao = { midias?: string[]; motion?: string; campos?: Record<string, string>; aparece?: string; disposicao?: string; nota?: string }
 export type Cena = {
-  n: number; palavras: [string, string]; disposicao: string; aparece: string
+  n: number; palavras: [string, string]; disposicao: string; aparece: string; legenda_y?: number
   opcoes: Opcao[]; escolhida: number
-  encaixe: { preset: string | null; ajustes: Record<string, unknown> }
+  encaixe: { preset: string | null; ajustes: Record<string, unknown>; rapidos?: Record<string, string> }
   enriquecimento: { entrada: string | null; sons: { som: string; palavra: string }[] }
   autor: 'claude' | 'criador'
   efetiva?: { disposicao: string; aparece: string; entrada?: string | null; entrada_do_par?: boolean; entrada_familia?: string; entrada_autor?: string | null }
@@ -17,7 +17,7 @@ export type Cena = {
   opcoes_info?: OpcaoInfo[]
   encaixe_linha?: { padrao: string; permitidos: string[] } | null
 }
-export type Comentario = { id: string; palavra: string; t: number; ate?: string; fim?: number | null; geral?: boolean; texto: string; autor: string; anexos: string[]; midias: string[]; criado_em: string; resolvido: boolean }
+export type Comentario = { id: string; palavra: string; t: number; ate?: string; fim?: number | null; geral?: boolean; texto: string; autor: string; anexos: string[]; midias: string[]; criado_em: string; resolvido: boolean; andamento?: boolean; resposta?: string; resolvido_em?: string; resolvido_por?: string; aprovado?: boolean; refazer?: boolean }
 export type Palavra = { id: string; texto: string; ini: number; fim: number }
 export type PalavraBruta = { id: string; texto: string; inicio: number; fim: number; fica: boolean; t: number | null }
 export type Dados = {
@@ -33,7 +33,7 @@ export type Dados = {
   legenda?: { ajustes: Record<string, { texto: string }> }
   cortes?: { parametros?: Record<string, number>; duvidas?: unknown[] }
   duracao: number; versoes: number[]; historico: number; trava: Dados['projeto']['trava']
-  clipes: { id?: string; fonte: string; inicio: number; fim: number; ini: number; fim_saida: number; palavra_ini?: string; palavra_fim?: string }[]
+  clipes: { id?: string; fonte: string; inicio: number; fim: number; ini: number; fim_saida: number; palavra_ini?: string; palavra_fim?: string; intercalado?: boolean }[]
   fontes: Record<string, { proxy: string; rosto?: string; largura: number; altura: number }>
 }
 
@@ -104,7 +104,7 @@ export function useProjeto(slug: string | null) {
     desfazer: () => acao(() => pedir(`projetos/${s}/desfazer`, 'POST')),
     voltarVersao: (n: number) => acao(() => pedir(`projetos/${s}/versoes/${n}/voltar`, 'POST')),
     comentar: (c: { palavra: string; ate?: string; geral?: boolean; texto: string; midias: string[]; anexos: { nome: string; dados: string }[] }) => acao(() => pedir(`projetos/${s}/comentarios`, 'POST', c)),
-    mudarComentario: (id: string, m: { resolvido?: boolean; texto?: string }) => acao(() => pedir(`projetos/${s}/comentarios/${id}`, 'PATCH', m)),
+    mudarComentario: (id: string, m: { resolvido?: boolean; texto?: string; aprovado?: boolean; refazer?: boolean }) => acao(() => pedir(`projetos/${s}/comentarios/${id}`, 'PATCH', m)),
     apagarComentario: (id: string) => acao(() => pedir(`projetos/${s}/comentarios/${id}`, 'DELETE')),
   }
 }

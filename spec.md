@@ -60,6 +60,43 @@ finos seguem sendo ajustados com o uso, etapa por etapa.
 ✅ O Claude escolhe **o conteúdo** (a mídia, o motion, que podem ser novos a cada vídeo) e **a disposição**. Ele **não
 escolhe** zoom, posição, recorte nem tamanho: isso vem do preset, e só o criador ajusta à mão.
 
+✅ **As três rotas de cada insert** (22/12/2026; a regra que guia a edição e o app inteiro). Todo insert entra por uma
+delas, nesta ordem de preferência:
+
+1. **Preset pronto (o padrão).** O Claude busca a mídia boa para a frase (no banco ou na web) e ela entra **como é**:
+   deitada, em pé ou quadrada, inteira. O movimento vem de um dos presets **aprovados** que valem para aquela disposição,
+   aquela quantidade e aquele formato de mídia, na ordem dos favoritos da situação. A mídia escolhe o preset, nunca o
+   contrário: **não se recorta uma mídia para ela caber num preset** (um vídeo deitado vira um card de mídia deitada,
+   não um recorte 9:16 em tela toda). Recorte no Banco só quando o conteúdo pede foco (o botão, a tela sem a barra do
+   navegador), e o recorte é escolhido pelo que mostra.
+2. **Personalizado.** Quando o trecho pede algo feito sob medida (um vídeo montado por fora, um motion novo), aquele
+   trecho vira **Personalizado**: a peça pronta é plugada na cena e nenhum preset vai por cima. Nada de colar uma edição
+   pronta como se fosse mídia do banco (um clipe de outra VSL com zoom e transição gravados, um "quadro parado" tirado
+   dele): uma foto entra como imagem, e o movimento é do preset.
+3. **Preset novo.** Quando nenhum preset pronto encaixa no que o trecho pede, o Claude **propõe antes** (a referência,
+   o que o preset faz, onde vale: telas, quantas mídias, formatos), constrói no padrão do app (a receita: cards, tempo,
+   entrada e saída com curvas, movimento contínuo, sons) e ele entra **a revisar**. Só é usado na edição depois que o
+   criador aprova na tela de Presets. "Nenhum serve" nunca vira Corte seco por falta de opção, nem recorte, nem edição
+   por fora sem a rota 2.
+
+✅ **O app nas três rotas** (22/12/2026, portado do 18):
+- **Rota 1:** a faixa de presets da cena traz os aprovados primeiro; um preset a revisar aparece com o selo "a revisar",
+  o criador pode testá-lo e o Claude não consegue usá-lo (`cena N preset` recusa). Embaixo, os **ajustes rápidos** do
+  preset (entrada, saída, até onde desliza, zoom, mergulha em, zoom lento, desfoque, tamanho, quando o próximo entra), só
+  naquela cena (`cena N rapido <ajuste> <opção>|-`), e o "Salvar como padrão do preset", que grava os ajustes da cena na
+  receita (vale para todas as cenas e vídeos que o usam).
+- **Rota 2:** a variação **Peça pronta** do Personalizado (`disposicao peca`): a peça feita por fora (um vídeo do banco ou
+  um motion) na tela toda, como foi feita, em qualquer formato e sem preset (o validador e o `preset` recusam um).
+- **Rota 3:** `ed preset propor "<nome>" <receita.json|PRE-…> descricao="…" [vale=disp:formato:quantas,…]` cria o preset
+  a revisar (a receita conferida; `vale` põe nas linhas do encaixe, no fim, nunca como padrão); `ed preset receita`
+  troca a receita enquanto ele está a revisar. Na tela de Presets, o modal do preset tem o **editor da receita** (tempo,
+  movimento contínuo, zoom na mídia, onde fica, entrada e saída com as curvas bezier, por card) e a escolha de quais
+  ajustes rápidos a cena mostra; a simulação acompanha cada slider e grava ao soltar.
+
+⏳ Diferente do 18, de propósito: onde o preset vale continua sendo a tabela de encaixe (o "Vale em" do modal edita as
+linhas dela), não um campo do preset. Ficaram de fora a Forma (já é um ajuste da cena) e o som (os sons do preset já têm
+as opções por cena).
+
 ✅ **Disposições 9:16** (lista fechada; nova só com o criador):
 
 | # | Disposição | O que é |
@@ -71,6 +108,8 @@ escolhe** zoom, posição, recorte nem tamanho: isso vem do preset, e só o cria
 | 5 | Canto | Insert em tela cheia, ator recortado no canto |
 | 6 | Insert tela cheia | Sem o ator: a mídia ou o motion na tela toda (a Motion tela cheia entrou aqui em 20/12/2026) |
 | 7 | Comentário | O card de comentário de seguidor com o ator ⏳ (confirmar se ainda se usa) |
+| 8 | Peça pronta | Personalizado: a peça feita por fora na tela toda, sem o ator e sem preset (a rota 2; 22/12/2026) |
+| 9 | Sobreposto | O ator na tela toda e a mídia por cima dele (uma imagem, um vídeo, uma tarja), sem preset: o criador escolhe a posição, o tamanho e a entrada (seco, fade, sobe, zoom; a saída é a mesma ao contrário). No Encaixe é o conceito "Sobreposto" (os conceitos em duas linhas de três; 23/12/2026) |
 
 ✅ **16:9 é outro universo:** as suas disposições e os seus presets, definidos à parte (podem parecer com os do 9:16).
 
@@ -82,7 +121,8 @@ presets permitidos e o padrão. O app aplica o padrão; o Claude só troca por o
 primeira versão a partir dos 18 presets aprovados do 19 e o criador revisa na tela de Presets antes do primeiro vídeo.
 
 ✅ **Mídia que não cabe é recusada.** Cada linha da tabela declara o formato que aceita. Nada de corte ou zoom
-automático para fazer caber: troca-se a disposição ou recorta-se a mídia de propósito no Banco.
+automático para fazer caber: troca-se a disposição (ou o preset, para um que valha naquele formato); recortar a mídia
+no Banco só pelo que ela mostra, nunca para caber (as três rotas, acima).
 
 ✅ **Motion novo** pode nascer durante a edição (cada vídeo pede algo), com a mesma lógica de desenho do 19 (HTML +
 GSAP, campos preenchíveis). O que é fechado é como ele entra na tela.
@@ -103,8 +143,20 @@ motion). Onde a mídia é óbvia (uma gravação do criador, o vídeo oficial), 
 - ✅ **À mão, no app:** trocar a mídia de um insert · trocar o preset · mudar a disposição · posição e tamanho do ator ·
   texto da legenda · transição · trilha e volumes · esticar ou mover uma cena. **Cortes palavra por palavra** ficam para
   a segunda leva.
-- ✅ **Versão** = uma foto do projeto (JSON) a cada entrega do Claude, com os comentários presos a ela, mais o desfazer
-  passo a passo. Voltar a uma versão é um clique.
+- ✅ **Versão** = uma foto do projeto (JSON) a cada entrega do Claude, mais o desfazer passo a passo. Voltar a uma versão
+  é um clique. Os comentários não têm versão.
+- ✅ **Os comentários têm 4 estados** (24/12): aberto (o criador acabou de fazer), revisão (o Claude corrigiu e
+  respondeu), aprovado (✓: verde, fecha numa linha, o clique abre) e recusado (♻️: âmbar; abre uma caixinha em cima
+  para o porquê, que vai no fim do texto depois de ♻️, e volta aberto para o Claude refazer, com a resposta anterior junto). O painel e a linha do tempo mostram os abertos (novos, em revisão e
+  recusados) e um botão mostra também os aprovados, nos dois; aprovar tica, desliza e some da lista. Na linha do tempo,
+  todos os comentários, na cor do estado (laranja, azul, verde, vermelho). Tocando, a lista acompanha o último
+  comentário que a agulha passou.
+- ✅ **Projetos e legenda por cena** (24/12): os cards levam o estado e a categoria em cores; o botão direito abre,
+  aprova ou volta a entregue, arquiva (estado `arquivado`, fora de "Todos"), muda o estado e manda para a lixeira. Na
+  cena, um check desliga a legenda só nela (`cena N legenda nao|sim`).
+- ✅ **Cortar no roteiro da Direção** (24/12): selecionar palavras com o mouse (mesmo de uma cena para outra) mostra
+  o botão Cortar em cima da seleção; ele, ou Delete, tira o trecho do vídeo (`cortes tirar`; o ↶ desfaz).
+  Na cena, o botão Cortar a cena tira todas as palavras dela (a cena sai; o ↶ a traz de volta inteira).
 
 ### 2.6 Prévia e exportação
 
@@ -121,6 +173,11 @@ motion). Onde a mídia é óbvia (uma gravação do criador, o vídeo oficial), 
   sons (50), trilhas (39) e LUTs (4). 💡 Importada como clones do APFS (`cp -c`): não ocupa disco até um lado mudar.
 - ✅ A lógica de **buscar e limpar inserts** é a do 19 (ordem das fontes, gravação própria, captura de site, trechos,
   aviso de corte de cena, descrição e tags).
+- ✅ **O modal de um vídeo do banco** (25/12, no desenho do 18): o vídeo à esquerda, com os controles; à direita o nome, Depois (25/12): o estado num menu ao lado do Favoritar; as estatísticas logo abaixo do nome; "Usada em" conta as cenas do vídeo e dos trechos dele; cada trecho mostra, embaixo, onde foi usado (link para a cena no Editor); colunas 60/40.
+- ✅ **Os vídeos de motion do banco moram em Motions** (25/12): o item com tag `motion/…` (e os trechos dele) sai do Banco e aparece na página Motions, ao lado dos motions em HTML; o clique abre o modal de trechos do banco. Os dados não mudam (continuam BAN no `biblioteca/banco/`). A árvore de tags ganhou Expandir e Recolher (ícones). O filtro Estado do Banco e dos Motions ficou Tudo · Aprovados (aprovados e usados) · Não usados (sem link com vídeo nem cena e não aprovados) · Favoritos; o Formato vem logo depois dele.
+- ✅ **Motion novo com o brief do 19** (25/12): `uv run ferramentas/motion.py brief <slug> <cena> <id>` escreve o pedido do subagente pelo modelo `etapas/06-brief-motion.md` (a cena, a fala no tempo, o palco da disposição, os motions 3D aprovados mais parecidos, as refs, os recusados, o gosto da seção "Taste for new motions" do `06-motions.md` e os aprendizados de motion do vídeo); `motion.py teste` fotografa 4 instantes, `previa` grava o vídeo da página Motions e `registrar` dá o código MOT e as tags. A página que toca um motion sozinho é `app/public/render/motion.html` (a do 19).
+  o estado, os trechos e os dados; embaixo a faixa, já pronta para cortar e criar trechos. Clicar num trecho (o chip do
+  card ou o card do trecho) abre o vídeo de onde ele saiu, com o trecho escolhido em amarelo e o vídeo no começo dele.
 - ✅ As referências da Calibragem (23 GB) entram depois, quando a heurística estiver definida.
 
 ### 2.8 Escopo
@@ -215,7 +272,9 @@ Calibragem · Lixeira.**
 
 - ✅ **Duas vistas do mesmo exemplo.** Na direção de inserts, o Claude lê só a fala, a disposição e o insert. No
   enriquecimento, lê o bloco inteiro. Assim a direção não recebe sujeira.
-- ✅ **A tabela de encaixe é a trava; a heurística é o gosto**: ela diz qual dos presets permitidos escolher.
+- ✅ **A tabela de encaixe é a trava; a heurística é o gosto**: ela diz qual dos presets permitidos escolher. Quando
+  nenhum dos permitidos serve, a saída é a rota 2 ou 3 das três rotas (§2.3), nunca recortar a mídia nem ficar no
+  Corte seco por falta de opção.
 - ✅ **As trocas entram no exemplo**: quando o criador troca a recomendada por uma alternativa, ou muda o preset à mão, o
   exemplo guarda a escolha final e marca "trocado de X".
 - ✅ Os vídeos feitos no 24 não precisam de decomposição: o projeto já é o exemplo. Vídeos de fora continuam passando

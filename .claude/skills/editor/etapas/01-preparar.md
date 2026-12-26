@@ -18,6 +18,9 @@ uv run ferramentas/ed.py <slug> trava ligar "preparado; cortes"
 - A horizontal raw video becomes 9:16 following the face. ⏳ not in the 24 yet: the 16:9 output (`--deitado`), swapping
   the audio of a prepared project (`--trocar-audio`) and two videos in one raw file (the 19's `preparar.py` is the model);
   ask the creator before working around them.
+- **The raw video lives in the project** (the creator's rule): when `preparar.py` succeeds it deletes the file he sent
+  (and the `--audio` one) from where it was (Movies…), so the only copy is in `projetos/<slug>/midia/`. On failure the
+  original stays. Never point a project at a raw file outside its folder, and never re-copy it back to Movies.
 - Support material he mentioned: copy it with `cp -c` to `projetos/<slug>/apoio/`.
 - If it fails, it says which step and deletes the folder: read the message; don't switch engines without talking to him.
 

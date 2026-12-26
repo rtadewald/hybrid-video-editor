@@ -44,14 +44,16 @@ export type CenaApi = {
   disposicao: string
   tipo: string | null
   escolhida: number
-  encaixe: { preset: string | null; ajustes: Record<string, unknown> }
+  encaixe: { preset: string | null; ajustes: Record<string, unknown>; rapidos?: Record<string, string> }
   enriquecimento: { entrada: string | null; sons: { som: string; palavra: string }[] }
   efetiva: { disposicao: string; tipo: string | null; aparece?: string; midias: string[]; motion: string | null; campos: Record<string, unknown>; recorte?: { palco: 'vertical' | 'dividida' | 'alto'; cx: number; cy: number } | null; entrada?: string | null; entrada_do_par?: boolean }
   ini: number | null
   fim: number | null
   fala?: string
   opcoes_info?: { midias: MidiaApi[]; motion: MotionInfoApi | null }[]
-  encaixe_linha?: { padrao: string; permitidos: string[] } | null
+  encaixe_linha?: { padrao: string; permitidos: string[]; sempre?: string[] } | null
+  legenda_y?: number | null // a altura da legenda só nesta cena (cena N legenda)
+  sem_legenda?: boolean // a legenda desligada só nesta cena (cena N legenda nao)
 }
 
 export type ProjetoApi = {
@@ -63,19 +65,22 @@ export type ProjetoApi = {
     velocidade?: number
     look?: { vinheta?: string | null }
     fundo?: string
-    audio?: { niveis?: { ator?: number; presets?: number } }
+    audio?: { fundo?: string | null; fundo_mudo?: boolean; trocas?: { palavra: string; trilha: string }[]; niveis?: { ator?: number; presets?: number; fundo?: number } }
     legenda?: { ligada?: boolean; modo?: string }
   }
   legenda?: { ajustes?: Record<string, { texto?: string }> }
   duracao: number
-  clipes: { fonte: string; inicio: number; fim: number; ini: number; fim_saida: number }[]
+  clipes: { fonte: string; inicio: number; fim: number; ini: number; fim_saida: number; intercalado?: boolean }[]
+  /** Os vídeos de fora com o som deles entre duas falas (`cortes intercalar`): a mídia, o instante na saída e a tela (o
+   *  motion com os campos; sem motion, a mídia na tela toda). */
+  intercalados?: { midia: string; depois: string; ini: number; fim: number; inicio: number; motion?: string | null; campos?: Record<string, unknown> }[]
   fontes: Record<string, { proxy: string; original?: string | null; rosto?: string | null; recorte?: string | null; recorte_hd?: string | null; aberto?: { proxy: string; original: string; R: number; x: number } | null; largura?: number; altura?: number; fps?: string }>
   palavras: { id: string; texto: string; ini: number; fim: number }[]
   cenas: CenaApi[]
 }
 
-export type PresetApi = { codigo: string; id: string; nome: string; descricao?: string; formato: 'vertical' | 'dividida'; receita: Receita; divisao_tipo?: 'area' | 'card' | 'atras' }
-export type MotionApi = { codigo: string; id: string; nome?: string; campos?: Record<string, unknown> }
+export type PresetApi = { codigo: string; id: string; nome: string; descricao?: string; formato: 'vertical' | 'dividida'; receita: Receita; divisao_tipo?: 'area' | 'card' | 'atras'; rapidos?: string[] }
+export type MotionApi = { codigo: string; id: string; nome?: string; campos?: Record<string, unknown>; escreve_fala?: boolean }
 /** Um som da biblioteca (o `biblioteca/sons/catalogo.json` com o código e o endereço). */
 export type SomApi = { codigo: string; id: string; nome?: string; duracao?: number; ataque?: number; url: string }
 export type BibliotecaPrevia = { presets: PresetApi[]; motions: MotionApi[]; sons: SomApi[]; transicoes?: TransicaoApi[] }

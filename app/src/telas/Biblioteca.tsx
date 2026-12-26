@@ -36,13 +36,13 @@ export default function Biblioteca({ titulo, filtros, busca, onBusca, topo, lado
 }
 
 // Um grupo de filtros: o rótulo e as opções, com a contagem à direita.
-export function Grupo<T extends string>({ titulo, opcoes, valor, onValor }: { titulo: string; opcoes: [T, string, number?][]; valor: T; onValor: (v: T) => void }) {
+export function Grupo<T extends string>({ titulo, opcoes, valor, onValor }: { titulo: string; opcoes: [T, ReactNode, number?, string?][]; valor: T; onValor: (v: T) => void }) {
   return (
     <div className="grupo">
       <small>{titulo}</small>
-      {opcoes.map(([v, rotulo, n]) => (
-        <button key={v} className={`filtro${valor === v ? ' ativo' : ''}`} onClick={() => onValor(v)}>
-          <span>{rotulo}</span>{n !== undefined && <i className="conta">{n}</i>}
+      {opcoes.map(([v, rotulo, n, cor]) => (
+        <button key={v} className={`filtro${valor === v ? ' ativo' : ''}${typeof rotulo !== 'string' ? ' so-icone' : ''}`} onClick={() => onValor(v)}>
+          {cor && <i className="filtro-cor" style={{ background: cor }} />}<span>{rotulo}</span>{n !== undefined && <i className="conta">{n}</i>}
         </button>
       ))}
     </div>
@@ -109,16 +109,16 @@ export function Cod({ c, nome, className = '' }: { c?: string | null; nome?: str
 
 // O modal de um item da biblioteca (Banco, Motions), como no 18/19: a mídia grande à esquerda, os dados à direita.
 // Esc ou o clique fora fecha.
-export function Modal({ midia, onFechar, children }: { midia?: ReactNode; onFechar: () => void; children: ReactNode }) {
+export function Modal({ midia, onFechar, children, classe }: { midia?: ReactNode; onFechar: () => void; children: ReactNode; classe?: string }) {
   useEffect(() => {
     const tecla = (e: KeyboardEvent) => { if (e.key === 'Escape') onFechar() }
     addEventListener('keydown', tecla); return () => removeEventListener('keydown', tecla)
   }, [onFechar])
   return (
     <div className="modal-fundo" onClick={onFechar}>
-      <div className="painel modal-item" onClick={(e) => e.stopPropagation()}>
-        {midia && <div className="mi-midia">{midia}</div>}
-        <div className="mi-dados p-detalhe">{children}</div>
+      <div className={`painel modal-item${classe ? ` ${classe}` : ''}`} onClick={(e) => e.stopPropagation()}>
+        {classe ? children : <>{midia && <div className="mi-midia">{midia}</div>}
+        <div className="mi-dados p-detalhe">{children}</div></>}
       </div>
     </div>
   )
@@ -154,11 +154,20 @@ export function ArvoreTags({ itens, tag, onTag, total }: { itens: { tags?: strin
   ))
   return (
     <nav className="arvore-tags">
-      <small className="rotulo-tags">Tags</small>
+      <div className="cabeca-tags"><small className="rotulo-tags">Tags</small>
+        <span><button title="Expandir todas" onClick={() => mudarAbertas(() => [...n.keys()].filter((t) => filhos(t).length))}><svg viewBox="0 0 16 16"><path d="M4 6l4 4 4-4M4 2l4 4 4-4" transform="translate(0 2)"/></svg></button>
+        <button title="Recolher todas" onClick={() => mudarAbertas(() => [])}><svg viewBox="0 0 16 16"><path d="M4 10l4-4 4 4M4 14l4-4 4 4" transform="translate(0 -2)"/></svg></button></span></div>
       <button className={`filtro-tag${tag === '' ? ' ativo' : ''}`} onClick={() => onTag('')}><span>Todas</span><i className="conta">{total ?? itens.length}</i></button>
       {nivel('', 0)}
     </nav>
   )
+}
+
+// os vídeos de motion do banco (tag motion/…, ou trecho de um) moram na página Motions, não no Banco
+export function separarMotions<T extends MidiaBanco>(todas: T[]): [T[], T[]] {
+  const motion = new Set(todas.filter((m) => (m.tags ?? []).some((t) => t === 'motion' || t.startsWith('motion/'))).map((m) => m.id))
+  const eh = (m: T) => motion.has(m.id) || (!!m.pai && motion.has(m.pai))
+  return [todas.filter((m) => !eh(m)), todas.filter(eh)]
 }
 
 // Uma mídia do banco, como a API devolve (a página Banco e o modal de seleção do Editor usam a mesma).
@@ -166,12 +175,59 @@ export type Uso = string | { projeto?: string; slug?: string; nome?: string; cen
 export type MidiaBanco = {
   codigo: string; id?: string; nome?: string; descricao?: string; tipo?: string; formato?: string; duracao?: number | null
   largura?: number; altura?: number; tags?: string[]; miniatura?: string | null; url?: string | null; previa?: string | null
-  estado?: string | null; pai?: string | null; criado_em?: string | null; usado_em?: Uso[]
+  estado?: string | null; favorito?: boolean; trecho_usado?: boolean; pai?: string | null; criado_em?: string | null; usado_em?: Uso[]
 }
-const SELOS: Record<string, [string, string]> = { usado: ['★ Usado', 'Entrou num vídeo aprovado'], aprovado: ['✓ Aprovado', 'Aprovado à mão, ou subido por você'], recusado: ['✗ Recusado', 'De fora do vídeo aprovado'] }
+// o estado de cada mídia e motion: aprovado, revisar (o padrão) ou recusado
+const SELOS: Record<string, [string, string]> = { aprovado: ['✓ Aprovado', 'Aprovado por você, ou usado num vídeo aprovado'], revisar: ['◐ Revisar', 'Ainda não aprovado'], recusado: ['✗ Recusado', 'Recusado: não usar'] }
+const estadoDe = (e?: string | null) => !e ? 'revisar' : e.startsWith('recusad') ? 'recusado' : e.startsWith('aprovad') || e === 'usado' ? 'aprovado' : 'revisar'
 export function Selo({ estado }: { estado?: string | null }) {
-  const s = estado && SELOS[estado.startsWith('recusad') ? 'recusado' : estado.startsWith('aprovad') ? 'aprovado' : estado]
-  return s ? <span className={`selo selo-${estado!.slice(0, 6)}`} title={s[1]}>{s[0]}</span> : null
+  const k = estadoDe(estado), s = SELOS[k]
+  return <span className={`selo selo-${k.slice(0, 6)}`} title={s[1]}>{s[0]}</span>
+}
+
+// a estrela de favorito no card (o card é um botão: um span que não abre o card)
+export function Estrela({ m, onMudar }: { m: MidiaBanco; onMudar: (p: { favorito: boolean }) => void }) {
+  return <span role="button" className={`estrela${m.favorito ? ' ligada' : ''}`} title={m.favorito ? 'Favorito (clique para tirar)' : 'Favoritar'}
+    onClick={(e) => { e.stopPropagation(); onMudar({ favorito: !m.favorito }) }}>{m.favorito ? '★' : '☆'}</span>
+}
+
+// favoritar e, num menu, aprovar, revisar ou recusar (no detalhe da mídia e do motion)
+export function EstadoMidia({ m, onMudar }: { m: MidiaBanco; onMudar: (p: { estado?: string; favorito?: boolean }) => void }) {
+  const k = estadoDe(m.estado)
+  const [aberto, setAberto] = useState(false)
+  const raiz = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    if (!aberto) return
+    const fora = (e: MouseEvent) => { if (!raiz.current?.contains(e.target as Node)) setAberto(false) }
+    addEventListener('mousedown', fora)
+    return () => removeEventListener('mousedown', fora)
+  }, [aberto])
+  return (
+    <div className="estado-midia">
+      <button className={`btn-claro${m.favorito ? ' fav' : ''}`} onClick={() => onMudar({ favorito: !m.favorito })}>{m.favorito ? '★ Favorito' : '☆ Favoritar'}</button>
+      <div className="estado-menu" ref={raiz}>
+        <button className={`btn-claro estado-${k} ativo`} onClick={() => setAberto(!aberto)} aria-expanded={aberto} title={SELOS[k][1]}>{SELOS[k][0]} <svg className="seta" viewBox="0 0 10 6" width="10" height="6" aria-hidden><path d="M1 1l4 4 4-4" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" /></svg></button>
+        {aberto && <div className="estado-opcoes">
+          {(['aprovado', 'revisar', 'recusado'] as const).map((e) => (
+            <button key={e} className={`estado-${e}${k === e ? ' atual' : ''}`} onClick={() => { setAberto(false); if (e !== k) onMudar({ estado: e }) }}>{SELOS[e][0]}<small>{SELOS[e][1]}</small></button>
+          ))}
+        </div>}
+      </div>
+    </div>
+  )
+}
+
+// um uso no banco (projeto · cena), como link para a cena no Editor
+export function LinkUso({ u, extra }: { u: Uso; extra?: string }) {
+  const slug = typeof u === 'string' ? u : u.projeto ?? u.slug
+  const nome = (typeof u === 'string' ? u : [u.nome ?? slug, u.cena ? `cena ${u.cena}` : null].filter(Boolean).join(' · ')) + (extra ? ` · ${extra}` : '')
+  return slug ? <a href={`#editor/${encodeURIComponent(slug)}${typeof u !== 'string' && u.cena ? `/cena/${u.cena}` : ''}`} onClick={(e) => e.stopPropagation()}>{nome}</a> : <span>{nome}</span>
+}
+
+// grava o estado ou o favorito no servidor (banco ou motions) e devolve a resposta
+export async function mudarMidia(onde: 'banco' | 'motions', codigo: string, p: { estado?: string; favorito?: boolean }) {
+  const r = await fetch(`/api/${onde}/${encodeURIComponent(codigo)}`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(p) })
+  if (!r.ok) throw new Error((await r.json().catch(() => ({}))).erro ?? `O servidor respondeu ${r.status}`)
 }
 
 // A capa de uma mídia: toca ao passar o mouse; o formato no canto de cima e o tempo no de baixo, por cima da imagem.
@@ -181,20 +237,22 @@ export function CapaMidia({ m, trechos = 0, estilo, children }: { m: MidiaBanco;
   return (
     <span className="capa capa-midia" style={estilo}>
       <Previa imagem={m.miniatura} video={video} className="cm-previa" />
-      {(m.formato || m.pai) && <span className="cm-chips">{m.formato && <i className="cm-chip">{m.formato}</i>}{m.pai && <i className="cm-chip" title="Um trecho de um vídeo maior do banco">trecho</i>}{trechos > 0 && <i className="cm-chip" title="Os trechos marcados neste vídeo: abra para ver">{trechos} trecho{trechos > 1 ? 's' : ''}</i>}</span>}
+      {(m.formato || m.pai || m.tipo === 'imagem') && <span className="cm-chips">{m.tipo === 'imagem' && <i className="cm-chip cm-imagem" title="Imagem (sem movimento)"><Icone nome="imagem" /></i>}{m.formato && <i className="cm-chip">{m.formato}</i>}{m.pai && <i className="cm-chip" title="Um trecho de um vídeo maior do banco">trecho</i>}{trechos > 0 && <i className="cm-chip" title="Os trechos marcados neste vídeo: abra para ver">{trechos} trecho{trechos > 1 ? 's' : ''}</i>}</span>}
       {m.duracao ? <i className="cm-chip cm-tempo">{segundos(m.duracao)}</i> : null}
       {children}
     </span>
   )
 }
 
-// As tags de uma mídia numa linha (as primeiras; o resto vira "+n"); clicar filtra por ela.
-export function TagsMidia({ tags, onTag, max = 3 }: { tags?: string[]; onTag?: (t: string) => void; max?: number }) {
+// As tags de uma mídia numa linha (as primeiras; o resto vira "+n"); clicar filtra por ela. `completa`: como no Obsidian,
+// `#grupo/subgrupo` inteiro, na cor do grupo, quebrando linha em vez de cortar (os cards do Banco e dos Motions).
+export function TagsMidia({ tags, onTag, max = 3, completa }: { tags?: string[]; onTag?: (t: string) => void; max?: number; completa?: boolean }) {
   if (!tags?.length) return null
+  const lista = completa ? tags : tags.slice(0, max)
   return (
-    <span className="cm-tags">
-      {tags.slice(0, max).map((t) => <i key={t} className="cm-tag" title={`Filtrar por ${t}`} onClick={onTag ? (e) => { e.stopPropagation(); onTag(t) } : undefined}>{t.split('/').pop()}</i>)}
-      {tags.length > max && <i className="cm-tag mais" title={tags.slice(max).join(', ')}>+{tags.length - max}</i>}
+    <span className={`cm-tags${completa ? ' completa' : ''}`}>
+      {lista.map((t) => <i key={t} className={`cm-tag${completa ? ` g-${t.split('/')[0]}` : ''}`} title={`Filtrar por ${t}`} onClick={onTag ? (e) => { e.stopPropagation(); onTag(t) } : undefined}>{completa ? `#${t}` : t.split('/').pop()}</i>)}
+      {!completa && tags.length > max && <i className="cm-tag mais" title={tags.slice(max).join(', ')}>+{tags.length - max}</i>}
     </span>
   )
 }
@@ -229,11 +287,15 @@ function VideoNoTrecho({ url, poster, base, total, uso }: { url: string; poster?
 
 // `onTrechos`: no Banco, um vídeo original abre com os trechos dele para ver e marcar (Trechos.tsx); salvar chama
 // `onTrechos` (a página relê o banco). Um trecho aberto mostra o vídeo pai com o intervalo dele marcado na faixa.
-export function DetalheMidia({ m, todas, onFechar, onTag, acao, uso, onTrechos, usar }: { m: MidiaBanco; todas: MidiaBanco[]; onFechar: () => void; onTag?: (t: string) => void; acao?: ReactNode; uso?: UsoNaCena; onTrechos?: () => void; usar?: UsarTrechos }) {
+export function DetalheMidia({ m, todas, onFechar, onTag, acao, uso, onTrechos, usar, onEstado, destaque }: { m: MidiaBanco; todas: MidiaBanco[]; onFechar: () => void; onTag?: (t: string) => void; acao?: ReactNode; uso?: UsoNaCena; onTrechos?: () => void; usar?: UsarTrechos; onEstado?: (p: { estado?: string; favorito?: boolean }) => void; destaque?: string }) {
   const pai = m.pai ? todas.find((x) => x.id === m.pai) : null
-  const trechos = m.id ? todas.filter((x) => x.pai === m.id).length : 0
+  const filhos = m.id ? todas.filter((x) => x.pai === m.id) : []
+  const trechos = filhos.length
   const usos = m.usado_em ?? []
-  const quando = m.criado_em ? new Date(m.criado_em).toLocaleDateString('pt-BR', { day: '2-digit', month: 'short', year: 'numeric' }) : null
+  // um vídeo conta os usos dele e os dos trechos dele (cada cena uma vez)
+  const familia: { u: Uso; de?: string }[] = [...usos.map((u) => ({ u })), ...filhos.flatMap((f) => (f.usado_em ?? []).map((u) => ({ u, de: f.codigo ?? undefined })))]
+  const cenasUsadas = new Set(familia.map(({ u }) => typeof u === 'string' ? u : `${u.projeto ?? u.slug}/${u.cena}`)).size
+  const quando = m.criado_em ? new Date(m.criado_em).toLocaleDateString('pt-BR') : null
   const url = m.url ?? m.previa
   const dados: [string, ReactNode][] = [
     ['Formato', [m.tipo === 'imagem' ? 'Imagem' : m.tipo === 'video' ? 'Vídeo' : null, m.formato].filter(Boolean).join(' · ') || '—'],
@@ -241,8 +303,38 @@ export function DetalheMidia({ m, todas, onFechar, onTag, acao, uso, onTrechos, 
     ['Tamanho', m.largura ? `${m.largura}×${m.altura}` : '—'],
     ['Entrou em', quando ?? '—'],
     [pai ? 'Trecho de' : 'Trechos', pai ? <Cod c={pai.codigo} nome={pai.nome} /> : trechos || '—'],
-    ['Usada em', usos.length ? `${usos.length} cena${usos.length > 1 ? 's' : ''}` : '—'],
+    ['Usada em', cenasUsadas ? `${cenasUsadas} cena${cenasUsadas > 1 ? 's' : ''}` : '—'],
   ]
+  const tabela = <dl className="dm-dados">{dados.map(([r, v]) => <div key={r}><dt>{r}</dt><dd>{v}</dd></div>)}</dl>
+  const grande = !uso && onTrechos && !m.pai && ((m.tipo === 'video' && ehVideo(url)) || (m.tipo === 'imagem' && !!url))
+  const cabeca = (
+    <>
+      <header>
+        <div><span className="dm-topo"><Cod c={m.codigo} nome={m.nome} />{!onEstado && <Selo estado={m.estado} />}</span><h2>{m.nome}</h2></div>
+        <button aria-label="Fechar" onClick={onFechar}><Icone nome="fechar" /></button>
+      </header>
+      {grande && tabela}
+      {onEstado && <EstadoMidia m={m} onMudar={onEstado} />}
+    </>
+  )
+  const info = (
+    <>
+      {!grande && tabela}
+      {acao && <div className="dm-acao">{acao}</div>}
+      {uso && <p className="dm-uso"><b>{uso.titulo}</b> usa de {segundos(uso.de)} a {segundos(uso.ate)} desta mídia{m.duracao ? `, que tem ${segundos(m.duracao)}` : ''}.{uso.parada ? ` A mídia acaba antes da cena: o último quadro fica parado por ${segundos(uso.parada)}.` : ''}</p>}
+      {m.descricao && <p className="dm-descricao">{m.descricao}</p>}
+      {(m.tags?.length ?? 0) > 0 && <div><small className="rotulo">Tags</small><div className="tags">{m.tags!.map((t) => <button key={t} className="tag clara" onClick={() => { onTag?.(t); onFechar() }}>{t}</button>)}</div></div>}
+      <div>
+        <small className="rotulo">Onde foi usada</small>
+        <div className="usos">
+          {familia.length === 0 ? <span className="tenue">Ainda em nenhum projeto.</span> : familia.map(({ u, de }, i) => <LinkUso key={i} u={u} extra={de} />)}
+        </div>
+      </div>
+    </>
+  )
+  // os trechos de um vídeo (ou os recortes de uma imagem) do banco: o modal inteiro no desenho do 18
+  if (grande)
+    return <Modal onFechar={onFechar} classe="modal-trechos"><Trechos key={m.codigo} m={m} todas={todas} onSalvo={onTrechos} usar={usar} destaque={destaque} cabeca={cabeca} info={info} /></Modal>
   return (
     <Modal onFechar={onFechar} midia={ehVideo(url) && uso
       ? <VideoNoTrecho url={url!} poster={m.miniatura ?? undefined} base={fragmento(url)} total={m.duracao ?? 0} uso={uso} />
@@ -254,37 +346,19 @@ export function DetalheMidia({ m, todas, onFechar, onTag, acao, uso, onTrechos, 
       : ehVideo(url)
       ? <video key={url!} src={url!} poster={m.miniatura ?? undefined} controls muted autoPlay loop playsInline />
       : (url || m.miniatura) && <img src={(m.pai ? m.miniatura : null) ?? url ?? m.miniatura!} alt="" />}>
-      <header>
-        <div><span className="dm-topo"><Cod c={m.codigo} nome={m.nome} /><Selo estado={m.estado} /></span><h2>{m.nome}</h2></div>
-        <button aria-label="Fechar" onClick={onFechar}><Icone nome="fechar" /></button>
-      </header>
-      <dl className="dm-dados">{dados.map(([r, v]) => <div key={r}><dt>{r}</dt><dd>{v}</dd></div>)}</dl>
-      {acao && <div className="dm-acao">{acao}</div>}
-      {uso && <p className="dm-uso"><b>{uso.titulo}</b> usa de {segundos(uso.de)} a {segundos(uso.ate)} desta mídia{m.duracao ? `, que tem ${segundos(m.duracao)}` : ''}.{uso.parada ? ` A mídia acaba antes da cena: o último quadro fica parado por ${segundos(uso.parada)}.` : ''}</p>}
-      {m.descricao && <p className="dm-descricao">{m.descricao}</p>}
-      {(m.tags?.length ?? 0) > 0 && <div><small className="rotulo">Tags</small><div className="tags">{m.tags!.map((t) => <button key={t} className="tag clara" onClick={() => { onTag?.(t); onFechar() }}>{t}</button>)}</div></div>}
-      <div>
-        <small className="rotulo">Onde foi usada</small>
-        <div className="usos">
-          {usos.length === 0 ? <span className="tenue">Ainda em nenhum projeto.</span> : usos.map((u, i) => {
-            const slug = typeof u === 'string' ? u : u.projeto ?? u.slug
-            const nome = typeof u === 'string' ? u : [u.nome ?? slug, u.cena ? `cena ${u.cena}` : null].filter(Boolean).join(' · ')
-            return slug ? <a key={i} href={`#editor/${slug}`}>{nome}</a> : <span key={i}>{nome}</span>
-          })}
-        </div>
-      </div>
+      {cabeca}
+      {info}
     </Modal>
   )
 }
 
-// O estado das mídias e dos motions (o mesmo filtro no Banco e nos Motions). "Não usados": o que nenhuma cena usa nem
-// foi aprovado (os candidatos a lixo).
-export const ESTADOS = [['tudo', 'Tudo'], ['usados', 'Usados'], ['nao-usados', 'Não usados'], ['aprovados', 'Aprovados'], ['recusados', 'Recusados']] as const
+// O estado das mídias e dos motions (o mesmo filtro no Banco e nos Motions), decidido pelo criador em 25/12:
+// Aprovados junta os aprovados e os usados em alguma cena; Não usados é o que não tem link com vídeo nem cena nenhuma.
+export const ESTADOS = [['tudo', 'Tudo'], ['aprovados', 'Aprovados'], ['nao-usados', 'Não usados'], ['favoritos', '★ Favoritos']] as const
 export type FiltroEstado = (typeof ESTADOS)[number][0]
-const usada = (m: MidiaBanco) => (m.usado_em?.length ?? 0) > 0 || m.estado === 'usado'
-export const noEstado = (m: MidiaBanco, e: FiltroEstado) => e === 'tudo' ? true : e === 'usados' ? usada(m)
-  : e === 'nao-usados' ? !usada(m) && !(m.estado ?? '').startsWith('aprovad')
-  : (m.estado ?? '').startsWith(e === 'aprovados' ? 'aprovad' : 'recusad')
+const usada = (m: MidiaBanco) => (m.usado_em?.length ?? 0) > 0 || !!m.trecho_usado
+export const noEstado = (m: MidiaBanco, e: FiltroEstado) => e === 'tudo' ? true : e === 'favoritos' ? !!m.favorito
+  : e === 'nao-usados' ? !usada(m) && estadoDe(m.estado) !== 'aprovado' : usada(m) || estadoDe(m.estado) === 'aprovado'
 
 // O formato das mídias (o chip Todos · 16:9 · 9:16, no Banco e no modal de seleção, lembrado entre os dois): pela
 // largura e altura; sem elas, pelo nome do formato. 16:9 junta as deitadas (16:10, 4:3); 9:16, as em pé (4:5, 3:4).

@@ -213,8 +213,11 @@ export const nMidias = (r: Receita) => Math.max(...r.cards.map((c, k) => (c.midi
  *  até o fim e sai só com `sai_ultimo`, como em qualquer número). */
 /** Numa receita que não repete e pede mais mídias do que o insert tem (marcada para valer com menos, no "Vale em"), os
  *  cards das mídias que faltam mostram as que há, em rodízio (a 3ª janela da cascata volta à 1ª mídia). */
+/** E com mais mídias do que a receita pede (a cascata medida com 3 mídias em rodízio, a cena com 8), cada card mostra
+ *  uma mídia diferente, na ordem, e só repete quando acabam (com mais mídias do que cards, as que sobram não entram). */
 export function paraMidias(r: Receita, n: number): Receita {
   if (!r.repete && n >= 1 && n < nMidias(r)) return { ...r, cards: r.cards.map((c, k) => ({ ...c, midia: (c.midia ?? k) % n })) }
+  if (!r.repete && n > nMidias(r)) return { ...r, cards: r.cards.map((c, k) => ({ ...c, midia: k % n })) }
   if (!r.repete || n < 1) return r
   const fixos = r.cards.slice(0, -1)
   const molde = r.cards[r.cards.length - 1]

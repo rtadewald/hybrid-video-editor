@@ -39,6 +39,8 @@ primeira palavra e vai até a seguinte começar.
 
 - `formato`: `9:16` ou `16:9` (o 16:9 já é aceito, mas ainda não tem disposições: nenhuma cena passa).
 - `estado`: preparado → cortado → inserts → enriquecimento → entregue → aprovado.
+- `audio.trocas` (opcional): `[{"palavra": "w01057", "trilha": "TRI-02"}]`, a trilha que passa a tocar (do começo) a partir
+  da palavra, na ordem da fala (`audio troca <palavra> <TRI|->`): a virada de capítulo. Sem trocas, `fundo` toca o vídeo todo.
 - `trava`: `null` ou `{"de": "claude", "desde": "…"}` (enquanto o Claude edita, o criador só assiste; usada a partir da fase 6).
 
 ## palavras.json
@@ -60,6 +62,12 @@ primeira palavra e vai até a seguinte começar.
 
 O Claude escolhe as `mantidas`; os `clipes` são calculados (bordas no silêncio e na voz). O criador muda as `mantidas` pelo app (`ed <slug> cortes tirar|manter <ini> <fim>`): os `clipes` são recalculados na hora. `mover` (opcional): trechos
 que tocam fora da ordem da fala; o clipe movido ganha `ordem`.
+`intercalados` (opcional): vídeos de fora que tocam inteiros, com o som deles, entre duas falas
+(`ed <slug> cortes intercalar <palavra> BAN-… [motion=MOT-… campo=valor …]`): `[{"depois": "w05288", "midia": "BAN-3272.4",
+"inicio": 1.35, "fim": 10.17, "motion": "MOT-156", "campos": {…}}]`. `depois` é a última palavra de um clipe; `inicio`/`fim`
+são do arquivo (os do trecho). O `Tempo` põe o vídeo logo depois desse clipe (não acelera com o ator), e a cena que o
+cobriria acaba onde ele começa: a tela dele é o motion (o MOT-156 põe a tradução por cima da legenda original) ou, sem
+motion, a mídia na tela toda. A exportação toca o som dele no nível da voz.
 
 ## cenas.json
 
@@ -99,7 +107,9 @@ que tocam fora da ordem da fala; o clipe movido ganha `ordem`.
   `encaixe.ajustes`: zoom, posição, recorte, tamanho; só o criador grava. O do insert: `zoom`, `x`, `y`, `cheio` (a mídia na
   tela toda, sem preset), `proporcao` (a altura do insert na dividida: 0,5, 0,6 ou 0,7; 0,5 é a `dividida-50-50`, as outras
   a `dividida-70-30`). O enquadramento (`zoom`, `x`, `y`, e a `forma` e a `proporcao` da dividida) é do encaixe em uso (disposição, preset, tela cheia e opção): trocar um deles guarda o de antes em `encaixe.guardados` e traz o do novo; escolher um preset grava `cheio: false`. O do ator, em `ator`: `x`, `y`, `escala`, `dy`, `zoom` (na Full ator é o zoom nele, preso ao rosto)
-  e `cabeca` (saindo por cima da Caixa, com o recorte; na dividida o ator fica na área dele). Com várias mídias, `tempos`: a parte do tempo da cena de cada uma, na ordem (ex.: `[0.3, 0.7]`, a faixa "Tempo de cada mídia" no app); sem ele, as partes do preset (iguais, em geral).
+  e `cabeca` (saindo por cima da Caixa, com o recorte; na dividida o ator fica na área dele). O do Sobreposto, em
+  `sobreposto`: `{x, y}` (o centro da mídia, 0–1 do quadro), `tam` (a largura, 0–1 do quadro) e `entrada` (`seco`, `fade`,
+  `sobe`, `zoom`); sem ele, em cima no centro, 70% da largura, com fade. Com várias mídias, `tempos`: a parte do tempo da cena de cada uma, na ordem (ex.: `[0.3, 0.7]`, a faixa "Tempo de cada mídia" no app); sem ele, as partes do preset (iguais, em geral).
 - `enriquecimento`: `entrada` (TRA; `null` = a do par: a 1ª favorita de Transições para o grupo da disposição anterior → o desta, ou corte seco sem favorita; o corte seco escolhido é o código dele) e `sons`, cada um preso a uma palavra da cena.
 - `autor`: quem mudou a cena por último. Numa cena do `criador`, o Claude só mexe com `--a-pedido`.
 

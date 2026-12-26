@@ -38,7 +38,7 @@ type Palavra = { id: string; texto: string; inicio: number; fim: number }
 
 const DISP: Record<string, string> = {
   'full-ator': 'Full ator', 'dividida-50-50': 'Dividida 50/50', 'dividida-70-30': 'Dividida 70/30', caixa: 'Caixa', canto: 'Canto',
-  'insert-tela-cheia': 'Insert tela cheia', comentario: 'Caixinha',
+  'insert-tela-cheia': 'Insert tela cheia', comentario: 'Caixinha', peca: 'Peça pronta',
 }
 
 // o modo Completo de uma cena, como na Direção do Editor: o que de fato entrou (o nome e o código), o preset, a entrada,

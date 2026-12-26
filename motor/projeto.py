@@ -167,7 +167,10 @@ def _validar_opcao(o, cena: dict, disps: dict, registro) -> list[str]:
             e.append(f'"recorte" de motion é {{"palco": {"|".join(PALCOS_DO_MOTION)}, "cx": 0–1, "cy": 0–1}}')
     if fonte == 'midia' and o.get('recorte') is not None:
         e.append('"recorte" na opção é só de motion: o recorte de uma mídia é um trecho do banco (ed banco trecho BAN-N recorte=…)')
-    if not e:
+    if disps[disp].get('sem_preset'):  # a Peça pronta: a peça entra como é, em qualquer formato, sem preset por cima
+        if (cena.get('encaixe') or {}).get('preset'):
+            e.append(f'{disp} não leva preset: a peça entra como foi feita (tire com `cena N preset -`)')
+    elif not e:
         e += encaixe.conferir(disp, midias, (cena.get('encaixe') or {}).get('preset'), registro)
     return e
 
@@ -205,7 +208,9 @@ def validar_cenas(c: dict, projeto: dict, palavras: dict, cat: dict | None = Non
         enc, enr = k['encaixe'], k['enriquecimento']
         if not (isinstance(enc, dict) and isinstance(enc.get('ajustes', {}), dict)):
             erros.append('"encaixe" é {"preset": PRE-… ou null, "ajustes": {…}}')
-        elif not ops:
+        else:
+            erros += encaixe.conferir_rapidos(enc.get('rapidos'))
+        if isinstance(enc, dict) and not ops:
             erros += encaixe.conferir(k['disposicao'], [], enc.get('preset'), registro)
         if not (isinstance(enr, dict) and isinstance(enr.get('sons', []), list)):
             erros.append('"enriquecimento" é {"entrada": TRA-… ou null, "sons": […]}')
@@ -242,7 +247,7 @@ def validar_comentarios(d: dict, palavras: dict, cat: dict | None = None) -> lis
     e = []
     for c in lista:
         if not (isinstance(c, dict) and isinstance(c.get('id'), str) and c.get('palavra') in pos and isinstance(c.get('texto'), str)
-                and c.get('autor') in cat['autores'] and isinstance(c.get('resolvido', False), bool)
+                and c.get('autor') in cat['autores'] and isinstance(c.get('resolvido', False), bool) and isinstance(c.get('andamento', False), bool)
                 and (c.get('ate') is None or c['ate'] in pos) and isinstance(c.get('geral', False), bool)):
             e.append(f'comentarios.json: comentário malformado (id, palavra da transcrição, texto, autor): {str(c)[:120]}')
     return e
@@ -258,13 +263,26 @@ class Tempo:
         self.pos = {w['id']: i for i, w in enumerate(self.ws)}
         self.vel = velocidade or 1.0
         self.clipes, self._de, t = [], {}, 0.0
+        # os intercalados (`cortes.intercalados`): um vídeo de fora, com o som dele, tocando entre duas falas, logo depois
+        # do clipe que termina na palavra `depois`; não tem palavra e não acelera com o ator
+        depois = {x['depois']: x for x in cortes.get('intercalados') or []}
         for c in sorted(cortes.get('clipes') or [], key=lambda c: c.get('ordem', c['inicio'])):
             c = {**c, 't': round(t, 3), 'dur': round((c['fim'] - c['inicio']) / self.vel, 3)}
             self.clipes.append(c)
             for i in range(self.pos[c['palavra_ini']], self.pos[c['palavra_fim']] + 1):
                 self._de[i] = c
             t += (c['fim'] - c['inicio']) / self.vel
+            if x := depois.get(c['palavra_fim']):
+                d = round(x['fim'] - x['inicio'], 3)
+                self.clipes.append({'id': f"i-{x['depois']}", 'fonte': x['midia'], 'inicio': x['inicio'], 'fim': x['fim'],
+                                    'intercalado': True, 't': round(t, 3), 'dur': d})
+                t += d
         self.total = round(t, 3)
+
+    @property
+    def intercalados(self) -> list[dict]:
+        """Os intercalados no tempo da saída: o vídeo de fora (`fonte`, o código do banco), onde começa (`t`) e quanto dura."""
+        return [c for c in self.clipes if c.get('intercalado')]
 
     def da_palavra(self, wid: str, borda: str = 'inicio') -> float | None:
         """Quando a palavra começa (ou acaba) no vídeo editado; `None` se ela foi cortada. A primeira palavra de um clipe

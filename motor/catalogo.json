@@ -8,8 +8,10 @@
     {"id": "dividida-70-30", "nome": "Dividida 70/30", "o_que_e": "Insert em 70%, ator nos 30% de baixo", "ator": true, "aceita": ["midia", "motion"]},
     {"id": "caixa", "nome": "Caixa", "o_que_e": "Insert em tela cheia, ator numa caixa recortada", "ator": true, "aceita": ["midia", "motion"]},
     {"id": "canto", "nome": "Canto", "o_que_e": "Insert em tela cheia, ator recortado no canto", "ator": true, "aceita": ["midia", "motion"]},
+    {"id": "sobreposto", "nome": "Sobreposto", "o_que_e": "O ator na tela toda e a mídia por cima dele (uma imagem, um vídeo, uma tarja), na posição, no tamanho e com a entrada do ajuste `sobreposto` ({x, y, tam, entrada}); sem preset", "ator": true, "aceita": ["midia"], "sem_preset": true},
     {"id": "insert-tela-cheia", "nome": "Insert tela cheia", "o_que_e": "Sem o ator: a mídia ou o motion na tela toda", "ator": false, "aceita": ["midia", "motion"]},
-    {"id": "comentario", "nome": "Caixinha", "o_que_e": "Personalizado: o card de comentário de seguidor (a caixinha) com o ator", "ator": true, "aceita": ["motion"], "personalizado": true}
+    {"id": "comentario", "nome": "Caixinha", "o_que_e": "Personalizado: o card de comentário de seguidor (a caixinha) com o ator", "ator": true, "aceita": ["motion"], "personalizado": true},
+    {"id": "peca", "nome": "Peça pronta", "o_que_e": "Personalizado: a peça feita por fora (um vídeo montado ou um motion novo) na tela toda, sem o ator e sem preset por cima (a rota 2, spec §2.3)", "ator": false, "aceita": ["midia", "motion"], "personalizado": true, "sem_preset": true}
    ]
   },
   "16:9": {
@@ -18,5 +20,5 @@
   }
  },
  "autores": ["claude", "criador"],
- "estados": ["preparado", "cortado", "inserts", "enriquecimento", "entregue", "aprovado"]
+ "estados": ["preparado", "cortado", "inserts", "enriquecimento", "entregue", "aprovado", "arquivado"]
 }

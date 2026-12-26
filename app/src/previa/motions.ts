@@ -38,7 +38,7 @@ let codigos: Promise<Record<string, { tipo: string; id: string }>> | null = null
 async function itemDoBanco(v: unknown, exportacao: boolean) {
   if (typeof v !== 'string') return null
   let id = v
-  if (/^BAN-\d+$/.test(v)) {
+  if (/^BAN-\d+(\.\d+)*$/.test(v)) { // o trecho também (BAN-12.3)
     codigos ??= json<Record<string, { tipo: string; id: string }>>(`${BIB}/codigos.json`).then((c) => c ?? {})
     id = (await codigos)[v]?.id ?? ''
   }
@@ -95,7 +95,9 @@ export async function paginaDoMotion(p: { id: string; valores: Record<string, un
     }
     campos[k] = v
   }
-  const duracao = p.duracao || Number(info.duracao) || 3
+  // o motion anda no ritmo dele: numa cena mais curta que a duração do preset ele não acelera, é cortado no fim da cena
+  // (os sons depois do fim já caem em sonsDoMotion e na prévia)
+  const duracao = Math.max(p.duracao || 0, Number(info.duracao) || 0) || 3
   const dados = JSON.stringify({ duracao, largura: w, altura: h, campos, fala: p.fala }).replace(/<\//g, '<\\/')
   return (
     '<!doctype html><html><head><meta charset="utf-8"><link rel="icon" href="data:,">' +

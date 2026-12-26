@@ -14,7 +14,7 @@ import type { BibliotecaPrevia, ProjetoApi } from './previa/tipos'
 
 declare global {
   interface Window {
-    __render?: { duracao: number; ir: (t: number) => Promise<void>; sons: () => Promise<{ t: number; url: string; ganho: number; desde: number; dur?: number; vel?: number }[]> }
+    __render?: { duracao: number; ir: (t: number) => Promise<void>; sons: () => Promise<{ t: number; url: string; ganho: number; desde: number; dur?: number; vel?: number }[]>; trilhas: { ini: number; codigo: string | null }[] }
   }
 }
 
@@ -31,6 +31,7 @@ function Render({ dados, biblioteca }: { dados: ProjetoApi; biblioteca: Bibliote
         await pronto()
       },
       sons: () => sonsParaExportar(m, biblioteca),
+      trilhas: m.trilhas,
     }
   }, [m, biblioteca])
   return <Previa dados={dados} biblioteca={biblioteca} t={t} tocando={false} modo="render" />

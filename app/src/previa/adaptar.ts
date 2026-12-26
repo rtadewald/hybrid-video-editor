@@ -6,12 +6,13 @@
 import type { BibliotecaPrevia, CenaApi, EfeitoTransicao, MidiaApi, PresetApi, ProjetoApi } from './tipos'
 import type { AjusteAtor, ModoAtor } from './ator'
 import type { Divisao } from './divisao'
-import type { AjusteEncaixe, FormatoMotion, MidiaPrevia } from './desenho'
+import type { AjusteEncaixe, FormatoMotion, MidiaPrevia, Sobreposto } from './desenho'
 import type { Fala } from './motions'
-import { comTempos, noFormato, type Receita } from './presets'
-import { divisaoPelaMidia, formaDoPreset, RECEITA_CARD, receitaParaInsert, type Forma } from './divisao'
+import { cantosNoTempo, comTempos, estadoCard, janela, noFormato, noTempo, type Receita } from './presets'
+import { comAjustes } from './ajustes'
+import { divisaoPelaMidia, formaSemEscolha, RECEITA_CARD, receitaParaInsert, type Forma } from './divisao'
 import { eventoNoTempo, eventosDaReceita, INTENSIDADES, type Catalogo, type EventoSom } from './sons'
-import { blocosDaLegenda, type Bloco } from './legenda'
+import { ALTURA_PADRAO, blocosDaLegenda, foraDoInsert, type Bloco } from './legenda'
 
 /** Como cada disposição do catálogo (motor/catalogo.json, 9:16) se desenha:
  *  - `ator`: `cheio` (o quadro todo), `metade` (embaixo do insert, enquadrado pelo rosto), `atras` (por cima do insert,
@@ -21,7 +22,7 @@ import { blocosDaLegenda, type Bloco } from './legenda'
  *  - `palco`: o palco do motion (1080×1920, 1080×960 ou 1080×1344).
  *  O `canto` do 24 é o ator recortado (só a pessoa, motor/recorte.py); enquanto não há a máscara do recorte, vai o canto do
  *  19 (o ator inteiro encolhido, de cantos redondos). Com a máscara, a `caixa` ganha a cabeça saindo por cima dela. O `comentario` (em aberto no spec §9) vai como a dividida 50/50. */
-export type Disposicao = { ator: 'cheio' | 'metade' | 'atras' | null; divisao: Divisao | null; formato: 'vertical' | 'dividida'; palco: FormatoMotion; modo?: ModoAtor }
+export type Disposicao = { ator: 'cheio' | 'metade' | 'atras' | null; divisao: Divisao | null; formato: 'vertical' | 'dividida'; palco: FormatoMotion; modo?: ModoAtor; semPreset?: true; sobreposto?: true }
 const metade = (f: number): Divisao => ({ modo: 'metade', tipo: 'area', f })
 const ATRAS: Divisao = { modo: 'atras', tipo: 'atras', f: 1 }
 export const DISPOSICOES: Record<string, Disposicao> = {
@@ -32,6 +33,11 @@ export const DISPOSICOES: Record<string, Disposicao> = {
   canto: { ator: 'atras', divisao: ATRAS, formato: 'vertical', palco: 'vertical', modo: 'canto' },
   'insert-tela-cheia': { ator: null, divisao: null, formato: 'vertical', palco: 'vertical' },
   comentario: { ator: 'metade', divisao: metade(0.5), formato: 'dividida', palco: 'dividida' },
+  // a Peça pronta (Personalizado, rota 2): a peça feita por fora na tela toda, como foi feita, sem preset
+  peca: { ator: null, divisao: null, formato: 'vertical', palco: 'vertical', semPreset: true },
+  // o Sobreposto: o ator na tela toda e a mídia por cima dele (uma imagem, um vídeo, uma tarja), sem preset; onde, de que
+  // tamanho e como entra vêm do ajuste `sobreposto` (desenho.ts, sobrepostoNoLugar)
+  sobreposto: { ator: 'cheio', divisao: null, formato: 'vertical', palco: 'vertical', semPreset: true, sobreposto: true },
 }
 
 export type InsertMidia = { tipo: 'midia'; midias: MidiaPrevia[]; receita: Receita | null; preset: string | null }
@@ -40,11 +46,41 @@ export type InsertMidia = { tipo: 'midia'; midias: MidiaPrevia[]; receita: Recei
 export type InsertMotion = { tipo: 'motion'; id: string; codigo: string; campos: Record<string, unknown>; formato: FormatoMotion; area?: FormatoMotion; recorte?: { cx: number; cy: number } | null }
 /** Uma cena pronta para desenhar, no tempo da saída. `insert` null numa disposição com insert: a mídia ainda não veio
  *  (a prévia mostra a área vazia). */
+/** As caixas (topo, base, em fração da altura) dos cards de um preset na tela num instante `rel` da cena, com o ajuste
+ *  do encaixe (zoom e posição). Ficam de fora os que cobrem a tela quase toda (um fundo feito da mídia, desfocado). */
+function caixasDoInsert(receita: Receita, rel: number, dur: number, aj: AjusteEncaixe): [number, number][] {
+  const r = noTempo(receita, dur)
+  const zoom = aj.zoom ?? 1, dy = aj.y ?? 0
+  const caixas: [number, number][] = []
+  for (const c of r.cards) {
+    const e = estadoCard(c, rel, dur)
+    if (!e || e.opacidade < 0.2) continue
+    const rep = c.repouso
+    if ((rep.desfoque ?? 0) > 0.5 || (rep.w >= 95 && rep.h >= 95)) continue
+    let topo: number, base: number
+    if (c.quadros?.length) { // o card pelos cantos (a cascata, as torções): a altura que eles ocupam agora
+      const jan = janela(c, dur)
+      const ys = cantosNoTempo(c.quadros, (rel - jan.ini) / Math.max(jan.fim - jan.ini, 0.01)).map(([, y]) => y)
+      topo = Math.min(...ys); base = Math.max(...ys)
+    } else {
+      const h = rep.h * (e.altura ?? 1) * e.escala, cy = rep.cy + e.dy
+      topo = cy - h / 2; base = cy + h / 2
+    }
+    const [a, b] = [topo, base].map((y) => (50 + (y - 50) * zoom + dy) / 100)
+    caixas.push([a, b])
+  }
+  return caixas
+}
+
 export type CenaMontada = {
   n: number
   ini: number
   fim: number
   disposicao: string
+  /** A altura da legenda só nesta cena (`cena N legenda`), ou null: a da disposição. */
+  legendaY: number | null
+  /** A legenda desligada só nesta cena (`cena N legenda nao`). */
+  semLegenda?: boolean
   d: Disposicao
   insert: InsertMidia | InsertMotion | null
   /** Os ajustes do criador: o do encaixe (zoom e posição do insert) e o do ator (`ajustes.ator`, o `AjusteAtor` do 19). */
@@ -83,6 +119,8 @@ export type Montagem = {
   ganhoPresets: number
   /** Os cortes com efeito visual (luz, brilho, zoom): o instante do corte na saída e o efeito da transição que vale. */
   efeitos: { t: number; efeito: EfeitoTransicao }[]
+  /** A trilha de fundo em trechos: cada uma de `ini` até a próxima (a primeira em 0; as trocas na palavra escolhida). */
+  trilhas: { ini: number; codigo: string | null }[]
 }
 
 const db = (x: number | undefined) => Math.pow(10, (x ?? 0) / 20)
@@ -90,7 +128,7 @@ const db = (x: number | undefined) => Math.pow(10, (x ?? 0) / 20)
 const VOZ_REF = -14
 
 /** A proporção (largura ÷ altura) de uma mídia: pelas medidas, ou pelo formato ("16:10"); sem nada, 16:9. */
-function aspecto(m: MidiaApi): number {
+export function aspecto(m: MidiaApi): number {
   if (m.largura && m.altura) return m.largura / m.altura
   const f = m.formato?.match(/^(\d+(?:\.\d+)?):(\d+(?:\.\d+)?)$/)
   return f ? Number(f[1]) / Number(f[2]) : 16 / 9
@@ -154,19 +192,39 @@ function insertDa(c: CenaApi, d: Disposicao, bib: BibliotecaPrevia): InsertMidia
   const midias = (info?.midias ?? []).map(midiaPrevia)
   if (!midias.length) return null
   // quando o insert ocupa o quadro todo (a tela cheia, a Caixa e o Canto), a mídia em card (o preset) ou cheia (sem preset)
-  if ((!d.divisao || d.divisao === ATRAS) && telaCheia(c)) return { tipo: 'midia', midias, receita: null, preset: null }
+  if (d.semPreset) return { tipo: 'midia', midias, receita: null, preset: null }
+  if ((!d.divisao || d.divisao === ATRAS) && telaCheia(c)) {
+    // o Corte seco na tela cheia (as mídias trocam no corte); com o "Zoom lento" (`rapidos.camera`), cada mídia entra no corte e vai aproximando,
+    // devagar, desde que aparece (a cena inteira, não a mídia dentro de um card)
+    const cam = c.encaixe?.rapidos?.camera
+    const z = cam === 'Mais' ? 0.03 : cam === 'Leve' ? 0.015 : 0
+    // várias mídias: trocam no corte, em partes iguais do tempo da cena (a k-ésima de k/n a (k+1)/n)
+    // uma mídia deitada (4:3, 16:9) aparece inteira, na proporção dela, sobre o fundo: nunca cortada para 9:16
+    const deitada = midias.some((m) => m.aspecto >= 0.75)
+    if (!z && midias.length < 2 && !deitada) return { tipo: 'midia', midias, receita: null, preset: null }
+    // um card por mídia, cada um na sua parte do tempo; a deitada na largura toda, na altura da proporção dela (a
+    // em pé cobre o quadro)
+    const n = midias.length
+    const base: Receita = { formato: 'vertical', fundo: deitada ? 'proprio' : 'nenhum', duracao_ref: 3, sons: [], cards: midias.map((m, k) => ({
+      midia: k, inicio_frac: k / n, sai_antes_do_fim: 0, fim_frac: k === n - 1 ? 1 : (k + 1) / n, ajuste: 'cover', zoom: null, entrada: null, saida: null,
+      repouso: { cx: 50, cy: 50, w: 100, h: Math.min(100, (100 * 9) / 16 / Math.max(m.aspecto, 0.01)), rot: 0, rx: 0, ry: 0, raio: 0, z: 1 + k, sombra: false },
+      continuo: z ? { escala: z, dx: 0, dy: 0, rot: 0 } : null })) } as unknown as Receita
+    const pronto = noFormato({ id: 'cheia', nome: 'Tela cheia', formato: 'vertical', receita: base }, d.formato, midias.length)
+    return { tipo: 'midia', midias, receita: comTempos(pronto.receita, c.encaixe?.ajustes?.tempos), preset: null }
+  }
   const p = presetDa(c, bib)
   let receita: Receita | null = null
   if (p) {
-    const pronto = noFormato({ ...p, receita: p.receita }, d.formato, midias.length)
-    receita = receitaParaInsert(pronto.receita, d.divisao, midias.map((m) => m.aspecto), d.formato)
+    // os ajustes rápidos da cena (`encaixe.rapidos`, do 18): "antes" na receita original, "depois" na já posta na mídia
+    const rap = c.encaixe?.rapidos
+    const pronto = noFormato({ ...p, receita: comAjustes(p.receita, rap, 'antes') }, d.formato, midias.length)
+    receita = comTempos(comAjustes(receitaParaInsert(pronto.receita, d.divisao, midias.map((m) => m.aspecto), d.formato), rap, 'depois'), c.encaixe?.ajustes?.tempos)
   } else if (d.divisao?.card) {
     // o card da tela dividida sem preset: a mídia num card na proporção dela, sobre o fundo
     const pronto = noFormato({ id: 'card', nome: 'Card', formato: 'dividida', receita: RECEITA_CARD }, 'dividida', midias.length)
     receita = receitaParaInsert(pronto.receita, d.divisao, midias.map((m) => m.aspecto), d.formato)
   }
-  // o tempo de cada mídia escolhido na cena (`ajustes.tempos`)
-  return { tipo: 'midia', midias, receita: receita && comTempos(receita, c.encaixe?.ajustes?.tempos), preset: p?.codigo ?? null }
+  return { tipo: 'midia', midias, receita, preset: p?.codigo ?? null }
 }
 
 function presetDa(c: CenaApi, bib: BibliotecaPrevia) {
@@ -187,9 +245,12 @@ function divididaPelaMidia(c: CenaApi, d: Disposicao, bib: BibliotecaPrevia, dei
  *  que o preset traz; vários cards ao mesmo tempo ou em sequência (várias mídias, ou um preset de vários cards; o que se
  *  repete por mídia, com uma só, é um card) deixam a área fixa. */
 function divisaoDaDividida(p: PresetApi | null, aspectos: number[], escolhida?: unknown, fatia = 0.5): Divisao {
-  const forma: Forma = escolhida === 'card' || escolhida === 'tela-toda' ? escolhida : formaDoPreset(p)
+  const forma: Forma = escolhida === 'card' || escolhida === 'tela-toda' ? escolhida : formaSemEscolha(p, aspectos)
   const varios = aspectos.length > 1 || (!!p && !p.receita.repete && p.receita.cards.length > 1)
-  return divisaoPelaMidia(forma, aspectos, varios, fatia)
+  // sem preset (o card simples), com um de card único ou com um que repete por mídia, várias mídias são uma sequência no
+  // mesmo lugar
+  const sequencia = aspectos.length > 1 && (!p || !!p.receita.repete || p.receita.cards.length === 1)
+  return divisaoPelaMidia(forma, aspectos, varios, fatia, sequencia)
 }
 
 /** Um preset numa situação simulada (a página Presets, como a Simulação do 18): a disposição e as proporções das mídias
@@ -257,9 +318,11 @@ export function adaptar(dados: ProjetoApi, bib: BibliotecaPrevia): Montagem {
         ini,
         fim,
         disposicao,
+        legendaY: c.legenda_y ?? null,
+        semLegenda: !!c.sem_legenda,
         d,
-        insert: d.divisao || !d.ator ? insertDa(c, d, bib) : null,
-        ajuste: { zoom: numero(aj.zoom), x: numero(aj.x), y: numero(aj.y) },
+        insert: d.divisao || !d.ator || d.sobreposto ? insertDa(c, d, bib) : null,
+        ajuste: { zoom: numero(aj.zoom), x: numero(aj.x), y: numero(aj.y), sobreposto: aj.sobreposto && typeof aj.sobreposto === 'object' ? (aj.sobreposto as Sobreposto) : undefined },
         // com o recorte do ator pronto: o canto vira só a pessoa (sem o cenário); na caixa a cabeça sai por cima dela (a não
         // ser que o criador a ponha para dentro). Na tela dividida a cabeça nunca sai: o ator fica na área dele
         ajusteAtor: d.modo
@@ -269,6 +332,21 @@ export function adaptar(dados: ProjetoApi, bib: BibliotecaPrevia): Montagem {
       }
     })
     .sort((a, b) => a.ini - b.ini)
+  const doApi = [...cenas] // as montadas na ordem da API (os sons e as transições contam por ela)
+  // os intercalados: a cena que cobriria o vídeo de fora acaba onde ele começa, e no lugar dele entra a tela dele (o motion
+  // com a mídia e os campos; sem motion, a mídia cobrindo o quadro), sem ator e sem legenda (não há fala do ator ali)
+  for (const [k, x] of (dados.intercalados ?? []).entries()) {
+    const antes = cenas.find((c) => c.ini < x.ini + 1e-6 && c.fim > x.ini + 1e-6)
+    if (antes) antes.fim = x.ini
+    const d = DISPOSICOES['insert-tela-cheia']
+    const id = x.motion ? bib.motions.find((m) => m.codigo === x.motion)?.id : undefined
+    const f = dados.fontes[x.midia]
+    const insert: InsertMidia | InsertMotion | null = id
+      ? { tipo: 'motion', id, codigo: x.motion!, campos: { ...(x.campos ?? {}), midia: [x.midia] }, formato: 'vertical', area: 'vertical', recorte: null }
+      : f ? { tipo: 'midia', midias: [midiaPrevia({ codigo: x.midia, tipo: 'video', url: `${f.proxy}#t=${x.inicio},${x.inicio + x.fim - x.ini}`, largura: 9, altura: 16 })], receita: null, preset: null } : null
+    cenas.push({ n: 10000 + k, ini: x.ini, fim: x.fim, disposicao: 'insert-tela-cheia', legendaY: null, d, insert, ajuste: {}, ajusteAtor: null, fala: [] })
+  }
+  cenas.sort((a, b) => a.ini - b.ini)
   const cenaEm = (t: number) => {
     const k = desde(cenas, t + 1e-9) - 1 // a última que começa até `t`
     const c = k >= 0 && t < cenas[k].fim ? cenas[k] : cenas.find((x) => t >= x.ini && t < x.fim)
@@ -276,7 +354,21 @@ export function adaptar(dados: ProjetoApi, bib: BibliotecaPrevia): Montagem {
   }
 
   const ligada = pj.legenda?.ligada ?? true
-  const legenda = ligada ? blocosDaLegenda(palavras, pj.legenda?.modo ?? 'palavra', dados.legenda?.ajustes ?? {}, (t) => cenaEm(t)?.disposicao ?? 'full-ator') : []
+  // nunca a legenda junto de um lettering (o comentário k78 da VSL 19): as palavras ditas durante uma cena de um motion
+  // que as escreve (`escreve_fala` no cabeçalho dele, ou um `lettering…`) ficam fora da legenda
+  const escreve = new Set(bib.motions.filter((m) => m.escreve_fala).map((m) => m.id))
+  const ehLettering = (c: CenaMontada | null) => c?.insert?.tipo === 'motion' && (escreve.has(c.insert.id) || c.insert.id.startsWith('lettering'))
+  // e as de uma cena com a legenda desligada (`cena N legenda nao`)
+  const faladas = palavras.filter((w) => { const c = cenaEm(w.ini + 0.01); return !ehLettering(c) && !c?.semLegenda })
+  const legenda = ligada ? blocosDaLegenda(faladas, pj.legenda?.modo ?? 'palavra', dados.legenda?.ajustes ?? {}, (t) => cenaEm(t)?.disposicao ?? 'full-ator',
+    (t) => {
+      const c = cenaEm(t), d = c?.d
+      if (c?.legendaY != null) return c.legendaY // a altura escolhida só nesta cena (`cena N legenda`)
+      if (d?.formato === 'dividida' && d.ator === 'metade' && d.divisao) return d.divisao.f
+      // o insert na tela toda num preset que não a cobre (um card quadrado no meio): a legenda vai abaixo (ou acima) dele
+      return c && !d?.ator && d?.formato === 'vertical' && c.insert?.tipo === 'midia' && c.insert.receita
+        ? foraDoInsert(caixasDoInsert(c.insert.receita, t - c.ini, c.fim - c.ini, c.ajuste), ALTURA_PADRAO[c.disposicao]) : null
+    }) : []
 
   // os sons: o catálogo da biblioteca (o id, a duração e o golpe de cada som), os da cena e os dos presets
   const catalogo: Catalogo = {
@@ -308,7 +400,7 @@ export function adaptar(dados: ProjetoApi, bib: BibliotecaPrevia): Montagem {
   // as cenas da API na mesma ordem das montadas (as sem tempo ficaram de fora)
   const apis = dados.cenas.filter((c) => c.ini != null && c.fim != null && c.fim > c.ini)
   apis.forEach((api, i) => {
-    const c = cenas[i]
+    const c = doApi[i]
     if (!(c?.insert?.tipo === 'midia' && c.insert.receita)) return
     const escolha = ((api.encaixe?.ajustes ?? {}) as { sons?: Record<string, string | null> }).sons ?? {}
     const sonsR = (c.insert.receita.sons ?? []).map((s) => ({ ...s, som: idDe(s.momento in escolha ? escolha[s.momento] : s.som) }))
@@ -321,7 +413,7 @@ export function adaptar(dados: ProjetoApi, bib: BibliotecaPrevia): Montagem {
     // a transição que vale: a escolhida ou, sem escolha, a automática (o servidor resolve: `efetiva.entrada`)
     const ent = api.efetiva?.entrada !== undefined ? api.efetiva.entrada : api.enriquecimento?.entrada
     const tr = ent ? transicoes.get(ent) : null
-    const c = cenas[i]
+    const c = doApi[i]
     if (i > 0 && c && tr?.efeito && tr.efeito.tipo !== 'seco') efeitos.push({ t: c.ini, efeito: tr.efeito })
     if (!tr?.som || !c) return
     const enr = api.enriquecimento as { entrada_som?: string | null }
@@ -352,6 +444,9 @@ export function adaptar(dados: ProjetoApi, bib: BibliotecaPrevia): Montagem {
     catalogo,
     ganhoPresets,
     efeitos,
+    trilhas: [{ ini: 0, codigo: pj.audio?.fundo ?? null },
+      ...(pj.audio?.trocas ?? []).flatMap((x) => { const t = inicioDa.get(x.palavra); return t == null ? [] : [{ ini: t, codigo: x.trilha }] })]
+      .sort((a, b) => a.ini - b.ini),
   }
 }
 

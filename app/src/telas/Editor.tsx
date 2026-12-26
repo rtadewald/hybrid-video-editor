@@ -2,17 +2,24 @@ import { ArvoreTags, casa, temTag, useTagLembrada, CapaMidia, TagsMidia, Detalhe
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import Icone from '../Icone'
-import { ler, useApi } from '../api'
-import { emCampo, palavraEm, tempo, useProjeto, useVivo, type Cena, type PalavraBruta } from '../projeto'
+import { cache, ler, useApi } from '../api'
+import { AJUSTES, comAjustes, padraoDe, rapidosDe } from '../previa/ajustes'
+import { emCampo, palavraEm, tempo, useProjeto, useVivo, type Cena, type Comentario, type PalavraBruta } from '../projeto'
 import { Previa } from '../previa/Previa'
-import { blocosDaLegenda } from '../previa/legenda'
+import { ALTURA_PADRAO, blocosDaLegenda } from '../previa/legenda'
 import type { BibliotecaPrevia, CenaApi, ProjetoApi } from '../previa/tipos'
-import { telaCheia as ehTelaCheia, proporcaoFixa } from '../previa/adaptar'
-import { formaDoPreset } from '../previa/divisao'
-import { FUNDOS } from '../previa/desenho'
+import { aspecto, telaCheia as ehTelaCheia, proporcaoFixa } from '../previa/adaptar'
+import { formaSemEscolha } from '../previa/divisao'
+import { ENTRADAS_SOBREPOSTO, FUNDOS, SOBREPOSTO_PADRAO, type Sobreposto } from '../previa/desenho'
 import { JanelaDirecao, LinhaBruto, LinhaCenas, Roteiro, cortesDoBruto, mapas, type Corte, type Selecao } from './Linhas'
 import { CartaoPreset, type Preset } from './Presets'
 import './editor.css'
+
+// os 4 estados de um comentário (sem versões): aberto (o criador acabou de fazer, ou recusou: `refazer`), revisão (o
+// Claude corrigiu e respondeu; falta o veredito), aprovado (✓) e recusado (♻️: volta para o Claude refazer)
+type EstadoCom = 'aberto' | 'revisao' | 'aprovado' | 'recusado'
+const ROTULO_COM: Record<EstadoCom, string> = { aberto: 'Aberto', revisao: 'Revisão', aprovado: 'Aprovado', recusado: 'Recusado' }
+const estadoCom = (c: Comentario): EstadoCom => (c.aprovado ? 'aprovado' : c.refazer ? 'recusado' : c.resolvido ? 'revisao' : 'aberto')
 
 // A tela do Editor (spec §4) sobre o projeto aberto (servidor/api.md). Em cima, as etapas em abas (as do 18), o
 // desfazer, as versões e o Exportar. Cada etapa tem a sua disposição, a do 18:
@@ -49,13 +56,13 @@ const ATALHOS: Record<Etapa, string[][]> = {
 }
 const DIAGRAMA: Record<string, string> = {
   'full-ator': 'dfull', 'dividida-50-50': 'd5050', 'dividida-70-30': 'd7030', caixa: 'dcaixa', canto: 'dcanto',
-  'insert-tela-cheia': 'dcheia', comentario: 'dcaixa',
+  'insert-tela-cheia': 'dcheia', comentario: 'dcaixa', peca: 'dcheia', sobreposto: 'dfull',
 }
 const VINHETAS: [string, string][] = [['nenhuma', 'Nenhuma'], ['leve', 'Leve'], ['media', 'Média'], ['forte', 'Forte']]
 const LIMPEZAS: [string, string][] = [['sem', 'Sem'], ['leve', 'Leve'], ['media', 'Média'], ['forte', 'Forte']]
 const CANAIS: [string, string][] = [['ator', 'Ator'], ['presets', 'Sons'], ['transicoes', 'Transições'], ['fundo', 'Trilha']]
 const NOME_MOMENTO: Record<string, string> = { entrada: 'Entrada', troca: 'Troca', saida: 'Saída', mergulho: 'Mergulho', zoom: 'Zoom' }
-type Disposicao = { id: string; nome: string; aceita: string[] }
+type Disposicao = { id: string; nome: string; aceita: string[]; personalizado?: boolean; sem_preset?: boolean }
 type Catalogo = { formatos: Record<string, { disposicoes: Disposicao[] }> }
 type Midia = { codigo: string; nome: string; miniatura?: string | null; descricao?: string; tags?: string[]; tipo?: string }
 type Item = { codigo: string; nome: string }
@@ -71,7 +78,7 @@ type Ator = { x?: number; y?: number; escala?: number; dx?: number; dy?: number;
 type Faixa = [string, React.ReactNode, string?]
 /** `vivo`: o que o valor arrastado muda nos ajustes da cena (`encaixe.ajustes`), para a prévia acompanhar o arrasto sem
  *  esperar o comando e a volta do projeto. */
-type AjusteVivo = { n: number; ajustes: Record<string, unknown> }
+type AjusteVivo = { n: number; ajustes: Record<string, unknown>; cena?: Record<string, unknown> } // cena: campos da própria cena (a altura da legenda)
 /** Os fundos atrás do card (os do 18). */
 const NOMES_FUNDO: Record<string, string> = { verde_claro: 'Verde claro', papel: 'Papel', nevoa: 'Névoa azul', chuva: 'Chuva', gradiente: 'Gradiente escuro' }
 
@@ -105,7 +112,7 @@ function PreviaViva({ canal, dados, ...resto }: { canal: CanalVivo } & React.Com
     const cenas = dados.cenas.map((c) => {
       if (c.n !== aj.n) return c
       const enc = (c.encaixe ?? {}) as { ajustes?: Record<string, unknown> }
-      return { ...c, encaixe: { ...enc, ajustes: { ...(enc.ajustes ?? {}), ...aj.ajustes } } }
+      return { ...c, ...aj.cena, encaixe: { ...enc, ajustes: { ...(enc.ajustes ?? {}), ...aj.ajustes } } }
     })
     return { ...dados, cenas } as typeof dados
   }, [dados, aj])
@@ -158,6 +165,8 @@ const CONCEITOS = [
   { id: 'dividida', nome: 'Tela dividida', curto: 'Dividida', disps: ['dividida-50-50', 'dividida-70-30'], padrao: 'dividida-50-50' },
   { id: 'sobre', nome: 'Ator sobre o insert', curto: 'Sobre', disps: ['caixa', 'canto'], padrao: 'canto' },
   { id: 'insert', nome: 'Só o insert', curto: 'Insert', disps: ['insert-tela-cheia'], padrao: 'insert-tela-cheia' },
+  // o insert sobreposto: o ator inteiro e a mídia por cima dele (uma imagem, um vídeo, uma tarja), onde e como o criador quer
+  { id: 'sobreposto', nome: 'Insert sobreposto', curto: 'Sobreposto', disps: ['sobreposto'], padrao: 'sobreposto' },
   // o Personalizado: o que o criador pede e o Claude cria por fora (um motion novo, um insert diferente); cada um vira
   // uma variação dele (as disposições do catálogo com `personalizado`), a primeira a Caixinha do comentário
   { id: 'personalizado', nome: 'Personalizado', curto: 'Personal.', disps: ['comentario'], padrao: 'comentario' },
@@ -241,7 +250,10 @@ export default function Editor({ slug, ativo = true }: { slug?: string | null; a
   const pj = useProjeto(slug ?? null)
   const catalogo = useApi<Catalogo>('catalogo').dados
   const banco = useApi<Midia[]>('banco').dados
-  const presets = useApi<Item[]>('presets').dados
+  // os presets da biblioteca; um "Salvar como padrão do preset" troca o dele aqui mesmo, sem reler a lista
+  const presetsBase = useApi<Item[]>('presets').dados
+  const [presetsMudados, setPresetsMudados] = useState<Record<string, Item>>({})
+  const presets = useMemo(() => presetsBase?.map((x) => presetsMudados[(x as unknown as { codigo: string }).codigo] ?? x) ?? null, [presetsBase, presetsMudados])
   const transicoes = useApi<Transicao[]>('transicoes').dados
   const paresTra = useApi<OrdemTransicoes>('transicoes/pares').dados
   const motions = useApi<BibliotecaPrevia['motions']>('motions').dados
@@ -288,6 +300,8 @@ export default function Editor({ slug, ativo = true }: { slug?: string | null; a
     return ETAPAS.some(([id]) => id === e) ? (e as Etapa) : ANTIGAS[e] ?? 'inserts'
   })
   const [, setMenu] = useState<string | null>(null)
+  // o menu do botão direito numa mídia da cena: usar no vídeo ou deixar como alternativa
+  const [menuMidia, setMenuMidia] = useState<{ x: number; y: number; itens: [string, () => Promise<unknown> | void][] } | null>(null)
   // a caixa do comentário novo, como no 19: acompanha a agulha até começar a escrever (aí pausa e prende o instante);
   // I e O marcam um trecho; C desliga o tempo (comentário geral); o rascunho fica guardado ao sair
   type Nova = { preso: boolean; geral: boolean; t: number; fim: number | null }
@@ -308,6 +322,20 @@ export default function Editor({ slug, ativo = true }: { slug?: string | null; a
   // ao clicar no + que surge na linha do tempo; fica aberta enquanto há um comentário sendo escrito
   const [gaveta, setGaveta] = useState(false)
   const [balao, setBalao] = useState<number | null>(null)
+  // tocando, a lista de comentários acompanha a agulha: o último comentário que já passou fica à vista (a não ser que o
+  // mouse esteja na lista: aí ela é do criador)
+  const comVisto = useRef<Element | null>(null)
+  useEffect(() => {
+    if (!tocando) return
+    document.querySelectorAll('.coms').forEach((ul) => {
+      if (ul.matches(':hover')) return
+      const itens = [...ul.querySelectorAll<HTMLElement>('li[data-t]')]
+      const alvo = itens.filter((li) => Number(li.dataset.t) <= t + 0.3).at(-1) ?? itens[0]
+      if (!alvo || alvo === comVisto.current) return
+      comVisto.current = alvo
+      alvo.scrollIntoView({ block: 'center', behavior: 'smooth' })
+    })
+  }, [t, tocando])
   const sobreGaveta = useRef(false)
   // o clique no encaixe aparece na hora: o valor escolhido vale até o projeto recarregar (numa VSL longa, ~0,5 s)
   const [otimista, setOtimista] = useState<Record<string, string>>({})
@@ -329,7 +357,21 @@ export default function Editor({ slug, ativo = true }: { slug?: string | null; a
   }, [verAtalhos])
   const [arrobaEm, setArrobaEm] = useState<number | null>(null) // onde o @ foi digitado (o Marcar do banco aberto)
   const arrobaEdicao = useRef<{ id: string; texto: string } | null>(null) // o @ digitado editando um comentário (o texto de então)
-  const [verAplicados, setVerAplicados] = useState(false) // os já aplicados somem, como as versões do 19 fazem
+  // os comentários: o filtro por estado, os aprovados e recusados abertos à mão (fecham numa linha), e o comentário da
+  // agulha (o último que ela passou), para a lista ir até um comentário recém-feito
+  const [verAprovados, setVerAprovados] = useState(false)
+  // aprovado agora: o check, a animação de saída e só então some da lista (o pedido vai ao fim da animação)
+  const [saindo, setSaindo] = useState<string[]>([])
+  const [abertosAprov, setAbertosAprov] = useState<string[]>([])
+  // recusado agora: a caixinha do porquê abre em cima do comentário (vai junto do texto, para o Claude ler ao refazer)
+  const [motivo, setMotivo] = useState<{ id: string; v: string } | null>(null)
+  const salvarMotivo = (c: Comentario) => {
+    const v = motivo?.id === c.id ? motivo.v.trim() : ''
+    if (v) pj.mudarComentario(c.id, { texto: `${c.texto.trim()}\n♻️ ${v}` })
+    setMotivo(null)
+  }
+  const atualCom = useRef('')
+  const rolarAoChegar = useRef(false)
   const [rascunho, setRascunho] = useState<{ chave: string; v: string } | null>(null)
   // o valor arrastado (e, solto, gravado) vale no controle e na prévia até o projeto voltar com ele: antes o controle
   // voltava ao valor velho e a prévia só mudava ~0,5 s depois de soltar
@@ -338,8 +380,11 @@ export default function Editor({ slug, ativo = true }: { slug?: string | null; a
   const [cortando, setCortando] = useState(false)
   const [roteiro, setRoteiro] = useState(false)
   const [amostra, setAmostra] = useState<string | null>(null)
+  // na etapa Áudio, o trecho da trilha que a lista muda (null: o trecho sob a agulha)
+  const [trechoSel, setTrechoSel] = useState<number | null>(null)
   const [copiado, setCopiado] = useState(false)
-  const [trocar, setTrocar] = useState(false) // o seletor do banco trocando a mídia da opção escolhida
+  // o seletor do banco trocando uma mídia da opção escolhida: qual (a posição) e o código dela, que abre marcado
+  const [trocar, setTrocar] = useState<{ k: number; codigo?: string } | false>(false)
   const [somar, setSomar] = useState(false) // o seletor do banco somando mídias à opção escolhida (presets de várias)
   const [doBanco, setDoBanco] = useState<string | null>(null) // a busca do seletor do banco (Inserts); null = fechado
   const [cenaDoBanco, setCenaDoBanco] = useState<number | undefined>()
@@ -356,6 +401,36 @@ export default function Editor({ slug, ativo = true }: { slug?: string | null; a
   }, [texto, nova, slug])
 
   const d = pj.dados
+  // o aviso quando o Claude resolve um comentário: um cartão no canto (some sozinho) e, com a janela escondida, a
+  // notificação do sistema (a permissão é pedida no 1º clique do criador no editor)
+  const [avisosRes, setAvisosRes] = useState<{ id: string; n: number; quando: number; geral?: boolean; texto: string; resposta: string }[]>([])
+  const resAntes = useRef<{ slug: string; abertos: Set<string> } | null>(null)
+  useEffect(() => {
+    if (typeof Notification === 'undefined' || Notification.permission !== 'default') return
+    const pedir = () => { Notification.requestPermission().catch(() => {}) }
+    window.addEventListener('pointerdown', pedir, { once: true })
+    return () => window.removeEventListener('pointerdown', pedir)
+  }, [])
+  useEffect(() => {
+    const lista = d?.comentarios
+    if (!lista || !slug) return
+    const abertos = new Set(lista.filter((c) => !c.resolvido).map((c) => c.id))
+    const antes = resAntes.current
+    resAntes.current = { slug, abertos }
+    if (!antes || antes.slug !== slug) return
+    const ordem = [...lista].sort((a, b) => (a.geral ? -1 : a.t) - (b.geral ? -1 : b.t)).map((c) => c.id)
+    const novos = lista.filter((c) => c.resolvido && c.resolvido_por === 'claude' && antes.abertos.has(c.id))
+      .map((c) => ({ id: c.id, n: ordem.indexOf(c.id) + 1, quando: c.t, geral: c.geral, texto: c.texto, resposta: c.resposta ?? '' }))
+    if (!novos.length) return
+    setAvisosRes((v) => [...v.filter((x) => !novos.some((y) => y.id === x.id)), ...novos])
+    novos.forEach((x) => setTimeout(() => setAvisosRes((v) => v.filter((y) => y.id !== x.id)), 9000))
+    if (document.hidden && typeof Notification !== 'undefined' && Notification.permission === 'granted') {
+      const um = novos[0]
+      const nt = new Notification(novos.length > 1 ? `Claude resolveu ${novos.length} comentários` : `Claude resolveu o #${um.n} (${um.geral ? 'geral' : tempo(um.quando)})`,
+        { body: novos.length > 1 ? novos.map((x) => `#${x.n} ${x.texto}`).join(' · ') : um.resposta || um.texto, tag: `res-${slug}` })
+      nt.onclick = () => { window.focus(); nt.close() }
+    }
+  }, [d?.comentarios, slug])
   const duracao = d?.duracao ?? 0
   const cenas = d?.cenas ?? []
   const atual: Cena | undefined = cenas.find((c) => t >= c.ini && t < c.fim) ?? cenas[cenas.length - 1]
@@ -371,7 +446,8 @@ export default function Editor({ slug, ativo = true }: { slug?: string | null; a
   if (atual?.n !== cenaDoBanco) { setCenaDoBanco(atual?.n); if (doBanco != null) setDoBanco(null); setSomar(false); setTrocar(false) }
   const travado = !!d?.trava
   const trans: PalavraBruta[] = useMemo(() => d?.transcricao ?? [], [d?.transcricao])
-  const clipes = useMemo(() => d?.clipes ?? [], [d?.clipes])
+  // os clipes do bruto (os intercalados, vídeos de fora entre duas falas, não estão no bruto)
+  const clipes = useMemo(() => (d?.clipes ?? []).filter((c) => !c.intercalado), [d?.clipes])
   const duracaoBruto = useMemo(() => Math.max(trans[trans.length - 1]?.fim ?? 0, ...clipes.map((c) => c.fim), picos ? picos.picos.length / picos.por_segundo : 0), [trans, clipes, picos])
   const cortes = useMemo(() => cortesDoBruto(clipes, trans, duracaoBruto), [clipes, trans, duracaoBruto])
   const mapa = useMemo(() => mapas(clipes), [clipes])
@@ -411,7 +487,15 @@ export default function Editor({ slug, ativo = true }: { slug?: string | null; a
   }, [t, largura, duracao])
 
   // a trilha de fundo na prévia (fora do Pré-processamento, como no 18): em laço, −20 dB + o fader, como na exportação
-  const trilha = trilhas?.find((x) => x.codigo === d?.projeto.audio?.fundo)
+  // a trilha em trechos: a do projeto desde o 0 e as trocas (`audio troca <palavra> <TRI>`), cada uma do começo no seu trecho
+  const trechosTrilha = useMemo(() => {
+    const au = d?.projeto.audio as { fundo?: string | null; trocas?: { palavra: string; trilha: string }[] } | undefined
+    const ini = new Map((d?.palavras ?? []).map((w) => [w.id, w.ini]))
+    return [{ ini: 0, codigo: au?.fundo ?? null, palavra: null as string | null }, ...(au?.trocas ?? []).flatMap((x) => { const s = ini.get(x.palavra); return s == null ? [] : [{ ini: s, codigo: x.trilha, palavra: x.palavra }] })].sort((a, b) => a.ini - b.ini)
+  }, [d?.projeto.audio, d?.palavras])
+  const kTrecho = Math.max(0, trechosTrilha.findLastIndex((x) => t >= x.ini))
+  const trechoTrilha = trechosTrilha[kTrecho]
+  const trilha = trilhas?.find((x) => x.codigo === trechoTrilha?.codigo)
   const somTrilha = useRef<HTMLAudioElement | null>(null)
   useEffect(() => {
     if (!trilha?.url) { somTrilha.current = null; return }
@@ -419,7 +503,7 @@ export default function Editor({ slug, ativo = true }: { slug?: string | null; a
     a.loop = true
     somTrilha.current = a
     return () => { a.pause() }
-  }, [trilha?.url])
+  }, [trilha?.url, kTrecho])
   const mudo = !!d?.projeto.audio?.fundo_mudo
   const nivelFundo = d?.projeto.audio?.niveis?.fundo ?? 0
   useEffect(() => {
@@ -428,9 +512,9 @@ export default function Editor({ slug, ativo = true }: { slug?: string | null; a
     a.volume = Math.min(1, 10 ** ((-20 + nivelFundo) / 20))
     a.playbackRate = vel
     if (tocando && etapa !== 'pre' && !mudo) {
-      if (a.paused) { a.currentTime = a.duration ? tVivo.current % a.duration : 0; a.play().catch(() => {}) }
+      if (a.paused) { const r = Math.max(0, tVivo.current - (trechoTrilha?.ini ?? 0)); a.currentTime = a.duration ? r % a.duration : 0; a.play().catch(() => {}) }
     } else a.pause()
-  }, [tocando, etapa, mudo, nivelFundo, vel, trilha?.url])
+  }, [tocando, etapa, mudo, nivelFundo, vel, trilha?.url, kTrecho])
   // ouvir uma trilha sozinha (pausa a prévia)
   useEffect(() => {
     if (!amostra) return
@@ -443,6 +527,20 @@ export default function Editor({ slug, ativo = true }: { slug?: string | null; a
   function cmd(args: (string | number)[]) { setMenu(null); if (!travado) pj.comando(args) }
   function ir(s: number | null | undefined) { if (s != null) { ateFim.current = null; setT(Math.max(0, Math.min(duracao, s)) + 0.001) } }
   irVivo.current = ir
+  // #editor/<slug>/cena/<n> (o "Onde foi usada" do Banco): leva a agulha ao começo da cena n e limpa a rota
+  useEffect(() => {
+    if (!ativo || !d) return
+    const pular = () => {
+      const m = /^#editor\/([^/]+)\/cena\/(\d+)/.exec(location.hash)
+      if (!m || decodeURIComponent(m[1]) !== slug) return
+      const c = d.cenas.find((x) => x.n === Number(m[2]))
+      if (c) { setTocando(false); irVivo.current(c.ini) }
+      history.replaceState(null, '', `#editor/${m[1]}`)
+    }
+    pular()
+    addEventListener('hashchange', pular)
+    return () => removeEventListener('hashchange', pular)
+  }, [ativo, d, slug])
   const tocarTrecho = (ini: number, fim: number) => { ateFim.current = fim; setT(Math.max(0, ini) + 0.001); setTocando(true) }
 
   // os atalhos leem sempre o estado desta renderização
@@ -595,6 +693,16 @@ export default function Editor({ slug, ativo = true }: { slug?: string | null; a
               </button>}
         </div>
       )}
+      {avisosRes.length > 0 && createPortal(
+        <div className="avisos-res">
+          {avisosRes.map((x) => (
+            <button key={x.id} className="aviso-res" onClick={() => { if (!x.geral) ir(x.quando); setAvisosRes((v) => v.filter((y) => y.id !== x.id)) }}>
+              <span className="aviso-res-ic"><Icone nome="check" /></span>
+              <span className="aviso-res-tx"><b>Claude resolveu o #{x.n} <small>{x.geral ? 'Geral' : tempo(x.quando)}</small></b>
+                <em>“{x.texto}”</em>{x.resposta && <span>{x.resposta}</span>}</span>
+            </button>
+          ))}
+        </div>, document.body)}
     </header>
   )
 
@@ -631,6 +739,8 @@ export default function Editor({ slug, ativo = true }: { slug?: string | null; a
     pj.comentar({ palavra: palavraEm(d.palavras, q.t).id, ...(q.geral ? { geral: true } : q.fim != null ? { ate: palavraEm(d.palavras, q.fim).id } : {}),
       texto: texto.trim(), midias, anexos: anexos.map(({ nome, dados }) => ({ nome, dados })) })
     setTexto(''); setAnexos([]); setNova({ preso: false, geral: false, t: 0, fim: null }); setEntrada(null)
+    // a lista vai até ele quando chegar
+    rolarAoChegar.current = true
   }
   // os prints e vídeos: ⌘V, o clipe ou arrastar na caixa
   const anexar = (fs: Iterable<File>) => {
@@ -763,23 +873,63 @@ export default function Editor({ slug, ativo = true }: { slug?: string | null; a
   )
 
   const qNova = quandoNova()
-  const visiveis = verAplicados ? coms : coms.filter((c) => !c.resolvido)
+  const focarCom = (c: Comentario) => {
+    if (c.aprovado && !verAprovados) setVerAprovados(true)
+    if (!c.geral) ir(c.t)
+    setTimeout(() => document.querySelector(`.coms li[data-com="${c.id}"]`)?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }), 60)
+  }
+  // a lista: os abertos (novos, em revisão e recusados) e, com o botão, também os aprovados
+  // (o que está saindo fica com a altura zerada até o projeto voltar já aprovado, e aí sai da lista)
+  const visiveis = verAprovados ? coms : coms.filter((c) => !c.aprovado)
+  const aprovar = (c: Comentario) => {
+    if (c.aprovado || verAprovados) { setSaindo((x) => x.filter((i) => i !== c.id)); return pj.mudarComentario(c.id, { aprovado: !c.aprovado }) }
+    setSaindo((x) => [...x, c.id])
+    setTimeout(() => pj.mudarComentario(c.id, { aprovado: true }), 650)
+  }
+  // o comentário em que a agulha está: o último que ela já passou (tocando, o efeito de cima rola a lista até ele)
+  const atualId = visiveis.reduce<Comentario | null>((m, c) => (!c.geral && c.t <= t + 0.05 && (!m || c.t >= m.t) ? c : m), null)?.id ?? ''
+  if (atualId !== atualCom.current) {
+    atualCom.current = atualId
+    if (rolarAoChegar.current && atualId) {
+      rolarAoChegar.current = false
+      requestAnimationFrame(() => document.querySelector(`.coms li[data-com="${atualId}"]`)?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }))
+    }
+  }
+  // o número de cada comentário (a ordem no tempo)
+  const numCom = new Map([...coms].sort((a, b) => (a.geral ? -1 : a.t) - (b.geral ? -1 : b.t)).map((c, k) => [c.id, k + 1]))
+  const contaCom = (e: EstadoCom) => coms.filter((c) => estadoCom(c) === e).length
   const comentarios = (
     <div className="coms-bloco">
-      <h3>Comentários <small>{coms.length - resolvidos} {coms.length - resolvidos === 1 ? 'aberto' : 'abertos'}</small>
-        {resolvidos > 0 && <button className="ver-aplicados" onClick={() => setVerAplicados(!verAplicados)}>{verAplicados ? 'esconder' : 'ver'} {resolvidos} {resolvidos === 1 ? 'aplicado' : 'aplicados'}</button>}
+      <h3>Comentários <small>{coms.length - contaCom('aprovado')} {coms.length - contaCom('aprovado') === 1 ? 'aberto' : 'abertos'}</small>
+        {contaCom('aprovado') > 0 && <button className={`cf cf-aprovado mostrar com-mostrar${verAprovados ? ' ativo' : ''}`} onClick={() => { setSaindo([]); setVerAprovados((v) => !v) }}
+          title={verAprovados ? 'Esconder os aprovados' : 'Mostrar também os aprovados'}><i />{verAprovados ? 'Esconder aprovados' : 'Mostrar aprovados'}<small>{contaCom('aprovado')}</small></button>}
       </h3>
       <ul className="coms">
-        {visiveis.length === 0 && <li className="vazio-li">{coms.length ? 'Tudo aplicado. ' : 'Nenhum comentário. '}Aperte C para comentar no instante da agulha.</li>}
-        {visiveis.map((c) => (
-          <li key={c.id} className={`${!c.geral && t >= c.t - 0.5 && t <= (c.fim ?? c.t) + 0.5 ? 'agora' : ''}${c.resolvido ? ' feito' : ''}`} onClick={() => !c.geral && editando?.id !== c.id && ir(c.t)}>
+        {visiveis.length === 0 && <li className="vazio-li">{coms.length ? 'Tudo aprovado.' : 'Nenhum comentário. Aperte C para comentar no instante da agulha.'}</li>}
+        {visiveis.map((c) => {
+          const e = estadoCom(c)
+          const fecha = (e === 'aprovado' || e === 'recusado') && !abertosAprov.includes(c.id) && motivo?.id !== c.id
+          return <li key={c.id} data-com={c.id} data-t={c.geral ? undefined : c.t} className={`${c.id === atualId ? 'agora' : ''} e-${e}${fecha ? ' fechado' : ''}${saindo.includes(c.id) ? ' saindo' : ''}`}
+            onClick={() => { if (e === 'aprovado' || e === 'recusado') setAbertosAprov((a) => (a.includes(c.id) ? a.filter((x) => x !== c.id) : [...a, c.id])); if (!c.geral && editando?.id !== c.id) ir(c.t) }}>
             <span className="com-tx">
-              <span className="com-cabeca"><b>{quandoTx(c)}</b>
+              <span className="com-cabeca"><span className="com-num">#{numCom.get(c.id)}</span><b>{quandoTx(c)}</b>
+                {e !== 'aberto' && <em className={`com-selo s-${e}`}>{e === 'recusado' ? '♻️ ' : e === 'aprovado' ? <Icone nome="check" /> : null}{ROTULO_COM[e]}</em>}
+                {c.andamento && !c.resolvido && <em className="com-editando"><i className="girando" />Claude editando</em>}
                 <span className="com-acoes">
                   <button title="Editar" onClick={(e) => { e.stopPropagation(); setEditando({ id: c.id, texto: c.texto }) }}><Icone nome="texto" /></button>
                   <button title="Apagar" onClick={(e) => { e.stopPropagation(); if (confirm('Apagar este comentário?')) pj.apagarComentario(c.id) }}><Icone nome="lixeira" /></button>
                 </span>
               </span>
+              {motivo?.id === c.id && (
+                <textarea className="com-editar com-motivo" autoFocus value={motivo.v} placeholder="O que não ficou bom? (o Claude lê antes de refazer)"
+                  onClick={(ev) => ev.stopPropagation()} ref={crescer}
+                  onChange={(ev) => { setMotivo({ id: c.id, v: ev.target.value }); crescer(ev.target) }}
+                  onBlur={() => salvarMotivo(c)}
+                  onKeyDown={(ev) => {
+                    if (ev.key === 'Enter' && !ev.shiftKey && !ev.nativeEvent.isComposing) { ev.preventDefault(); (ev.target as HTMLElement).blur() }
+                    if (ev.key === 'Escape') { ev.preventDefault(); setMotivo(null) }
+                  }} />
+              )}
               {editando?.id === c.id
                 ? <textarea className="com-editar" autoFocus value={editando.texto} onClick={(e) => e.stopPropagation()}
                     onFocus={(e) => { const n = e.target.value.length; e.target.setSelectionRange(n, n) }}
@@ -794,6 +944,7 @@ export default function Editor({ slug, ativo = true }: { slug?: string | null; a
                       if (e.key === 'Escape') { e.preventDefault(); setEditando(null) }
                     }} />
                 : c.texto && <small>{comMarcas(c.texto)}</small>}
+              {c.resposta && <span className="com-resposta"><b>Claude:</b> {c.resposta}</span>}
               {c.anexos.length > 0 && (
                 <span className="com-anexos">
                   {c.anexos.map((a) => (
@@ -804,12 +955,25 @@ export default function Editor({ slug, ativo = true }: { slug?: string | null; a
                 </span>
               )}
             </span>
-            <button className={`circulo${c.resolvido ? ' feito' : ''}`} title={c.resolvido ? 'Aplicado' : 'Pendente'}
-              onClick={(e) => { e.stopPropagation(); pj.mudarComentario(c.id, { resolvido: !c.resolvido }) }}>
-              <Icone nome="check" />
-            </button>
+            {/* o que o Claude corrigiu (revisão), aprovado ou recusado: ✓ aprova (verde, fecha) e ♻️ recusa (âmbar, abre o porquê, volta
+                para o Claude refazer); clicar no marcado desfaz */}
+            {e !== 'aberto' ? (
+              <span className="com-veredito">
+                {e !== 'recusado' && <button className={`circulo${c.aprovado || saindo.includes(c.id) ? ' aprovado' : ''}`} title={c.aprovado ? 'Aprovado (clique para desfazer)' : 'Ficou bom: aprovar'}
+                  onClick={(ev) => { ev.stopPropagation(); aprovar(c) }}>
+                  <Icone nome="check" />
+                </button>}
+                {e !== 'aprovado' && <button className={`circulo refazer${c.refazer ? ' marcado' : ''}`} title={c.refazer ? 'Recusado: o Claude refaz (clique para desfazer)' : 'Não ficou bom: recusar (volta para o Claude refazer; abre a caixinha para dizer o porquê)'}
+                  onClick={(ev) => { ev.stopPropagation(); pj.mudarComentario(c.id, { refazer: !c.refazer }); setMotivo(c.refazer ? null : { id: c.id, v: '' }) }}>♻️</button>}
+              </span>
+            ) : (
+              <button className="circulo" title="Pendente: marcar como aplicado"
+                onClick={(e) => { e.stopPropagation(); pj.mudarComentario(c.id, { resolvido: true }) }}>
+                <Icone nome="check" />
+              </button>
+            )}
           </li>
-        ))}
+        })}
       </ul>
       <div className={`caixa-com${nova.preso && !nova.geral ? ' presa' : ''}${nova.geral ? ' geral' : ''}${soltando ? ' soltando' : ''}`}
         onDragOver={(e) => { if ([...e.dataTransfer.types].includes('Files')) { e.preventDefault(); setSoltando(true) } }}
@@ -893,10 +1057,19 @@ export default function Editor({ slug, ativo = true }: { slug?: string | null; a
   )
   const fComs: Faixa = ['Comentários', <>
     {!qNova.geral && (qNova.fim != null || entrada != null) && <span className="trecho-com novo" style={{ left: pct(qNova.t), width: pct((qNova.fim ?? t) - qNova.t) }} />}
-    {visiveis.filter((c) => !c.geral).map((c) => <span key={c.id}>
-      {c.fim != null && <span className={`trecho-com${c.resolvido ? ' feito' : ''}`} style={{ left: pct(c.t), width: pct(c.fim - c.t) }} />}
-      <span className={`marco${c.resolvido ? ' feito' : ''}`} style={{ left: pct(c.t) }} title={c.texto}><Icone nome="comentario" /></span>
-    </span>)}
+    {/* todos os comentários; a cor diz o estado: laranja aberto, azul em revisão (o Claude corrigiu: falta o seu veredito),
+        verde aprovado, âmbar recusado; os aprovados escondidos no painel somem daqui também */}
+    {coms.filter((c) => !c.geral && (verAprovados || !c.aprovado)).map((c) => {
+      const estado = c.andamento && !c.resolvido && !c.refazer ? 'editando' : estadoCom(c)
+      const rotulo = estado === 'editando' ? 'Claude editando' : ROTULO_COM[estado]
+      return <span key={c.id}>
+      {c.fim != null && <span className={`trecho-com ${estado}`} style={{ left: pct(c.t), width: pct(c.fim - c.t) }} />}
+      <span className={`marco ${estado}`} style={{ left: pct(c.t) }}
+        onClick={(e) => { e.stopPropagation(); focarCom(c) }}
+        title={`#${numCom.get(c.id)} · ${rotulo} · ${c.texto}`}>
+        {estado === 'editando' ? <i className="girando" /> : estado === 'aberto' ? <Icone nome="comentario" /> : null}</span>
+    </span>
+    })}
   </>, 'f-coms']
   const fCenas: Faixa = ['Cenas', <FaixaCenas cenas={cenas} atualN={atual?.n} duracao={duracao} pps={pps} disps={disps} />, 'f-cenas']
   // a fala como forma de onda (nos Inserts, em duas linhas, sem a faixa dos sons): os picos do bruto levados ao tempo da saída pelos clipes (uma coluna a cada ~2 px); sem
@@ -908,7 +1081,13 @@ export default function Editor({ slug, ativo = true }: { slug?: string | null; a
       {d.palavras.map((w) => <rect key={w.id} x={w.ini} y={4} width={Math.max(0.02, w.fim - w.ini - 0.03)} height={12} rx={0.05} />)}
     </svg>), dupla ? 'f-onda dupla' : 'f-onda']
   const fSons: Faixa = ['Sons', sons.map((s, i) => <i key={i} style={{ left: pct(s.t) }} title={nomeSom[s.som] ?? s.som} />), 'f-sons']
-  const fTrilha: Faixa = ['Trilha', pr.audio?.fundo && <span className={`trilha-faixa${mudo ? ' muda' : ''}`}>{trilha?.nome ?? pr.audio.fundo}{nivelFundo ? ` · ${nivelFundo > 0 ? '+' : ''}${num(nivelFundo, 1)} dB` : ''}{mudo ? ' · muda' : ''}</span>, 'f-onda fraca']
+  // a trilha na linha do tempo: um trecho por trilha (as trocas cortam a faixa); com um só, a faixa inteira como antes
+  const fTrilha: Faixa = ['Trilha', trechosTrilha.some((x) => x.codigo) && trechosTrilha.map((x, k) => {
+    const fim = trechosTrilha[k + 1]?.ini ?? duracao
+    const nome = x.codigo ? (trilhas?.find((y) => y.codigo === x.codigo)?.nome ?? x.codigo) : 'sem trilha'
+    return <span key={k} className={`trilha-faixa${mudo ? ' muda' : ''}`} style={trechosTrilha.length > 1 ? { position: 'absolute', left: pct(x.ini), width: `calc(${pct(fim - x.ini)} - 2px)` } : undefined}
+      title={`${tempo(x.ini, true)} · ${nome}`}>{nome}{k === 0 && nivelFundo ? ` · ${nivelFundo > 0 ? '+' : ''}${num(nivelFundo, 1)} dB` : ''}{mudo ? ' · muda' : ''}</span>
+  }), 'f-onda fraca']
 
   // ---------------------------------------------------------------- as etapas
 
@@ -1015,7 +1194,7 @@ export default function Editor({ slug, ativo = true }: { slug?: string | null; a
       {topo}
       <LinhaCenas cenas={cenas} palavras={d.palavras} comentarios={coms} duracao={duracao} t={t} tocando={tocando} atual={atual}
         nomeDisp={nomeDisp} travado={travado} onIr={irE}
-        onInicio={(n, w) => cmd(['cena', n, 'inicio', w])} onDividir={(n, w) => cmd(['cena', n, 'dividir', w])} />
+        onInicio={(n, w) => cmd(['cena', n, 'inicio', w])} onDividir={(n, w) => cmd(['cena', n, 'dividir', w])} onCortar={(a, b) => cmd(['cortes', 'tirar', a, b])} />
       <div className="centro">{video}</div>
       <aside className="painel lado" data-surge>
         {atual ? <>
@@ -1027,6 +1206,9 @@ export default function Editor({ slug, ativo = true }: { slug?: string | null; a
               <button className="btn-claro" onClick={() => vivo.current.repetir()}><Icone nome="tocar" />Ver a cena</button>
               <button className="btn-claro" disabled={travado || !palavraNaCena || palavraNaCena.id === atual.palavras[0]} onClick={() => vivo.current.dividir()}>Dividir em “{palavraNaCena?.texto ?? '…'}”</button>
               <button className="btn-claro" disabled={travado || atual.n === cenas.length} onClick={() => vivo.current.juntar()}>Juntar com a próxima</button>
+              {/* a cena inteira sai do vídeo: as palavras dela são cortadas (o ↶ do topo desfaz) */}
+              <button className="btn-claro cortar-cena" disabled={travado || cenas.length < 2} title="Tirar a cena inteira do vídeo (o ↶ desfaz)"
+                onClick={() => cmd(['cortes', 'tirar', atual.palavras[0], atual.palavras[1]])}><Icone nome="corte" />Cortar a cena</button>
             </div>
           </section>
         </> : <p className="sub">Este vídeo ainda não tem cenas: o Claude escreve a direção.</p>}
@@ -1120,18 +1302,48 @@ export default function Editor({ slug, ativo = true }: { slug?: string | null; a
       const caso: 'ator' | 'vazio' | 'midia' | 'motion' = !temInsert ? 'ator' : motionE ? 'motion' : comMidia ? 'midia' : 'vazio'
       const abrirBanco = () => setDoBanco('')
 
+      // as mídias da opção escolhida: ficam lado a lado na linha das opções; o + soma outra a esta opção (não vira
+      // alternativa). Somar ou tirar muda quantas mídias: os presets da faixa passam a ser os da linha nova da tabela
+      const midsE = infoE?.midias ?? []
+      const pedeN = Math.max(0, ...(porCod.get(atual.encaixe.preset ?? '')?.receita?.cards ?? []).map((c) => (c.midia ?? 0) + 1))
       // ---- a mídia: as opções em miniatura (o motion toca a prévia; o nome no título) e o banco
       const opcoes = (
         <>
-          {atual.opcoes.map((o, i) => {
+          {atual.opcoes.flatMap((o, i) => {
             const info = atual.opcoes_info?.[i]
+            const ativa = atual.escolhida === i
+            // a opção escolhida com várias mídias: uma miniatura por mídia, lado a lado, cada uma com o seu ×
+            if (ativa && (info?.midias.length ?? 0) > 1) return info!.midias.map((m, k) => (
+              <span key={`${i}-${m.codigo}-${k}`} className="op-mini ativa op-varias" title={`${m.codigo} · ${m.nome}\nclique para trocar a mídia · botão direito: deixar como alternativa`}
+                onContextMenu={(e) => { e.preventDefault(); if (travado) return; setMenuMidia({ x: e.clientX, y: e.clientY, itens: [['Deixar como alternativa', async () => {
+                  await pj.comando(['cena', atual.n, 'midia', ...info!.midias.filter((_, j) => j !== k).map((x) => x.codigo)])
+                  await pj.comando(['cena', atual.n, 'opcao', `+${m.codigo}`]) }]] }) }}>
+                <button className="op-img" disabled={travado} onClick={() => setTrocar({ k, codigo: m.codigo })}>
+                  {m.miniatura ? <img src={m.miniatura} alt="" /> : null}
+                  {i === 0 && k === 0 && <i className="op-estrela" title="Recomendada">★</i>}
+                </button>
+                <button className="op-x" disabled={travado} title="Tirar desta opção"
+                  onClick={() => cmd(['cena', atual.n, 'midia', ...info!.midias.filter((_, j) => j !== k).map((x) => x.codigo)])}>×</button>
+                <small>{m.codigo}</small>
+              </span>
+            ))
             const mini = info?.midias[0]?.miniatura
             const cod = info?.midias[0]?.codigo ?? info?.motion?.codigo
-            const ativa = atual.escolhida === i
-            return (
-              <button key={i} className={`op-mini${ativa ? ' ativa' : ''}`} disabled={travado}
+            return [
+              <button key={i} className={`op-mini${ativa ? ' ativa' : ' op-alt'}`} disabled={travado}
                 title={`${i === 0 ? 'Recomendada' : `Alternativa ${i}`}${ativa ? ' · clique para trocar a mídia' : ''}\n${info?.midias.map((m) => `${m.codigo} · ${m.nome}`).join('\n') || info?.motion?.nome || o.aparece || ''}`}
-                onClick={() => (ativa ? setTrocar(true) : cmd(['cena', atual.n, 'opcao', i + 1]))}>
+                onClick={() => (ativa ? setTrocar({ k: 0, codigo: info?.midias[0]?.codigo ?? info?.motion?.codigo }) : cmd(['cena', atual.n, 'opcao', i + 1]))}
+                onContextMenu={(e) => {
+                  e.preventDefault()
+                  if (travado || ativa) return
+                  const itens: [string, () => Promise<unknown> | void][] = []
+                  // somar à cena: as mídias desta alternativa entram nas da escolhida (dividem o tempo) e a alternativa sai
+                  if (caso === 'midia' && info?.midias.length) itens.push(['Usar no vídeo (somar às mídias)', async () => {
+                    await pj.comando(['cena', atual.n, 'midia', ...midsE.map((x) => x.codigo), ...info.midias.map((x) => x.codigo)])
+                    await pj.comando(['cena', atual.n, 'opcao', `-${i + 1}`]) }])
+                  itens.push(['Usar no lugar das atuais', () => cmd(['cena', atual.n, 'opcao', i + 1])])
+                  setMenuMidia({ x: e.clientX, y: e.clientY, itens })
+                }}>
                 <span className="op-img">
                   {mini ? <img src={mini} alt="" />
                     : info?.motion?.previa ? <video src={`${info.motion.previa}#t=1.5`} muted loop playsInline preload="metadata" autoPlay={ativa}
@@ -1139,42 +1351,28 @@ export default function Editor({ slug, ativo = true }: { slug?: string | null; a
                     : <span className={`diagrama ${DIAGRAMA[o.disposicao ?? atual.disposicao] ?? 'dcheia'}`}><i /><i /><i /></span>}
                   {i === 0 && <i className="op-estrela" title="Recomendada">★</i>}
                   {(info?.midias.length ?? 0) > 1 && <i className="op-qtas">×{info!.midias.length}</i>}
+                  {!ativa && <i className="op-selo-alt" title="Outra opção desta cena, fora do vídeo: clique para usá-la no lugar; botão direito para somá-la às do vídeo">alternativa</i>}
                 </span>
                 {cod && <small>{cod}</small>}
-              </button>
-            )
+              </button>,
+            ]
           })}
-          <button className="op-mais" disabled={travado} title="Outra do banco ou um motion" onClick={abrirBanco}><Icone nome="mais" /></button>
+          {/* com mídia, o + soma outra mídia a esta opção (lado a lado); sem, escolhe do banco ou um motion */}
+          {caso === 'midia'
+            ? <button className="op-mais" disabled={travado} title={`Somar outra mídia a esta opção${pedeN > midsE.length ? ` (o preset usa ${pedeN})` : ''}`} onClick={() => setSomar(true)}><Icone nome="mais" /></button>
+            : <button className="op-mais" disabled={travado} title="Uma mídia do banco ou um motion" onClick={abrirBanco}><Icone nome="mais" /></button>}
         </>
       )
-      // as mídias da opção escolhida, quando o preset usa várias (cascata, mosaico…) ou ela já tem mais de uma: cada uma
-      // com o seu ×, e o + soma outra do banco a esta opção (não vira alternativa)
-      const midsE = infoE?.midias ?? []
-      const pedeN = Math.max(0, ...(porCod.get(atual.encaixe.preset ?? '')?.receita?.cards ?? []).map((c) => (c.midia ?? 0) + 1))
-      const listaMidias = caso === 'midia' && (midsE.length > 1 || pedeN > 1) && (
-        <div className="midias-op">
-          <small>{midsE.length} {midsE.length > 1 ? 'mídias' : 'mídia'} nesta opção{pedeN > midsE.length ? ` · o preset usa ${pedeN}` : ''}</small>
-          <div className="midias-op-l">
-            {midsE.map((m, k) => (
-              <span key={`${m.codigo}-${k}`} className="midia-op" title={`${m.codigo} · ${m.nome}`}>
-                <button className="midia-op-img" onClick={() => setVerMidia(m.codigo)}>{m.miniatura ? <img src={m.miniatura} alt="" /> : null}</button>
-                <small>{m.codigo}</small>
-                {midsE.length > 1 && <button className="midia-op-x" disabled={travado} title="Tirar desta opção"
-                  onClick={() => cmd(['cena', atual.n, 'midia', ...midsE.filter((_, j) => j !== k).map((x) => x.codigo)])}>×</button>}
-              </span>
-            ))}
-            <button className="op-mais" disabled={travado} title="Somar outra mídia a esta opção" onClick={() => setSomar(true)}><Icone nome="mais" /></button>
-          </div>
-        </div>
-      )
       // trocar: a mídia (ou o motion) da opção escolhida vira a que se marcar; várias mídias entram juntas, na ordem
-      const janelaTrocar = trocar && <MarcarDoBanco titulo={`Trocar a mídia da cena ${atual.n}`} acao="Trocar" banco={banco ?? []} motions={(motions ?? []) as unknown as Marcavel[]}
+      const janelaTrocar = trocar && <MarcarDoBanco titulo={`Trocar ${trocar.codigo ?? 'a mídia'} na cena ${atual.n}`} acao="Trocar" inicial={trocar.codigo} banco={banco ?? []} motions={(motions ?? []) as unknown as Marcavel[]}
         onFim={(cods) => {
+          const k = trocar.k
           setTrocar(false)
-          if (!cods?.length) return
+          if (!cods?.length || (cods.length === 1 && cods[0] === trocar.codigo)) return
           const mot = cods.find((c) => c.startsWith('MOT-'))
           if (mot) cmd(['cena', atual.n, 'motion', mot])
-          else cmd(['cena', atual.n, 'midia', ...cods])
+          // só a mídia clicada sai, e as marcadas entram no lugar dela; as outras da opção ficam
+          else cmd(['cena', atual.n, 'midia', ...midsE.slice(0, k).map((x) => x.codigo), ...cods, ...midsE.slice(k + 1).map((x) => x.codigo)])
         }} />
       const janelaSomar = somar && <MarcarDoBanco titulo={`Somar mídias à cena ${atual.n}`} acao="Somar" banco={banco ?? []} motions={[]}
         onFim={(cods) => {
@@ -1213,44 +1411,131 @@ export default function Editor({ slug, ativo = true }: { slug?: string | null; a
         </div>
       )
 
-      const permitidos = atual.encaixe_linha?.permitidos ?? []
+      // o Corte seco (do 18): a mídia no corte, sem entrada nem saída, vale em toda linha (`sempre` da tabela); a tela
+      // cheia é uma forma dele (a mídia cobrindo o quadro, sem card), não um preset à parte
+      const corte = cheiaMidia ? atual.encaixe_linha?.sempre?.[0] : undefined
+      const permitidos = (atual.encaixe_linha?.permitidos ?? []).filter((c) => c !== corte)
       const presetV = atual.encaixe.preset ?? 'padrao'
       const escolhido = otimista[`p${atual.n}`] ?? (presetV === 'padrao' ? pad : presetV)
       const atorP = disp.startsWith('dividida') ? 1 - proporcaoFixa(numero(aj.proporcao) ?? (disp === 'dividida-70-30' ? 0.7 : 0.5)) : 0
       const mexido = ['zoom', 'x', 'y'].some((k) => aj[k] != null)
       const porCheio = (v: boolean) => { setOtimista((o) => ({ ...o, [`c${atual.n}`]: v ? 'cheio' : 'card' })); return pj.comando(['cena', atual.n, 'ajuste', 'cheio', String(v)]) }
-      // os presets numa faixa; quando o insert ocupa o quadro todo, o primeiro cartão é a Tela cheia (a mídia sem preset)
+      const noCorte = !!corte && (cheio || escolhido === corte)
+      const escolherCorte = (tela: boolean) => {
+        if (travado || !corte) return
+        if (tela) { if (!cheio) porCheio(true); return }
+        // card: o Corte seco (o padrão da linha volta à regra, e a regra põe a mídia em pé cheia) e, depois, a forma card
+        // gravada à parte (antes só o preset ia: na mídia em pé o card nunca pegava)
+        if (cheio || escolhido !== corte) {
+          setOtimista((o) => ({ ...o, [`p${atual.n}`]: corte, [`c${atual.n}`]: 'card' }))
+          const preset = escolhido !== corte ? pj.comando(['cena', atual.n, 'preset', corte === pad ? 'padrao' : corte]) : Promise.resolve()
+          Promise.resolve(preset).then(() => pj.comando(['cena', atual.n, 'ajuste', 'cheio', 'false']))
+        }
+      }
+      // os presets numa faixa; quando o insert ocupa o quadro todo, o primeiro cartão é o Corte seco (card ou tela cheia)
       const faixaPresets = (permitidos.length > 0 || cheiaMidia) && (
         <div className="bloco bloco-presets">
-          <label className="rotulo cg-titulo">Preset<small> · {cheio ? 'Tela cheia' : porCod.get(escolhido)?.nome ?? 'padrão'}</small></label>
-          <GradeQueCabe n={(cheiaMidia ? 1 : 0) + [pad, ...permitidos.filter((c) => c !== pad)].filter(Boolean).length}>
-            {cheiaMidia && (
-              <button className={`cartao-cheio${cheio ? ' ativo' : ''}`} disabled={travado} title="A mídia na tela toda, sem preset" onClick={() => !cheio && porCheio(true)}>
-                <span className="cc-quadro"><i /></span>
-                <b>Tela cheia</b>
+          <label className="rotulo cg-titulo">Preset<small> · {noCorte ? `${porCod.get(corte!)?.nome ?? 'Corte seco'} · ${cheio ? 'tela cheia' : 'card'}` : porCod.get(escolhido)?.nome ?? 'padrão'}</small></label>
+          <GradeQueCabe n={(corte ? 1 : 0) + [pad, ...permitidos.filter((c) => c !== pad)].filter((c) => c && c !== corte).length}>
+            {corte && (
+              <button className={noCorte ? '' : 'apagado'} disabled={travado} title="A mídia no corte, sem entrada nem saída: em card ou na tela cheia"
+                onClick={() => { if (!noCorte) escolherCorte(ehTelaCheia(atual as unknown as CenaApi)) }}>
+                <CartaoPreset p={porCod.get(corte)} codigo={corte} padrao={noCorte} ator={atorP} soRef />
+                {corte === pad && <span className="selo-padrao">padrão</span>}
               </button>
             )}
-            {[pad, ...permitidos.filter((c) => c !== pad)].filter(Boolean).map((c) => (
-              <button key={c} className={cheio ? 'apagado' : ''} disabled={travado} onClick={async () => {
+            {[pad, ...permitidos.filter((c) => c !== pad)].filter((c) => c && c !== corte)
+              // os aprovados primeiro; os a revisar no fim, apagados (só o criador os usa antes de aprovar)
+              .sort((a, b) => Number(!porCod.get(a)?.aprovado) - Number(!porCod.get(b)?.aprovado)).map((c) => (
+              <button key={c} className={noCorte ? 'apagado' : ''} disabled={travado} onClick={async () => {
                 if (travado || (c === escolhido && !cheio)) return
                 // um comando só (o preset já tira a Tela cheia): dois seguidos faziam a escolha ir e voltar (piscava)
                 setOtimista((o) => ({ ...o, [`p${atual.n}`]: c, [`c${atual.n}`]: 'card' }))
                 await pj.comando(['cena', atual.n, 'preset', c === pad ? 'padrao' : c])
               }}>
-                <CartaoPreset p={porCod.get(c)} codigo={c} padrao={!cheio && c === escolhido} ator={atorP} soRef />
+                <CartaoPreset p={porCod.get(c)} codigo={c} padrao={!noCorte && c === escolhido} ator={atorP} soRef />
                 {c === pad && <span className="selo-padrao">padrão</span>}
+                {!porCod.get(c)?.aprovado && <span className="selo-revisar" title="A revisar: aprove na tela de Presets">a revisar</span>}
               </button>
             ))}
           </GradeQueCabe>
+          {noCorte && <div className="rapido">{pilulas('Forma', [['card', 'Card'], ['tela', 'Tela cheia']], cheio ? 'tela' : 'card', (v) => escolherCorte(v === 'tela'))}</div>}
+          {/* na tela cheia o Corte seco não passa pelo preset: o zoom lento dele fica aqui (no card, nos ajustes rápidos) */}
+          {noCorte && cheio && <div className="rapido">{pilulas('Zoom lento', [['Parado', 'Parado'], ['Leve', 'Leve'], ['Mais', 'Mais']],
+            (atual.encaixe as { rapidos?: Record<string, string> }).rapidos?.camera ?? 'Parado',
+            (v) => cmd(['cena', atual.n, 'rapido', 'camera', v === 'Parado' ? '-' : v]))}</div>}
+        </div>
+      )
+      // os ajustes rápidos do preset (do 18): poucos controles de 2 ou 3 opções que valem só nesta cena; a opção marcada
+      // sem escolha é a que o preset já é. "Salvar como padrão do preset" grava a receita ajustada no preset (todos os vídeos)
+      const pEsc = cheio ? undefined : porCod.get(escolhido)
+      const rap = (atual.encaixe as { rapidos?: Record<string, string> }).rapidos ?? {}
+      const blocoRapidos = pEsc?.receita && (
+        <div className="bloco bloco-rapidos">
+          <label className="rotulo cg-titulo">Ajustes rápidos<small> · só nesta cena</small></label>
+          {rapidosDe(pEsc as Parameters<typeof rapidosDe>[0]).map((id) => {
+            const a = AJUSTES.find((x) => x.id === id)!
+            const pad = a.opcoes[padraoDe(a, pEsc.receita!)]
+            const escolher = (v: string) => cmd(['cena', atual.n, 'rapido', id, v === pad ? '-' : v])
+            // o Mergulha em (como no 18): a imagem em 9 zonas, o ponto na zona para onde o mergulho vai
+            if (a.grade) {
+              const valor = rap[id] ?? pad
+              return <div key={id} className="rapido">
+                <div className="bloco">
+                  <label className="rotulo">{a.nome}</label>
+                  <div className="rapido-grade">
+                    <div className="zonas">
+                      {a.opcoes.map((o) => <button key={o} title={o} disabled={travado} className={o === valor ? 'ativa' : ''} onClick={() => o !== valor && escolher(o)}><i /></button>)}
+                    </div>
+                    <span>{valor}{valor === pad ? ' · do preset' : ''}</span>
+                  </div>
+                </div>
+              </div>
+            }
+            return <div key={id} className="rapido">{pilulas(a.nome, a.opcoes.map((o) => [o, o]), rap[id] ?? pad, (v) => cmd(['cena', atual.n, 'rapido', id, v === pad ? '-' : v]))}</div>
+          })}
+          {Object.keys(rap).length > 0 && (
+            <button className="salvar-padrao" disabled={travado} title={`Grava estes ajustes no ${escolhido}: vale para todas as cenas e vídeos que o usam`}
+              onClick={async () => {
+                if (!confirm(`Gravar estes ajustes no ${pEsc.nome} (${escolhido})? Vale para todas as cenas que o usam.`)) return
+                const receita = comAjustes(comAjustes(pEsc.receita!, rap, 'antes'), rap, 'depois')
+                const r = await fetch(`/api/presets/${escolhido}`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ receita }) })
+                const j = await r.json().catch(() => ({}))
+                if (!r.ok) return void alert(j.erro ?? `O servidor respondeu ${r.status}`)
+                cache.delete('presets')
+                setPresetsMudados((m) => ({ ...m, [escolhido]: j }))
+                for (const id of Object.keys(rap)) await pj.comando(['cena', atual.n, 'rapido', id, '-'])
+              }}><Icone nome="check" />Salvar como padrão do preset</button>
+          )}
         </div>
       )
       const ajusteInsert = (
         <div className="linha-ctl">
           <span className="lc-titulo">Insert</span>
-          {deslizar(`izoom-${atual.n}`, 'Zoom', { min: 0.6, max: 1.8, passo: 0.01, de: numero(aj.zoom) ?? 1, gravar: (v) => cmd(['cena', atual.n, 'ajuste', 'zoom', v.toFixed(3)]), vivo: (v) => ({ n: atual.n, ajustes: { zoom: v } }), mostrar: (v) => `${Math.round(v * 100)}%` })}
+          {deslizar(`izoom-${atual.n}`, 'Zoom', { min: 0.6, max: 2.5, passo: 0.01, de: numero(aj.zoom) ?? 1, gravar: (v) => cmd(['cena', atual.n, 'ajuste', 'zoom', v.toFixed(3)]), vivo: (v) => ({ n: atual.n, ajustes: { zoom: v } }), mostrar: (v) => `${Math.round(v * 100)}%` })}
           {deslizar(`ix-${atual.n}`, '↔', { min: -40, max: 40, passo: 0.5, de: numero(aj.x) ?? 0, gravar: (v) => cmd(['cena', atual.n, 'ajuste', 'x', v.toFixed(1)]), vivo: (v) => ({ n: atual.n, ajustes: { x: v } }), mostrar: (v) => `${v > 0 ? '+' : ''}${Math.round(v)}%` })}
           {deslizar(`iy-${atual.n}`, '↕', { min: -40, max: 40, passo: 0.5, de: numero(aj.y) ?? 0, gravar: (v) => cmd(['cena', atual.n, 'ajuste', 'y', v.toFixed(1)]), vivo: (v) => ({ n: atual.n, ajustes: { y: v } }), mostrar: (v) => `${v > 0 ? '+' : ''}${Math.round(v)}%` })}
           <button className={`zerar${mexido ? '' : ' oculto'}`} disabled={travado || !mexido} title="Voltar ao do preset" onClick={async () => { for (const k of ['zoom', 'x', 'y']) if (aj[k] != null) await pj.comando(['cena', atual.n, 'ajuste', k, '-']) }}><Icone nome="desfazer" /></button>
+        </div>
+      )
+
+      // ---- a altura da legenda só nesta cena (`cena N legenda`): sem escolha, a automática (a da disposição, fora do insert)
+      const legY = (atual as { legenda_y?: number }).legenda_y
+      const legAuto = ALTURA_PADRAO[disp] ?? ALTURA_PADRAO['full-ator']
+      const semLeg = !!(atual as { sem_legenda?: boolean }).sem_legenda
+      const ajusteLegenda = d.projeto.legenda?.ligada !== false && (
+        <div className="linha-ctl leg-ctl">
+          <span className="lc-titulo">Legenda
+            <label className="leg-liga" title="Desligar a legenda só nesta cena">
+              <input type="checkbox" checked={!semLeg} disabled={travado} onChange={(e) => cmd(['cena', atual.n, 'legenda', e.target.checked ? 'sim' : 'nao'])} />
+              <span>nesta cena</span>
+            </label>
+          </span>
+          {!semLeg && deslizar(`leg-${atual.n}`, '↕', { min: 0.1, max: 0.9, passo: 0.005, de: legY ?? legAuto,
+            gravar: (v) => cmd(['cena', atual.n, 'legenda', v.toFixed(3)]), vivo: (v) => ({ n: atual.n, ajustes: {}, cena: { legenda_y: v } }),
+            mostrar: (v) => (legY == null && Math.abs(v - legAuto) < 0.003 ? 'automática' : `${Math.round(v * 100)}% do topo`) }, ['em cima', 'embaixo'])}
+          {!semLeg && <button className={`zerar${legY != null ? '' : ' oculto'}`} disabled={travado || legY == null} title="Voltar à automática (a da disposição, fora do insert)"
+            onClick={() => cmd(['cena', atual.n, 'legenda', '-'])}><Icone nome="desfazer" /></button>}
         </div>
       )
 
@@ -1298,29 +1583,6 @@ export default function Editor({ slug, ativo = true }: { slug?: string | null; a
           </div>
         </div>
       )
-      const vizinhas = cenas.slice(Math.max(0, atual.n - 4), atual.n + 3)
-      // ---- as cenas em volta (três antes, três depois): o ritmo, para decidir se esta pede um insert
-      const emVolta = (
-        <div className="bloco em-volta">
-          <label className="rotulo cg-titulo">Em volta</label>
-          <GradeQueCabe n={vizinhas.length} max={150} nome={22} className="ev-faixa">
-            {vizinhas.map((c) => {
-              const inf = c.opcoes_info?.[c.escolhida]
-              const mini = inf?.midias[0]?.miniatura
-              const k = CONC.find((x) => x.disps.includes(c.disposicao)) ?? CONC[0]
-              return (
-                <button key={c.n} className={`ev${c.n === atual.n ? ' atual' : ''}`} title={`${nomeDisp(c.disposicao)}\n“${c.fala}”`} onClick={() => c.n !== atual.n && ir(c.ini + 0.01)}>
-                  <span className="ev-img">
-                    {mini ? <img src={mini} alt="" /> : inf?.motion ? <span className="ev-mot">{inf.motion.nome}</span> : <i className={`mini-conceito m-${k.id}`}><b /><b /></i>}
-                  </span>
-                  <small><b>{c.n}</b> {(c.fim - c.ini).toFixed(1)}s</small>
-                </button>
-              )
-            })}
-          </GradeQueCabe>
-        </div>
-      )
-
       // ---- só o ator: o zoom nele (o punch-in) e o atalho para pôr um insert
       const zAtor = (ator.zoom as number | undefined) ?? 1
       const blocoAtor = (
@@ -1369,7 +1631,7 @@ export default function Editor({ slug, ativo = true }: { slug?: string | null; a
           const prop = proporcaoFixa(numero(aj.proporcao) ?? (disp === 'dividida-70-30' ? 0.7 : 0.5))
           const PROPS: [string, string][] = [['0.5', '50/50'], ['0.6', '60/40'], ['0.7', '70/30']]
           const pr = porCod.get(atual.encaixe?.preset ?? atual.encaixe_linha?.padrao ?? '')
-          const forma = aj.forma === 'card' || aj.forma === 'tela-toda' ? aj.forma : formaDoPreset(pr as unknown as Parameters<typeof formaDoPreset>[0])
+          const forma = aj.forma === 'card' || aj.forma === 'tela-toda' ? aj.forma : formaSemEscolha(pr as unknown as Parameters<typeof formaSemEscolha>[0], ((atual as unknown as CenaApi).opcoes_info?.[atual.escolhida]?.midias ?? []).map(aspecto))
           return <>
             {motion
               ? pilulas('Proporção', PROPS, String(prop), async (v) => {
@@ -1404,6 +1666,31 @@ export default function Editor({ slug, ativo = true }: { slug?: string | null; a
               {ctl && sliderAtor(`pos-${atual.n}`, 'Altura', ctl.pos, ator, atual.n)}
             </div>
             {disp === 'caixa' && comRecorte && pilulas('Cabeça', [['dentro', 'Dentro'], ['sai', 'Saindo']], ator.cabeca === false ? 'dentro' : 'sai', (v) => gravarAtor({ ...ator, cabeca: v === 'sai' }))}
+          </>
+        }
+        if (conceito.id === 'sobreposto') {
+          // onde fica (o centro, em % do quadro), de que tamanho (a largura) e como entra; a saída é a mesma, ao contrário
+          const s = { ...SOBREPOSTO_PADRAO, ...((aj.sobreposto ?? {}) as Sobreposto) }
+          const gravarS = (x: Partial<Sobreposto>) => cmd(['cena', atual.n, 'ajuste', 'sobreposto', JSON.stringify({ ...s, ...x })])
+          const vivoS = (x: Partial<Sobreposto>) => ({ n: atual.n, ajustes: { sobreposto: { ...s, ...x } } })
+          const pc = (v: number) => `${Math.round(v * 100)}%`
+          // os atalhos de posição: o terço de cima, o meio e o de baixo, à esquerda, no centro e à direita
+          const POS: [number, number][] = [[0.27, 0.2], [0.5, 0.2], [0.73, 0.2], [0.27, 0.5], [0.5, 0.5], [0.73, 0.5], [0.27, 0.8], [0.5, 0.8], [0.73, 0.8]]
+          const perto = (a: number, b: number) => Math.abs(a - b) < 0.04
+          return <>
+            <div className="bloco">
+              <label className="rotulo">Posição</label>
+              <div className="sob-posicao">
+                {POS.map(([x, y]) => <button key={`${x}-${y}`} disabled={travado} className={perto(s.x, x) && perto(s.y, y) ? 'ativa' : ''} onClick={() => gravarS({ x, y })}><i /></button>)}
+              </div>
+            </div>
+            <div className="duas-lado">
+              {deslizar(`sx-${atual.n}`, 'Horizontal', { min: 0, max: 1, passo: 0.005, de: s.x, gravar: (v) => gravarS({ x: +v.toFixed(3) }), vivo: (v) => vivoS({ x: v }), mostrar: pc })}
+              {deslizar(`sy-${atual.n}`, 'Vertical', { min: 0, max: 1, passo: 0.005, de: s.y, gravar: (v) => gravarS({ y: +v.toFixed(3) }), vivo: (v) => vivoS({ y: v }), mostrar: pc })}
+            </div>
+            {deslizar(`st-${atual.n}`, 'Tamanho', { min: 0.1, max: 1, passo: 0.005, de: s.tam, gravar: (v) => gravarS({ tam: +v.toFixed(3) }), vivo: (v) => vivoS({ tam: v }), mostrar: pc })}
+            {pilulas('Entrada', ENTRADAS_SOBREPOSTO, s.entrada, (v) => gravarS({ entrada: v }))}
+            {aj.sobreposto != null && <button className="zerar" disabled={travado} title="Voltar ao padrão (em cima, no centro, com fade)" onClick={() => cmd(['cena', atual.n, 'ajuste', 'sobreposto', '-'])}><Icone nome="desfazer" /></button>}
           </>
         }
         if (conceito.id === 'personalizado') {
@@ -1442,25 +1729,31 @@ export default function Editor({ slug, ativo = true }: { slug?: string | null; a
             {cartaoDirecao}
             <button className="btn-claro ver-direcao" onClick={() => setVerDirecao(true)} title="A direção do vídeo inteiro"><Icone nome="texto" />Direção</button>
           </header>
-          {temInsert && <div className="cg-midia"><h3 className="cg-titulo">Mídia</h3>{opcoes}{listaMidias}</div>}
+          {temInsert && <div className="cg-midia"><h3 className="cg-titulo">Mídia</h3>{opcoes}</div>}
           {janelaBanco}{janelaTrocar}{janelaSomar}{janelaMidia}
+          {menuMidia && createPortal(<div className="menu-midia-fundo" onClick={() => setMenuMidia(null)} onContextMenu={(e) => { e.preventDefault(); setMenuMidia(null) }}>
+            <div className="menu-midia" style={{ left: menuMidia.x, top: menuMidia.y }}>
+              {menuMidia.itens.map(([rot, f]) => <button key={rot} onClick={(e) => { e.stopPropagation(); setMenuMidia(null); f() }}>{rot}</button>)}
+            </div>
+          </div>, document.body)}
           <div className="cg-encaixe">
             <h3 className="cg-titulo">Encaixe</h3>
             {conceitos}
             <div className="cg-ctl" key={conceito.id}>{caso === 'ator' && conceito.id !== 'personalizado' ? blocoAtor : ladoEncaixe}</div>
             {voltarAtor}
-            {caso === 'midia' && !cheio && ajusteInsert}
-            {caso === 'midia' && !cheio && conceito.id !== 'dividida' && blocoFundo}
+            {caso === 'midia' && !cheio && conceito.id !== 'sobreposto' && ajusteInsert}
+            {caso === 'midia' && !cheio && conceito.id !== 'dividida' && conceito.id !== 'sobreposto' && blocoFundo}
+            {ajusteLegenda}
           </div>
           <div className="cg-insert">
-            {caso === 'midia' && faixaPresets}
+            {caso === 'midia' && !disps[disp]?.sem_preset && faixaPresets}
+            {caso === 'midia' && !disps[disp]?.sem_preset && blocoRapidos}
             {caso === 'midia' && midsE.length > 1 && <Proporcoes key={`${atual.n}-${midsE.length}`} midias={midsE} valores={aj.tempos} dur={atual.fim - atual.ini} travado={travado}
               onMudar={(v) => cmd(['cena', atual.n, 'ajuste', 'tempos', v ? JSON.stringify(v) : '-'])}
               onOrdem={async (cods, t) => { if (travado) return; await pj.comando(['cena', atual.n, 'midia', ...cods]); if (t) await pj.comando(['cena', atual.n, 'ajuste', 'tempos', JSON.stringify(t)]) }} />}
             {caso === 'motion' && blocoMotion}
             {caso === 'vazio' && blocoVazio}
             {caso === 'ator' && porInsert}
-            {caso !== 'midia' && emVolta}
           </div>
           {blocoSons && <footer className="cg-pe">{blocoSons}</footer>}
         </div>
@@ -1617,6 +1910,11 @@ export default function Editor({ slug, ativo = true }: { slug?: string | null; a
   if (etapa === 'audio') {
     const au = pr.audio ?? {}
     const niveis = au.niveis ?? {}
+    // o trecho que a lista de trilhas muda: o escolhido ou o sob a agulha; o 1º é a trilha do vídeo, os outros são trocas
+    const kSel = trechoSel != null && trechoSel < trechosTrilha.length ? trechoSel : kTrecho
+    const sel = trechosTrilha[kSel]
+    const alvo = sel?.codigo ?? null
+    const escolher = (cod: string) => sel?.palavra ? cmd(['audio', 'troca', sel.palavra, cod === '-' ? '-' : cod]) : cmd(['audio', 'fundo', cod])
     return (
       <div className="editor e-lado">
         {topo}
@@ -1628,10 +1926,25 @@ export default function Editor({ slug, ativo = true }: { slug?: string | null; a
           </section>
           <section className="trilhas">
             <h3>Trilha de fundo</h3>
+            {/* a trilha por trecho: cada troca começa numa palavra e vai até a próxima; a lista abaixo muda o trecho escolhido */}
+            <ul className="escolhas trechos-trilha">
+              {trechosTrilha.map((x, k) => (
+                <li key={k} className={k === kSel ? 'ativo' : ''} onClick={() => { setTrechoSel(k); ir(x.ini + 0.01) }}>
+                  <span>{k === 0 ? 'Do início' : `De ${tempo(x.ini)}`}<small> · {x.codigo ? (trilhas?.find((y) => y.codigo === x.codigo)?.nome ?? x.codigo) : 'sem trilha'}</small></span>
+                  {x.palavra && <button className="tirar" title="Tirar esta troca (volta a trilha do trecho anterior)" disabled={travado}
+                    onClick={(e) => { e.stopPropagation(); setTrechoSel(null); cmd(['audio', 'troca', x.palavra!, '-']) }}>×</button>}
+                </li>
+              ))}
+              {agora && !trechosTrilha.some((x) => x.palavra === agora.id) && agora.ini > 0.5 && (
+                <li className="novo" onClick={() => { if (travado) return; setTrechoSel(null); cmd(['audio', 'troca', agora.id, trechoTrilha?.codigo ?? au.fundo ?? trilhas?.[0]?.codigo ?? '-']) }}>
+                  <span>+ Trocar a trilha em {tempo(agora.ini)}<small> · em “{agora.texto}”</small></span>
+                </li>
+              )}
+            </ul>
             <ul className="escolhas">
-              <li className={!au.fundo ? 'ativo' : ''} onClick={() => au.fundo && cmd(['audio', 'fundo', '-'])}><span>Sem trilha</span></li>
+              <li className={!alvo ? 'ativo' : ''} onClick={() => alvo && escolher('-')}><span>Sem trilha</span></li>
               {(trilhas ?? []).map((x) => (
-                <li key={x.codigo} className={au.fundo === x.codigo ? 'ativo' : ''} onClick={() => au.fundo !== x.codigo && cmd(['audio', 'fundo', x.codigo])}>
+                <li key={x.codigo} className={alvo === x.codigo ? 'ativo' : ''} onClick={() => alvo !== x.codigo && escolher(x.codigo)}>
                   <button className="ouvir" title={amostra === x.url ? 'Parar' : 'Ouvir sozinha'} onClick={(e) => { e.stopPropagation(); setTocando(false); setAmostra(amostra === x.url ? null : x.url) }}>
                     {amostra === x.url ? <span className="pausa escura"><i /><i /></span> : <Icone nome="tocar" />}
                   </button>
@@ -1751,10 +2064,11 @@ const FaixaCenas = memo(function FaixaCenas({ cenas, atualN, duracao, pps, disps
 // O Marcar do banco (o @ do comentário), como no 19: as abas Banco e Motions, a busca e a grade; marca vários e devolve
 // os códigos. Esc ou Cancelar fecha sem marcar.
 type Marcavel = MidiaBanco
-function MarcarDoBanco({ banco: bancoDado, motions, onFim, titulo = 'Marcar do banco', acao = 'Marcar' }: { banco: Marcavel[]; motions: Marcavel[]; onFim: (cods: string[] | null) => void; titulo?: string; acao?: string }) {
-  const [aba, setAba] = useState<'banco' | 'motions'>(() => (localStorage.getItem('marcar.aba') === 'motions' ? 'motions' : 'banco'))
+/** `inicial`: a mídia que abre marcada e no topo da grade (a que se clicou para trocar), sem filtro que a esconda. */
+function MarcarDoBanco({ banco: bancoDado, motions, onFim, titulo = 'Marcar do banco', acao = 'Marcar', inicial }: { banco: Marcavel[]; motions: Marcavel[]; onFim: (cods: string[] | null) => void; titulo?: string; acao?: string; inicial?: string }) {
+  const [aba, setAba] = useState<'banco' | 'motions'>(() => (inicial ? (inicial.startsWith('MOT-') ? 'motions' : 'banco') : localStorage.getItem('marcar.aba') === 'motions' ? 'motions' : 'banco'))
   const [busca, setBusca] = useState('')
-  const [sel, setSel] = useState<string[]>([])
+  const [sel, setSel] = useState<string[]>(inicial ? [inicial] : [])
   // arrastar arquivos para a janela sobe cada um ao banco (POST /api/banco/enviar) e já os marca: o banco é relido aqui
   // (o do Editor só é lido ao abrir), e as mídias novas, as mais recentes, aparecem no topo
   const [bancoNovo, setBancoNovo] = useState<Marcavel[] | null>(null)
@@ -1799,11 +2113,16 @@ function MarcarDoBanco({ banco: bancoDado, motions, onFim, titulo = 'Marcar do b
   const [ordem, setOrdem] = useState<'recentes' | 'usados'>(() => (localStorage.getItem('marcar.ordem') === 'usados' ? 'usados' : 'recentes'))
   const quando = (m: Marcavel) => m.criado_em ?? ''
   const ordenar = (a: Marcavel, b: Marcavel) => (ordem === 'usados' ? (b.usado_em?.length ?? 0) - (a.usado_em?.length ?? 0) : 0) || quando(b).localeCompare(quando(a))
-  const lista = daAba.filter((m) => noFormato(m, formato) && temTag(m.tags, tag) && casa(busca, m.codigo, m.nome, m.id, m.descricao, ...(m.tags ?? []))).sort(ordenar).slice(0, 180)
+  const filtrada = daAba.filter((m) => noFormato(m, formato) && temTag(m.tags, tag) && casa(busca, m.codigo, m.nome, m.id, m.descricao, ...(m.tags ?? []))).sort(ordenar)
+  const fixa = !busca && inicial ? daAba.find((m) => m.codigo === inicial) : undefined
+  const lista = (fixa ? [fixa, ...filtrada.filter((m) => m !== fixa)] : filtrada).slice(0, 180)
   const comTags = daAba.some((m) => m.tags?.length)
   const todas = [...banco, ...motions]
   const abertaM = aberta ? todas.find((m) => m.codigo === aberta) : undefined
-  const trocar = (c: string) => setSel((s) => (s.includes(c) ? s.filter((x) => x !== c) : [...s, c]))
+  const paiAberta = abertaM?.pai ? todas.find((m) => m.id === abertaM.pai) : undefined
+  const alternar = (c: string) => setSel((s) => (s.includes(c) ? s.filter((x) => x !== c) : [...s, c]))
+  // trocando uma mídia (`inicial`), o clique noutra marca só ela (a original sai); ⌘ ou Shift soma, como antes
+  const trocar = (c: string, somar = false) => (inicial && !somar ? setSel([c]) : alternar(c))
   return createPortal(
     <div className="janela-fundo" onMouseDown={() => onFim(null)}>
       <div className={`janela-marcar painel${soltando ? ' soltando' : ''}`} onMouseDown={(e) => e.stopPropagation()}
@@ -1812,7 +2131,25 @@ function MarcarDoBanco({ banco: bancoDado, motions, onFim, titulo = 'Marcar do b
         onDrop={(e) => { if (!e.dataTransfer.files.length) return; e.preventDefault(); setSoltando(false); subir([...e.dataTransfer.files]) }}>
         {soltando && <div className="marcar-soltar"><Icone nome="exportar" />Solte para subir ao banco (vídeo ou imagem)</div>}
         <header>
+          <div className="marcar-topo">
           <h2>{titulo}</h2>
+          <span className="acoes">
+            {subindo && <span className={`marcar-subindo${subindo.erro ? ' erro' : ''}`} title={subindo.erro}>
+              {subindo.erro ?? `Subindo ${subindo.feitos + 1} de ${subindo.total}…`}</span>}
+            {(() => {
+              // a mídia que está na cena: cortar direto no original dela (o editor de trechos), sem achar o card na grade
+              const m0 = inicial ? todas.find((m) => m.codigo === inicial) : undefined
+              const orig = m0?.pai ? todas.find((m) => m.id === m0.pai) ?? m0 : m0
+              return orig && (orig.tipo === 'video' || orig.tipo === 'imagem') && orig.codigo.startsWith('BAN-') &&
+                <button className="btn-claro" title={`Abrir ${orig.codigo} no editor de trechos: cortar, criar e marcar trechos novos`} onClick={() => setAberta(orig.codigo)}>
+                  <Icone nome="corte" />Cortar {orig.codigo}</button>
+            })()}
+            <label className="btn-claro" title="Subir vídeos ou imagens ao banco (ou arraste para esta janela)">
+              <Icone nome="exportar" />Subir<input type="file" multiple accept="video/*,image/*" hidden onChange={(e) => { subir([...(e.target.files ?? [])]); e.target.value = '' }} /></label>
+            <button className="btn-claro" onClick={() => onFim(null)}>Cancelar</button>
+            <button className="btn-preto" disabled={!sel.length} onClick={() => onFim(sel)}>{sel.length ? `${acao} ${sel.length}` : acao}</button>
+          </span>
+          </div>
           <div className="pilulas">
             {(['banco', 'motions'] as const).map((k) => <button key={k} className={aba === k ? 'ativa' : ''} onClick={() => { setAba(k); localStorage.setItem('marcar.aba', k) }}>{k === 'banco' ? 'Banco' : 'Motions'}</button>)}
           </div>
@@ -1823,20 +2160,18 @@ function MarcarDoBanco({ banco: bancoDado, motions, onFim, titulo = 'Marcar do b
             {(['recentes', 'usados'] as const).map((k) => <button key={k} className={ordem === k ? 'ativa' : ''} onClick={() => { setOrdem(k); localStorage.setItem('marcar.ordem', k) }}>{k === 'recentes' ? 'Recentes' : 'Mais usados'}</button>)}
           </div>
           <CampoBusca valor={busca} onValor={setBusca} placeholder="Buscar (nome, tag, código)…" onEnter={() => { if (sel.length) onFim(sel) }} />
-          <span className="acoes">
-            {subindo && <span className={`marcar-subindo${subindo.erro ? ' erro' : ''}`} title={subindo.erro}>
-              {subindo.erro ?? `Subindo ${subindo.feitos + 1} de ${subindo.total}…`}</span>}
-            <label className="btn-claro" title="Subir vídeos ou imagens ao banco (ou arraste para esta janela)">
-              <Icone nome="exportar" />Subir<input type="file" multiple accept="video/*,image/*" hidden onChange={(e) => { subir([...(e.target.files ?? [])]); e.target.value = '' }} /></label>
-            <button className="btn-claro" onClick={() => onFim(null)}>Cancelar</button>
-            <button className="btn-preto" disabled={!sel.length} onClick={() => onFim(sel)}>{sel.length ? `${acao} ${sel.length}` : acao}</button>
-          </span>
         </header>
         <div className={`marcar-corpo${comTags ? ' com-tags' : ''}`}>
         {comTags && <aside className="b-esquerda"><ArvoreTags itens={daAba.filter((m) => noFormato(m, formato))} tag={tag} onTag={setTag} /></aside>}
         <div className="marcar-grade">
           {colunas(lista).map((col, ci) => <div key={ci} className="marcar-coluna">{col.map((m) => (
-            <button key={m.codigo} className={sel.includes(m.codigo) ? 'marcado' : ''} title={`${m.codigo} · ${m.nome ?? m.id}${m.descricao ? `\n${m.descricao}` : ''}`} onClick={() => trocar(m.codigo)} onDoubleClick={() => setAberta(m.codigo)}>
+            <button key={m.codigo} className={sel.includes(m.codigo) ? 'marcado' : ''} title={`${m.codigo} · ${m.nome ?? m.id}${m.descricao ? `\n${m.descricao}` : ''}\nBotão direito: cortar no original`} onClick={(e) => trocar(m.codigo, e.metaKey || e.shiftKey)} onDoubleClick={() => setAberta(m.codigo)}
+              onContextMenu={(e) => {
+                // botão direito: o editor de trechos do vídeo original (de um trecho, o pai dele)
+                const orig = m.pai ? todas.find((x) => x.id === m.pai) ?? m : m
+                if (!orig.codigo.startsWith('BAN-')) return
+                e.preventDefault(); setAberta(orig.codigo)
+              }}>
               <CapaMidia m={m} estilo={{ aspectRatio: String(1 / altura(m)) }}>
                 {sel.includes(m.codigo) && <span className="check"><Icone nome="check" /></span>}
                 <span className="cm-abrir" role="button" title="Abrir: assistir e ver os detalhes (ou dois cliques)" onClick={(e) => { e.stopPropagation(); setAberta(m.codigo) }}><Icone nome="tocar" /></span>
@@ -1848,8 +2183,15 @@ function MarcarDoBanco({ banco: bancoDado, motions, onFim, titulo = 'Marcar do b
           {lista.length === 0 && <p className="sub">Nada com “{busca}”.</p>}
         </div>
         </div>
-        {abertaM && createPortal(<DetalheMidia m={abertaM} todas={todas} onFechar={() => setAberta(null)} onTag={setTag}
-          acao={<button className={sel.includes(abertaM.codigo) ? 'btn-claro' : 'btn-preto'} onClick={() => { trocar(abertaM.codigo); setAberta(null) }}>{sel.includes(abertaM.codigo) ? 'Desmarcar' : acao}</button>} />, document.body)}
+        {/* aberta: assistir e editar ali mesmo (os cortes e recortes do vídeo original, como no Banco); um trecho abre o
+            original dele para editar, e o banco é relido ao salvar (os trechos novos entram no topo da grade) */}
+        {abertaM && createPortal(<DetalheMidia m={abertaM} todas={todas as MidiaBanco[]} onFechar={() => setAberta(null)} onTag={setTag}
+          onTrechos={async () => setBancoNovo(await ler<Marcavel[]>('banco'))}
+          usar={{ marcados: sel, onUsar: (cods) => onFim(cods) }}
+          acao={<>
+            {paiAberta && <button className="btn-claro" title="Abrir o vídeo original deste trecho para cortar e recortar" onClick={() => setAberta(paiAberta.codigo)}>Editar no original</button>}
+            <button className={sel.includes(abertaM.codigo) ? 'btn-claro' : 'btn-preto'} onClick={() => { trocar(abertaM.codigo); setAberta(null) }}>{sel.includes(abertaM.codigo) ? 'Desmarcar' : acao}</button>
+          </>} />, document.body)}
       </div>
     </div>, document.body)
 }

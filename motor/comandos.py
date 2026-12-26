@@ -10,7 +10,7 @@ import unicodedata
 from datetime import datetime
 from pathlib import Path
 
-from . import biblioteca, cortes as cortes_m, encaixe
+from . import banco as banco_m, biblioteca, cortes as cortes_m, encaixe
 from .base import BIBLIOTECA, Recusa, gravar_json, ler_json
 from .projeto import (Projeto, cena_nova, catalogo, desfazer, disposicoes, efetiva, historico, salvar_versao,
                       versoes, voltar_versao)
@@ -22,11 +22,15 @@ ed <slug> cenas aplicar <arquivo.json>     a direção inteira de uma vez: {"cen
 ed <slug> cena N                           uma cena inteira
 ed <slug> cena N disposicao <id>           full-ator, dividida-50-50, dividida-70-30, caixa, canto, insert-tela-cheia…
 ed <slug> cena N aparece "<texto>"         o que aparece no insert
+ed <slug> cena N legenda <0,1–0,9>|-|nao|sim  a altura da legenda só nesta cena (0,79 = embaixo; - volta à da disposição); nao a tira desta cena, sim a devolve
 ed <slug> cena N midia BAN-… [BAN-…]       a mídia da opção escolhida (cria a primeira opção se não houver)
 ed <slug> cena N motion MOT-… [campo=valor …] [recorte=<palco>[@cx,cy]|-]   recorte: o motion desenhado noutro palco (vertical, dividida, alto) e a janela da área tirada dele
 ed <slug> cena N opcao +BAN-…|+MOT-… [aparece="…" disposicao=… campo=valor]   uma alternativa
 ed <slug> cena N opcao K | opcao -K        escolhe a opção K | tira a opção K
-ed <slug> cena N preset PRE-…|padrao       um dos permitidos da tabela de encaixe (biblioteca/encaixe.json)
+ed <slug> cena N preset PRE-…|padrao       um dos permitidos (e aprovados) da tabela de encaixe (biblioteca/encaixe.json)
+ed <slug> cena N rapido <ajuste> <opção>|-  um ajuste rápido do preset, só nesta cena (entrada, saida, zoom, zona, camera,
+                                           desfoque, tamanho, proximo, deslize: as opções em `ed <slug> cena N rapido`)
+ed preset ver|propor|receita|vale …          propor um preset novo (a revisar; `ed preset ajuda`)
 ed <slug> cena N entrada TRA-…|-|auto [motivo]  a transição de entrada (- e auto = corte seco, o padrão); uma especial leva
                                            o motivo (fecha-ponto, virada, revelacao, lista, cta: biblioteca/transicoes/motivos.json)
 ed <slug> transicoes                       os cortes com a transição de cada um (a escolhida, de quem, ou a automática)
@@ -45,13 +49,15 @@ ed <slug> legenda <palavra> "<texto>"|-    troca o texto de uma palavra na legen
 ed <slug> legenda ligada sim|nao | legenda modo palavra|frase
 ed <slug> cortes tirar <ini> <fim> | cortes manter <ini> <fim>   tira ou devolve as palavras de ini a fim (os clipes se refazem)
 ed <slug> cortes pausa <ini> <fim> | cortes pausa - <ini> <fim>   corta (ou devolve) um silêncio do bruto, em s, sem palavra dentro
+ed <slug> cortes intercalar <palavra> BAN-… [motion=MOT-… campo=valor …] | cortes intercalar <palavra> -   um vídeo de fora, com o som dele, entre duas falas (depois da palavra)
 ed <slug> cortes borda <palavra> inicio|fim <s|->   acerta à mão a ponta do clipe que começa (ou termina) nessa palavra, em s do bruto (- volta à automática)
 ed <slug> velocidade <1–1,5>               a fala acelerada no vídeo todo (o tom não muda)
 ed <slug> look lut <id|-> | look intensidade <0–1> | look vinheta nenhuma|leve|media|forte
 ed <slug> enquadramento <0–1>              onde fica o recorte 9:16 num bruto deitado (0,5 = centro)
 ed <slug> fundo verde_claro|papel|nevoa|chuva|gradiente   o fundo atrás dos inserts com moldura (o card), no vídeo todo
-ed <slug> audio fundo <TRI-…|-> | audio mudo sim|nao | audio nivel ator|presets|transicoes|fundo <dB −12 a +6>
-ed <slug> comentarios | comentario <id> resolver
+ed <slug> audio fundo <TRI-…|-> | audio troca <palavra> <TRI-…|-> (a trilha muda ali) | audio mudo sim|nao | audio nivel ator|presets|transicoes|fundo <dB −12 a +6>
+ed <slug> comentarios | comentario <id>[,<id>…] pegar|soltar | comentario <id>[,<id>…] resolver ["o que mudou"]
+                                           pegar: o app marca "Claude editando"; resolver: "Corrigido", com o que mudou
 ed <slug> estado <valor>
 ed <slug> trava ligar ["o que está fazendo"] | trava soltar   enquanto o Claude edita, o criador só assiste e comenta
 ed <slug> desfazer                         desfaz o último comando (repetir volta mais um)
@@ -143,6 +149,21 @@ def _padrao_da_cena(cena: dict) -> str | None:
     return l['padrao'] if l else None
 
 
+def _preset_que_vale(p: Projeto, cena: dict) -> str:
+    """O preset escolhido à mão vale para a disposição, o formato e quantas mídias de antes: se a cena mudou e ele não
+    vale mais na linha nova da tabela de encaixe, volta ao padrão dela (a nota diz)."""
+    pre = cena['encaixe'].get('preset')
+    ef = efetiva(cena)
+    if not (pre and ef['midias']):
+        return ''
+    formatos = [encaixe.formato_da_midia(m, p.registro) for m in ef['midias']]
+    x = encaixe.linha(ef['disposicao'], formatos, len(formatos)) if None not in formatos else None
+    if x is None or pre not in x['permitidos']:
+        cena['encaixe']['preset'] = None
+        return f'\n(o preset {pre} não vale em {ef["disposicao"]} com {len(ef["midias"])} mídia(s): voltou ao padrão)'
+    return ''
+
+
 def _pares(args: list[str]) -> tuple[list[str], dict[str, str]]:
     """Separa os argumentos soltos dos `chave=valor`."""
     soltos, pares = [], {}
@@ -220,7 +241,8 @@ def cena_inteira(p: Projeto, n: int) -> str:
     if not cena['opcoes'] and tem_insert:
         out.append('   sem opções ainda')
     enc, enr = cena['encaixe'], cena['enriquecimento']
-    out.append(f'encaixe: preset {enc.get("preset") or "padrão"}' + (f' · ajustes {json.dumps(enc["ajustes"], ensure_ascii=False)}' if enc.get('ajustes') else ''))
+    out.append(f'encaixe: preset {enc.get("preset") or "padrão"}' + (f' · ajustes {json.dumps(enc["ajustes"], ensure_ascii=False)}' if enc.get('ajustes') else '')
+               + (' · rápidos ' + ', '.join(f'{k} {v}' for k, v in enc['rapidos'].items()) if enc.get('rapidos') else ''))
     sons = ', '.join(f'{s["som"]} em {s["palavra"]}' for s in enr.get('sons', [])) or '—'
     ent, auto = entrada_da(p['cenas']['cenas'], n - 1, p.registro)
     motivo = (cena.get('enriquecimento') or {}).get('entrada_motivo')
@@ -287,6 +309,8 @@ def _cmd_cena(p: Projeto, n: int, args: list[str], autor: str) -> str:
         raise Recusa(f'Não há a cena {n}: o projeto tem {len(cenas)} cena(s).')
     if not args:
         return cena_inteira(p, n)
+    if args == ['rapido']:  # só a lista: não muda nada
+        return ('\n'.join(f'{i} ({encaixe.NOMES_RAPIDOS[i]}): {" | ".join(o)}' for i, o in encaixe.RAPIDOS.items()))
     cena, cmd, resto = cenas[n - 1], args[0], args[1:]
     disps = disposicoes(p['projeto']['formato'], p.cat)
     nota = ''
@@ -334,23 +358,38 @@ def _cmd_cena_corpo(p: Projeto, n: int, cena: dict, cmd: str, resto: list[str], 
     if cmd == 'disposicao':
         falta('a disposição')
         cena['disposicao'] = _achar(' '.join(resto), disps, 'A disposição')
-        if not disps[cena['disposicao']]['aceita'] and (cena['aparece'] or cena['opcoes']):
-            nota = f'\n(a disposição não tem insert: saíram o que aparece e {len(cena["opcoes"])} opção(ões); `desfazer` traz de volta)'
-            cena.update(aparece='', opcoes=[], escolhida=0)
-            cena.pop('tipo', None)
+        if not disps[cena['disposicao']]['aceita']:
+            if cena['aparece'] or cena['opcoes']:
+                nota = f'\n(a disposição não tem insert: saíram o que aparece e {len(cena["opcoes"])} opção(ões); `desfazer` traz de volta)'
+            # sem insert, nada do insert fica para trás: a mídia, o motion, o preset e os ajustes dele, os sons da cena
+            # (os do preset e os que o Claude pôs) e o pedido do Personalizado; a entrada (a transição) é da cena e fica
+            cena.update(aparece='', opcoes=[], escolhida=0, encaixe={'preset': None, 'ajustes': {}})
+            cena.setdefault('enriquecimento', {})['sons'] = []
+            for k in ('tipo', 'pedido'):
+                cena.pop(k, None)
         # o preset escolhido à mão é da disposição anterior: se não vale na nova, volta ao padrão dela
-        pre = cena['encaixe'].get('preset')
-        ef = efetiva(cena)
-        if pre and ef['midias']:
-            formatos = [encaixe.formato_da_midia(m, p.registro) for m in ef['midias']]
-            x = encaixe.linha(ef['disposicao'], formatos, len(formatos)) if None not in formatos else None
-            if x is None or pre not in x['permitidos']:
-                cena['encaixe']['preset'] = None
-                nota += f'\n(o preset {pre} não vale em {ef["disposicao"]}: voltou ao padrão)'
+        nota += _preset_que_vale(p, cena)
     elif cmd == 'tipo':
         raise Recusa('O tipo de insert saiu: descreva o que aparece na tela com `cena N aparece "…"`.')
     elif cmd == 'aparece':
         cena['aparece'] = ' '.join(resto)
+    elif cmd == 'legenda':
+        # a altura da legenda só nesta cena (o centro do texto, fração do quadro: 0,79 = embaixo); `-` volta à da disposição
+        v = ' '.join(resto).strip().replace(',', '.')
+        if v == '-':
+            cena.pop('legenda_y', None)
+        elif v.lower() in ('nao', 'não'):  # sem legenda só nesta cena
+            cena['sem_legenda'] = True
+        elif v.lower() == 'sim':
+            cena.pop('sem_legenda', None)
+        else:
+            try:
+                y = float(v)
+            except ValueError:
+                y = -1
+            if not 0.1 <= y <= 0.9:
+                raise Recusa('`cena N legenda <altura de 0,1 a 0,9>` (0,79 = embaixo), `-`, `nao` ou `sim`.')
+            cena['legenda_y'] = round(y, 3)
     elif cmd == 'pedido':
         falta('o pedido')
         texto = ' '.join(resto).strip()
@@ -365,6 +404,7 @@ def _cmd_cena_corpo(p: Projeto, n: int, cena: dict, cmd: str, resto: list[str], 
         o = _escolhida(cena)
         _direcao(p, cena, cena if cena['escolhida'] == 0 else o, pares)
         _por_conteudo(p, cena, o, codigos, pares)
+        nota = _preset_que_vale(p, cena)  # somar ou tirar mídias muda a linha da tabela (quantas, formato)
     elif cmd == 'opcao':
         falta('a opção')
         if resto[0].startswith('+'):
@@ -389,11 +429,36 @@ def _cmd_cena_corpo(p: Projeto, n: int, cena: dict, cmd: str, resto: list[str], 
                 cena['escolhida'] = k - 1
     elif cmd == 'preset':
         falta('o preset')
-        cena['encaixe']['preset'] = None if resto[0] in ('padrao', '-') else _codigo(resto[0], 'preset', p.registro)
+        pre = None if resto[0] in ('padrao', '-') else _codigo(resto[0], 'preset', p.registro)
+        if pre and disposicoes(p['projeto']['formato'], p.cat).get(efetiva(cena)['disposicao'], {}).get('sem_preset'):
+            raise Recusa(f'{efetiva(cena)["disposicao"]} não leva preset: a mídia entra como é (a posição, o tamanho e a entrada do sobreposto são ajustes).')
+        if pre and autor != 'criador' and not biblioteca.aprovado(pre, p.registro):
+            raise Recusa(f'{pre} está a revisar: o Claude só usa um preset depois que o criador o aprova na tela de Presets '
+                         '(spec §2.3). Escolha um aprovado da linha ou proponha o preset no chat.')
+        cena['encaixe']['preset'] = pre
+        cena['encaixe'].pop('rapidos', None)  # os ajustes rápidos eram do preset anterior
         # escolher um preset é sair da Tela cheia (a mídia em pé ficava cheia por padrão): um comando só, sem o vai e volta
+        # voltar ao padrão devolve a forma à regra (a mídia em pé cheia, a deitada em card)
         aj = cena['encaixe'].setdefault('ajustes', {})
-        if aj.get('cheio') is not False and efetiva(cena)['midias']:
+        if pre is None:
+            aj.pop('cheio', None)
+        elif aj.get('cheio') is not False and efetiva(cena)['midias']:
             aj['cheio'] = False
+    elif cmd == 'rapido':
+        i = resto[0]
+        if i not in encaixe.RAPIDOS:
+            raise Recusa(f'Ajuste rápido {i!r} não existe: vale {", ".join(encaixe.RAPIDOS)}.')
+        valor = ' '.join(resto[1:]).strip()
+        rap = cena['encaixe'].setdefault('rapidos', {})
+        if valor in ('', '-'):
+            rap.pop(i, None)
+        else:
+            achada = next((o for o in encaixe.RAPIDOS[i] if o.lower() == valor.lower()), None)
+            if not achada:
+                raise Recusa(f'{i}: {valor!r} não é opção ({" | ".join(encaixe.RAPIDOS[i])}).')
+            rap[i] = achada
+        if not rap:
+            cena['encaixe'].pop('rapidos')
     elif cmd == 'entrada':
         falta('a transição')
         # null = a automática (o corte seco; `biblioteca.transicoes_automaticas`); o corte seco escolhido é o código dele.
@@ -629,6 +694,8 @@ def _cortes(p: Projeto, pasta: Path, resto: list[str]) -> str:
         return _borda(p, pasta, resto[1:])
     if resto[:1] == ['pausa']:
         return _pausa(p, pasta, resto[1:])
+    if resto[:1] == ['intercalar']:
+        return _intercalar(p, resto[1:])
     if len(resto) != 3 or resto[0] not in ('tirar', 'manter') or resto[1] not in pos or resto[2] not in pos:
         raise Recusa('`cortes tirar <palavra inicial> <palavra final>` ou `cortes manter <ini> <fim>` (IDs da transcrição).')
     a, b = sorted((pos[resto[1]], pos[resto[2]]))
@@ -682,6 +749,46 @@ def _cenas_seguem(p: Projeto) -> str:
     return f'\n(a{"s" if len(saem) > 1 else ""} cena{"s" if len(saem) > 1 else ""} {", ".join(map(str, saem))} ficou sem palavras e saiu; `desfazer` traz de volta)' if saem else ''
 
 
+def _intercalar(p: Projeto, resto: list[str]) -> str:
+    """`cortes intercalar <palavra> BAN-… [motion=MOT-… campo=valor …]`: um vídeo de fora toca inteiro, com o som dele,
+    logo depois da palavra (o fim de um clipe), e o ator volta em seguida; a tela dele é o motion (a tradução por cima da
+    legenda, por exemplo), ou a mídia na tela toda. `cortes intercalar <palavra> -` tira."""
+    if len(resto) < 2:
+        raise Recusa('`cortes intercalar <palavra> BAN-… [motion=MOT-… campo=valor …]` · `cortes intercalar <palavra> -`')
+    palavra, cod, pares = resto[0], resto[1], resto[2:]
+    lista = [x for x in p['cortes'].get('intercalados') or [] if x['depois'] != palavra]
+    if cod == '-':
+        p['cortes']['intercalados'] = lista
+        return f'intercalado depois de {palavra}: tirado'
+    if not any(c['palavra_fim'] == palavra for c in p['cortes'].get('clipes') or []):
+        raise Recusa(f'{palavra} não é o fim de um clipe: o intercalado entra entre dois clipes (depois da última palavra de um).')
+    i, m = banco_m.do_codigo(cod)
+    pai = banco_m.item(m['pai']) if m.get('pai') else m
+    if (pai.get('tipo') or m.get('tipo')) != 'video' or not banco_m.arquivo_de(cod):
+        raise Recusa(f'{cod} não é um vídeo do banco com arquivo.')
+    ini = float(m['inicio']) if m.get('pai') and m.get('inicio') is not None else 0.0
+    fim = float(m['fim']) if m.get('pai') and m.get('fim') is not None else float(m.get('duracao') or 0)
+    if fim - ini < 0.3:
+        raise Recusa(f'{cod}: duração estranha ({ini}–{fim} s).')
+    x = {'depois': palavra, 'midia': cod.upper(), 'inicio': round(ini, 3), 'fim': round(fim, 3)}
+    campos = {}
+    for par in pares:
+        k, _, v = par.partition('=')
+        if not _ or not k:
+            raise Recusa(f'campo=valor: {par!r}')
+        if k == 'motion':
+            if e := biblioteca.conferir(v, 'motion'):
+                raise Recusa(e)
+            x['motion'] = v.upper()
+        else:
+            campos[k] = v
+    if campos:
+        x['campos'] = campos
+    lista.append(x)
+    p['cortes']['intercalados'] = sorted(lista, key=lambda y: y['depois'])
+    return f'intercalado depois de {palavra}: {cod} ({fim - ini:.1f} s, com o som dele){" · " + x["motion"] if x.get("motion") else ""}'
+
+
 def _remontar(p: Projeto, pasta: Path, mantidas: list, bordas: dict | None) -> None:
     """Refaz os clipes das faixas mantidas (no silêncio e colados na voz), com as pontas acertadas à mão por cima."""
     ws = p['palavras']['palavras']
@@ -691,7 +798,7 @@ def _remontar(p: Projeto, pasta: Path, mantidas: list, bordas: dict | None) -> N
     r = cortes_m.montar(ws, p['palavras'].get('silencios', []), mantidas, bruto['duracao'], voz, antes.get('parametros'),
                         antes.get('mover'), bordas, antes.get('pausas'))
     r.pop('fica')
-    p['cortes'] = {**r, 'duvidas': antes.get('duvidas') or []}
+    p['cortes'] = {**r, 'duvidas': antes.get('duvidas') or [], **({'intercalados': antes['intercalados']} if antes.get('intercalados') else {})}
 
 
 def _pausa(p: Projeto, pasta: Path, resto: list[str]) -> str:
@@ -784,13 +891,24 @@ def _do_projeto(p: Projeto, cmd: str, resto: list[str]) -> str:
         if resto[:1] == ['fundo'] and len(resto) == 2:
             au['fundo'] = None if resto[1] == '-' else _codigo(resto[1], 'trilha', p.registro)
             return f'trilha: {au["fundo"] or "nenhuma"}'
+        if resto[:1] == ['troca'] and len(resto) == 3:
+            # a trilha troca numa palavra (a virada de capítulo): dali em diante toca esta, do começo; `-` tira a troca
+            if not any(w['id'] == resto[1] for w in p['palavras']['palavras']):
+                raise Recusa(f'A palavra {resto[1]!r} não existe.')
+            trocas = [t for t in au.get('trocas') or [] if t['palavra'] != resto[1]]
+            if resto[2] != '-':
+                trocas.append({'palavra': resto[1], 'trilha': _codigo(resto[2], 'trilha', p.registro)})
+            ordem = {w['id']: i for i, w in enumerate(p['palavras']['palavras'])}
+            au['trocas'] = sorted(trocas, key=lambda t: ordem[t['palavra']])
+            lista = ', '.join(f"{t['palavra']} → {t['trilha']}" for t in au['trocas'])
+            return f'trocas de trilha: {lista or "nenhuma"}'
         if resto[:1] == ['mudo'] and len(resto) == 2:
             au['fundo_mudo'] = _sim(resto[1], 'audio mudo')
             return f'trilha {"muda" if au["fundo_mudo"] else "com som"}'
         if resto[:1] == ['nivel'] and len(resto) == 3 and resto[1] in NIVEIS:
             au.setdefault('niveis', {k: 0.0 for k in NIVEIS})[resto[1]] = _numero(resto[2], 'O nível', -12, 6)
             return f'nível {resto[1]}: {au["niveis"][resto[1]]:+g} dB'
-        raise Recusa('`audio fundo <TRI-…|->` · `audio mudo sim|nao` · `audio nivel ator|presets|transicoes|fundo <dB>`')
+        raise Recusa('`audio fundo <TRI-…|->` · `audio troca <palavra> <TRI-…|->` · `audio mudo sim|nao` · `audio nivel ator|presets|transicoes|fundo <dB>`')
     raise Recusa(f'Não conheço o comando `{cmd}`.')
 
 
@@ -877,16 +995,33 @@ def executar(pasta: Path, args: list[str], autor: str = 'claude', a_pedido: bool
         quando = lambda c: ('geral (o vídeo todo)' if c.get('geral') else  # noqa: E731
                             f'{_t(t.da_palavra(c["palavra"]))}–{_t(t.da_palavra(c["ate"]))} ({c["palavra"]}–{c["ate"]})' if c.get('ate')
                             else f'{_t(t.da_palavra(c["palavra"]))} ({c["palavra"]})')
-        return '\n'.join(f'{c["id"]} {quando(c)} {c["autor"]}: {c["texto"]}'
+        # recusado (♻️ no app): a correção anterior não ficou boa; a resposta dela vai junto, para refazer sabendo o que foi feito
+        marca = lambda c: (f' [refazer · antes: {c.get("resposta") or "?"}]' if c.get('refazer')  # noqa: E731
+                           else ' [editando]' if c.get('andamento') else '')
+        return '\n'.join(f'{c["id"]}{marca(c)} {quando(c)} {c["autor"]}: {c["texto"]}'
                          + (f' [anexos: {", ".join(c["anexos"])}]' if c.get('anexos') else '') + (f' [@{", @".join(c["midias"])}]' if c.get('midias') else '')
                          for c in abertos) or 'Sem comentários abertos.'
     if cmd == 'comentario':
-        c = next((c for c in p['comentarios']['comentarios'] if resto and c['id'] == resto[0]), None)
-        if c is None or resto[1:] != ['resolver']:
-            raise Recusa('`comentario <id> resolver` (os IDs estão em `comentarios`).')
-        c['resolvido'] = True
+        todos = {c['id']: c for c in p['comentarios']['comentarios']}
+        ids = resto[0].split(',') if resto else []
+        if not ids or any(i not in todos for i in ids) or len(resto) < 2 or resto[1] not in ('pegar', 'resolver', 'soltar') or len(resto) > (3 if resto[1] == 'resolver' else 2):
+            raise Recusa('`comentario <id>[,<id>…] pegar|resolver|soltar` (os IDs estão em `comentarios`).')
+        for i in ids:
+            c = todos[i]
+            c.pop('andamento', None)
+            if resto[1] == 'pegar':
+                c['andamento'] = True
+            elif resto[1] == 'resolver':
+                # vai para "revisão" no app: o criador aprova (✓) ou recusa (♻️, volta aberto com `refazer`)
+                c.pop('refazer', None)
+                c.pop('aprovado', None)
+                c['resolvido'] = True
+                c['resolvido_em'] = datetime.now().isoformat(timespec='seconds')
+                c['resolvido_por'] = autor
+                if len(resto) == 3 and resto[2].strip():
+                    c['resposta'] = resto[2].strip()
         p.gravar(comando, autor)
-        return f'{c["id"]} resolvido.'
+        return f'{", ".join(ids)}: ' + {'pegar': 'em edição.', 'resolver': 'resolvido.', 'soltar': 'solto.'}[resto[1]]
     if cmd == 'estado':
         estados = p.cat['estados']
         if len(resto) != 1 or resto[0] not in estados:

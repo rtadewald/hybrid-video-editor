@@ -3,6 +3,7 @@ import json
 import pytest
 
 from motor.base import Recusa
+from motor import comandos
 from motor.comandos import executar
 from motor.projeto import historico, versoes
 
@@ -33,7 +34,7 @@ def test_cenas_e_cena(ed):
     assert 'fala: "p3 p4 p5"' in ed('cena', '2') and 'autor: claude' in ed('cena', '2')
 
 
-def test_comandos_mudam_a_cena(ed, pasta):
+def test_comandos_mudam_a_cena(ed, pasta, monkeypatch):
     assert 'BAN-001' in ed('cena', '2', 'midia', 'BAN-001')
     ed('cena', '2', 'opcao', '+BAN-002')
     ed('cena', '2', 'opcao', '+MOT-01', 'disposicao=insert-tela-cheia', 'texto=Skydive')
@@ -45,6 +46,9 @@ def test_comandos_mudam_a_cena(ed, pasta):
     ed('cena', '2', 'opcao', '-3')
     assert cenas(pasta)[1]['escolhida'] == 0 and len(cenas(pasta)[1]['opcoes']) == 2
     assert 'Dividida 50/50' in ed('cena', '2', 'disposicao', 'Dividida 50/50')  # pelo nome também
+    with pytest.raises(Recusa, match='a revisar'):  # o Claude não usa preset a revisar (spec §2.3)
+        ed('cena', '2', 'preset', 'PRE-01')
+    monkeypatch.setattr(comandos.biblioteca, 'aprovado', lambda cod, reg=None: True)
     ed('cena', '2', 'preset', 'PRE-01')
     ed('cena', '2', 'entrada', 'TRA-01')
     with pytest.raises(Recusa):  # som solto na cena não existe mais: o som é do preset e da transição
@@ -306,6 +310,47 @@ def test_o_zoom_e_do_encaixe_e_nao_vaza_para_o_seguinte(ed, pasta):
     assert cenas(pasta)[1]['encaixe']['ajustes'] == {'cheio': True, 'zoom': 1.1}
 
 
+def test_a_trilha_troca_numa_palavra(ed, pasta):
+    """`audio troca <palavra> <TRI>`: as trocas ficam na ordem da fala; `-` tira; palavra ou trilha inexistente é recusada."""
+    au = lambda: json.loads((pasta / 'projeto.json').read_text())['audio']
+    ed('audio', 'fundo', 'TRI-01')
+    ed('audio', 'troca', 'w00009', 'TRI-02')
+    ed('audio', 'troca', 'w00003', 'TRI-01')
+    assert au()['trocas'] == [{'palavra': 'w00003', 'trilha': 'TRI-01'}, {'palavra': 'w00009', 'trilha': 'TRI-02'}]
+    ed('audio', 'troca', 'w00003', '-')
+    assert au()['trocas'] == [{'palavra': 'w00009', 'trilha': 'TRI-02'}]
+    for args in (('audio', 'troca', 'w99999', 'TRI-01'), ('audio', 'troca', 'w00004', 'BAN-001')):
+        with pytest.raises(Recusa):
+            ed(*args)
+
+
+def test_ajustes_rapidos(ed, pasta, monkeypatch):
+    """Os ajustes rápidos do preset valem só na cena, têm opções fechadas e saem quando o preset muda."""
+    monkeypatch.setattr(comandos.biblioteca, 'aprovado', lambda cod, reg=None: True)
+    assert 'zona (Mergulha em)' in ed('cena', '2', 'rapido')
+    ed('cena', '2', 'rapido', 'entrada', 'rápida')
+    ed('cena', '2', 'rapido', 'zoom', 'Mais')
+    assert cenas(pasta)[1]['encaixe']['rapidos'] == {'entrada': 'Rápida', 'zoom': 'Mais'}
+    with pytest.raises(Recusa):
+        ed('cena', '2', 'rapido', 'entrada', 'voando')
+    with pytest.raises(Recusa):
+        ed('cena', '2', 'rapido', 'forma', 'Card')
+    ed('cena', '2', 'rapido', 'zoom', '-')
+    assert cenas(pasta)[1]['encaixe']['rapidos'] == {'entrada': 'Rápida'}
+    ed('cena', '2', 'preset', 'PRE-01')
+    assert 'rapidos' not in cenas(pasta)[1]['encaixe']
+
+
+def test_sobreposto_o_ator_inteiro_e_a_midia_por_cima_sem_preset(ed, pasta):
+    ed('cena', '2', 'disposicao', 'sobreposto')
+    ed('cena', '2', 'midia', 'BAN-001')
+    with pytest.raises(Recusa, match='não leva preset'):
+        ed('cena', '2', 'preset', 'PRE-01')
+    ed('cena', '2', 'ajuste', 'sobreposto', '{"x": 0.5, "y": 0.2, "tam": 0.6, "entrada": "sobe"}', autor='criador')
+    c = cenas(pasta)[1]
+    assert c['disposicao'] == 'sobreposto' and c['encaixe']['ajustes']['sobreposto']['entrada'] == 'sobe'
+
+
 def test_tirar_palavras_as_cenas_seguem_o_que_fica(ed, pasta):
     # as cenas: w0..w2 · w3..w5 · w8..w11 (w6 e w7 já saíram nos cortes)
     ed('cortes', 'tirar', 'w00002', 'w00003')  # a 1ª perde o fim, a 2ª o começo
@@ -314,3 +359,19 @@ def test_tirar_palavras_as_cenas_seguem_o_que_fica(ed, pasta):
     assert [c['palavras'] for c in cenas(pasta)] == [['w00000', 'w00003'], ['w00004', 'w00007'], ['w00008', 'w00011']]
     assert 'saiu' in ed('cortes', 'tirar', 'w00004', 'w00007')  # a 2ª fica sem palavras e sai; a dividida vai junto
     assert [c['palavras'] for c in cenas(pasta)] == [['w00000', 'w00003'], ['w00008', 'w00011']]
+
+
+def test_comentario_resolvido_vai_para_revisao_e_recusado_volta(ed, pasta):
+    # resolver leva à revisão (o criador aprova ou recusa); um recusado (`refazer`) aparece aberto com a resposta anterior,
+    # e resolvê-lo de novo tira a marca
+    arq = pasta / 'comentarios.json'
+    arq.write_text(json.dumps({'comentarios': [{'id': f'k{i}', 'palavra': f'w0000{i}', 'texto': f'c{i}', 'autor': 'criador'} for i in (1, 2)]}))
+    ed('comentario', 'k1', 'resolver', 'trocou a mídia')
+    lidos = {c['id']: c for c in json.loads(arq.read_text())['comentarios']}
+    assert lidos['k1']['resolvido'] and lidos['k1']['resposta'] == 'trocou a mídia' and not lidos['k2'].get('resolvido')
+    lidos['k1'].update(resolvido=False, refazer=True)  # o ♻️ do app
+    arq.write_text(json.dumps({'comentarios': list(lidos.values())}))
+    assert '[refazer · antes: trocou a mídia]' in ed('comentarios')
+    ed('comentario', 'k1', 'resolver', 'outra mídia')
+    k1 = {c['id']: c for c in json.loads(arq.read_text())['comentarios']}['k1']
+    assert k1['resolvido'] and 'refazer' not in k1 and k1['resposta'] == 'outra mídia'

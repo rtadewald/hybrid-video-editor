@@ -17,6 +17,29 @@ from . import biblioteca
 from .base import BIBLIOTECA, ler_json
 
 ARQUIVO = BIBLIOTECA / 'encaixe.json'
+
+# Os ajustes rápidos de um preset na cena (`encaixe.rapidos = {id: opção}`, do 18; a matemática está em
+# `app/src/previa/ajustes.ts`, que é quem desenha): o id e as opções de cada um. Valem só para a cena; o preset fica igual.
+RAPIDOS = {
+    'entrada': ['Lenta', 'Normal', 'Rápida'], 'saida': ['Lenta', 'Normal', 'Rápida'],
+    'deslize': ['Pouco', 'Como na referência', 'Até a borda'], 'zoom': ['Menos', 'Normal', 'Mais'],
+    'zona': ['Topo à esquerda', 'Topo', 'Topo à direita', 'Esquerda', 'Centro', 'Direita', 'Base à esquerda', 'Base', 'Base à direita'],
+    'camera': ['Parado', 'Leve', 'Mais'], 'desfoque': ['Sem', 'Normal', 'Mais'], 'tamanho': ['Menor', 'Normal', 'Maior'],
+    'proximo': ['Antes', 'Normal', 'Depois'],
+}
+NOMES_RAPIDOS = {'entrada': 'Entrada', 'saida': 'Saída', 'deslize': 'Até onde desliza', 'zoom': 'Zoom', 'zona': 'Mergulha em',
+                 'camera': 'Zoom lento', 'desfoque': 'Desfoque na entrada', 'tamanho': 'Tamanho do card',
+                 'proximo': 'Quando o próximo entra'}
+
+
+def conferir_rapidos(r) -> list[str]:
+    if r is None:
+        return []
+    if not isinstance(r, dict):
+        return ['"encaixe.rapidos" é {ajuste: opção}']
+    return [f'ajuste rápido {i!r}: vale {", ".join(RAPIDOS)}' if i not in RAPIDOS
+            else f'ajuste rápido {i}: {v!r} não é opção ({", ".join(RAPIDOS[i])})' for i, v in r.items()
+            if i not in RAPIDOS or v not in RAPIDOS[i]]
 _cache: dict = {}
 
 
@@ -108,7 +131,7 @@ def conferir(disposicao: str, midias: list[str], preset: str | None, registro: d
         erros.append(f'A mídia não cabe em {disposicao}: {quais} com {len(midias)} mídia(s) não tem linha na tabela de encaixe. '
                      + (f'Cabe em {", ".join(cabe)}; ' if cabe else '')
                      + 'troque a disposição ou recorte a mídia no Banco.')
-    elif preset is not None and preset not in x['permitidos']:
+    elif preset is not None and preset not in x['permitidos'] and preset not in tab.get('sempre', []):
         erros.append(f'O preset {preset} não é permitido em {disposicao} com {len(midias)} mídia(s) {"/".join(dict.fromkeys(formatos))}: '
                      f'vale {", ".join(x["permitidos"])} (padrão {x["padrao"]})')
     return erros

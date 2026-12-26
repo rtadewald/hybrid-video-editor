@@ -45,6 +45,7 @@ const CAMINHOS: Record<string, string> = {
   "cenas-v": "<rect x=\"4\" y=\"4\" width=\"16\" height=\"13\" rx=\"2.500\"/><path d=\"M10.500 8.300v4.400l3.700-2.200z\"/><path d=\"M8 20h8\"/>",
   "marca-q": "<path d=\"M6 5h12v4.500H6zM6 9.500V19h12v-4.500H10\" stroke-width=\"2.200\"/>",
   "check": "<path d=\"M6 12.5l4 4 8-9\"/>",
+  "imagem": "<rect x=\"3.5\" y=\"4.5\" width=\"17\" height=\"15\" rx=\"3\"/><circle cx=\"9\" cy=\"9.5\" r=\"1.6\"/><path d=\"M4 17l5-4.5 3.5 3 3-2.5 4.5 4\"/>",
   "filme": "<rect x=\"3.5\" y=\"4.5\" width=\"17\" height=\"15\" rx=\"2.5\"/><path d=\"M8 4.5v15M16 4.5v15M3.5 9.5H8M3.5 14.5H8M16 9.5h4.5M16 14.5h4.5\"/>",
   "onda": "<path d=\"M3.5 15c2-6 4-8 5.5-8s2.500 5 4 5 2.500-3 3.500-3 2 2 4 6\"/>",
   "barras": "<path d=\"M3.5 12h2M18.5 12h2M8.500 9v6M12 5v14M15.500 8v8\"/>",

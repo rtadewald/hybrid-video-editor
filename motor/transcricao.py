@@ -38,7 +38,7 @@ def transcrever(audio: Path) -> list[dict]:
                 headers={'xi-api-key': env('ELEVENLABS_API_KEY')},
                 data={'model_id': 'scribe_v2', 'language_code': 'por', 'timestamps_granularity': 'word', 'tag_audio_events': 'false', 'diarize': 'false'},
                 files={'file': (audio.name, f, 'audio/wav')},
-                timeout=300,
+                timeout=1200,  # um bruto longo (VSL de ~2 h) passa dos 5 min
             )
         except httpx.HTTPError as e:
             raise RuntimeError(f'sem resposta do ElevenLabs: {e.__class__.__name__}') from e

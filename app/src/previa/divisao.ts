@@ -37,16 +37,24 @@ export const ehMosaico = (r: Receita) => !r.repete && new Set(r.cards.map((c) =>
 export const formaDoPreset = (p: { divisao_tipo?: TipoDivisao; receita: Receita } | null | undefined): Forma =>
   !p ? 'card' : (p.divisao_tipo ?? (p.receita.cards.every((c) => c.repouso.w >= 99 && c.repouso.h >= 99) ? 'area' : 'card')) === 'area' ? 'tela-toda' : 'card'
 
+/** A forma sem escolha na cena: mídia deitada (16:9, 4:3) vai de borda a borda, com o ator no resto (o padrão desde
+ *  2026-12-23, pedido do criador: o 16:9 encosta nas bordas, nada de card com beiradas); as outras, a do preset. */
+export const formaSemEscolha = (p: Parameters<typeof formaDoPreset>[0], aspectos: number[]): Forma =>
+  aspectos.length > 0 && aspectos.every((a) => a >= 1.3) ? 'tela-toda' : formaDoPreset(p)
+
 /** A tela dividida em pé (do 18, `divisaoDe`): a altura do insert sai da proporção da 1ª mídia (`aspectos`, largura ÷
  *  altura), e o ator fica com o resto.
- *  - tela toda: a mídia cobre a parte de cima inteira, na fatia da disposição (`fatia`: 50% na 50/50, 70% na 70/30),
- *    cortando o que sobra, e o ator fica com o resto;
+ *  - tela toda: a mídia de borda a borda na largura, a área na altura dela (sem zoom nem corte; só uma mídia mais alta
+ *    que a fatia da disposição é cortada), e o ator fica com o resto;
  *  - card: um card na proporção da mídia (até 90% da largura), com margens em cima e embaixo (o insert de 40 a 62%).
- *  `varios`: um preset de vários cards (empilhados, sequência, mosaico): a área fica fixa e cada card se ajusta. */
-export function divisaoPelaMidia(forma: Forma, aspectos: number[], varios = false, fatia = 0.5): Divisao {
-  if (forma === 'tela-toda') return { modo: 'metade', tipo: 'area', f: fatia }
-  const tipo: TipoDivisao = 'card'
+ *  `varios`: um preset de vários cards (empilhados, sequência, mosaico): a área fica fixa e cada card se ajusta; numa
+ *  `sequencia` (várias mídias, uma depois da outra no mesmo lugar) em tela toda, a área segue a 1ª mídia, como com uma só. */
+export function divisaoPelaMidia(forma: Forma, aspectos: number[], varios = false, fatia = 0.5, sequencia = false): Divisao {
   const a = aspectos[0] || 16 / 9
+  // tela toda: a mídia encaixa de borda a borda na largura e a área tem a altura dela (16:9 → 32% da tela), sem zoom nem
+  // corte; o ator fica com o resto. Uma mídia mais alta que a fatia da disposição é cortada nela. Vários cards: a fatia.
+  if (forma === 'tela-toda') return { modo: 'metade', tipo: 'area', f: varios && !sequencia ? fatia : Math.min(W_H / a, Math.max(fatia, 0.5)) }
+  const tipo: TipoDivisao = 'card'
   if (varios) return { modo: 'metade', tipo, f: 0.56 }
   const livre = 0.62 // a altura máxima da área do insert
   let cw = 0.9 // largura do card, fração do quadro
@@ -86,7 +94,7 @@ export function receitaParaInsert(r: Receita, d: Divisao | null, aspectos: numbe
     if (c.quadros?.length) return c
     // a forma Tela toda na dividida (a área escolhida pela cena): o card único do preset cobre a área, com a entrada e o
     // movimento dele
-    const cheio = (c.repouso.w >= 99 && c.repouso.h >= 99) || (formato === 'dividida' && d?.tipo === 'area' && r.cards.length === 1)
+    const cheio = (c.repouso.w >= 99 && c.repouso.h >= 99) || (formato === 'dividida' && d?.tipo === 'area' && (r.cards.length === 1 || !!r.repete))
     const a0 = aspectos[c.midia ?? k] ?? aspectos[0]
     // deitado, ator no canto e mídia na proporção do quadro (16:9): a mídia vai de ponta a ponta, sem card nem margem
     if (QUADRO.deitado && d?.modo === 'atras' && !d.card && a0 && Math.abs(a0 / QUADRO_DEITADO - 1) < 0.04)

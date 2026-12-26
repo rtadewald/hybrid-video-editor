@@ -42,6 +42,9 @@ chama os mesmos comandos do `ed` (`motor/comandos.py`) e avisa a interface das m
 - `palavras`: só as que tocam no vídeo editado, em segundos **da saída**; `clipes[].ini/fim_saida` dizem onde cada
   clipe do bruto cai na saída (os clipes trazem também `id`, `palavra_ini` e `palavra_fim`). Comentários e cenas também
   em segundos da saída; um comentário preso a uma palavra cortada fica no instante da próxima que toca.
+- `intercalados`: `[{midia, depois, ini, fim, inicio, motion, campos}]` (s da saída), os vídeos de fora com o som deles
+  (motor/projeto.md, cortes.json). Eles também estão em `clipes` (`intercalado: true`, sem palavra) e em `fontes` (a chave é
+  o código da mídia, com o `proxy` e o `original` do arquivo do pai).
 - `transcricao`: todas as palavras do bruto `[{id, texto, inicio, fim, fica, t}]` (`inicio`/`fim` no bruto; `fica`:
   se a palavra ficou nos cortes; `t`: o instante na saída, ou `null` se foi cortada).
 - `opcoes_info[].midias[]` traz também `id`, `largura` e `altura`; a `url` de um trecho é a do arquivo do pai com

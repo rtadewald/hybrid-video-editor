@@ -7,5 +7,5 @@ export default defineConfig({
   // duas páginas: o app (index.html) e a página que a exportação fotografa (render.html); no Vite 8 o `input` de cima
   // vale para o build (build.rolldownOptions.input) e para o dev
   input: { index: 'index.html', render: 'render.html' },
-  server: { port: 5240, proxy: { '/api': 'http://localhost:8724', '/midia': 'http://localhost:8724' } },
+  server: { port: 5240, allowedHosts: ['.ts.net'], proxy: { '/api': 'http://localhost:8724', '/midia': 'http://localhost:8724' } },
 })

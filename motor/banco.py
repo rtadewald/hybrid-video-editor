@@ -40,6 +40,17 @@ def do_codigo(codigo: str) -> tuple[str, dict]:
     return r['id'], m
 
 
+def arquivo_de(codigo: str) -> Path | None:
+    """O vídeo cheio de uma mídia (o do pai, se é um trecho: os tempos do trecho são os do arquivo do pai)."""
+    try:
+        i, m = do_codigo(codigo)
+    except Recusa:
+        return None
+    base = m.get('pai') or i
+    arq = BANCO / base / ((item(base) if m.get('pai') else m).get('arquivo') or 'original.mp4')
+    return arq if arq.is_file() else None
+
+
 def codigo_de(i: str) -> str | None:
     return next((k for k, v in biblioteca.codigos().items() if v.get('id') == i and v.get('tipo') in ('midia', 'trecho')), None)
 
@@ -292,6 +303,12 @@ def editar(codigo: str, corpo: dict) -> dict:
     """`{nome?, inicio?, fim?, recorte?}`: o nome de uma mídia; num trecho, também o intervalo e o recorte (`recorte: null`
     tira), com a miniatura refeita."""
     i, m = do_codigo(codigo)
+    if 'estado' in corpo:
+        if corpo['estado'] not in ('aprovado', 'revisar', 'recusado'):
+            raise Recusa('O estado é aprovado, revisar ou recusado.')
+        m['estado'] = corpo['estado']
+    if 'favorito' in corpo:
+        m['favorito'] = bool(corpo['favorito'])
     if 'nome' in corpo:
         nome = str(corpo.get('nome') or '').strip()[:200]
         if not nome:
@@ -314,7 +331,7 @@ def editar(codigo: str, corpo: dict) -> dict:
         miniatura(i, pai, m.get('inicio'), m.get('fim'), m.get('recorte'))
     gravar_json(BANCO / i / 'item.json', m)
     return {'codigo': codigo, 'id': i, 'nome': m.get('nome'), 'inicio': m.get('inicio'), 'fim': m.get('fim'),
-            'recorte': m.get('recorte'), 'largura': m.get('largura'), 'altura': m.get('altura')}
+            'estado': m.get('estado'), 'favorito': bool(m.get('favorito')), 'recorte': m.get('recorte'), 'largura': m.get('largura'), 'altura': m.get('altura')}
 
 
 # ---------------------------------------------------------------- aparar as pontas do original

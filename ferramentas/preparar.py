@@ -31,7 +31,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from motor import enquadramento, rosto, voz  # noqa: E402
-from motor.base import PROJETOS, clonar, env, gravar_json, inspecionar  # noqa: E402
+from motor.base import PROJETOS, RAIZ, clonar, env, gravar_json, inspecionar  # noqa: E402
 from motor.projeto import VAZIO, VERSAO_FORMATO, Projeto, catalogo  # noqa: E402
 from motor.transcricao import extrair_audio, silencios, transcrever  # noqa: E402
 
@@ -299,6 +299,13 @@ def main() -> None:
         if isinstance(e, KeyboardInterrupt):
             raise SystemExit('Interrompido (a pasta do projeto foi apagada).') from None
         raise
+    # o bruto mora no projeto (regra do criador, 2026-12-25): com o preparo pronto, a cópia está em midia/ e o enviado
+    # sai de onde estava (Movies…); só se apaga depois do sucesso, para uma falha nunca levar o único bruto
+    for de in (video, externo):
+        copias = [f for f in (pasta / 'midia').rglob('*') if f.is_file() and f.stat().st_size == de.stat().st_size] if de else []
+        if de and copias and not de.resolve().is_relative_to(RAIZ.resolve()):  # nunca apaga o que já é do app (outro projeto, banco)
+            de.unlink()
+            print(f'O original saiu de {de.parent}: o bruto fica só em projetos/{pasta.name}/{copias[0].relative_to(pasta)}', flush=True)
 
 
 if __name__ == '__main__':

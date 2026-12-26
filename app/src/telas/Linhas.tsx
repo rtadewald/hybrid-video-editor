@@ -511,6 +511,8 @@ type PropsCenas = {
   onIr: (t: number) => void; onInicio: (n: number, palavra: string) => void
   /** Corta a cena `n` antes da palavra (o botão direito numa palavra da Direção): a de depois nasce na mesma disposição. */
   onDividir?: (n: number, palavra: string) => void
+  /** Tira do vídeo as palavras de `a` a `b` (o trecho selecionado no roteiro da Direção). */
+  onCortar?: (a: string, b: string) => void
   /** O nome de um código (mídia, motion, preset, transição, som), para o modo Completo. */
   nome?: (codigo: string) => string | undefined
 }
@@ -543,15 +545,15 @@ const BlocoRoteiro = memo(function BlocoRoteiro({ c, ws, t, ativa, completo, nom
     extras.push(['Duração', `${(c.fim - c.ini).toFixed(1).replace('.', ',')} s`])
   }
   return (
-    <div ref={refAtiva} className={`rd-bloco${ativa ? ' ativa' : ''}${t >= c.fim ? ' passou' : ''}`} onClick={() => onIr(c.ini + 0.001)}>
+    <div ref={refAtiva} className={`rd-bloco${ativa ? ' ativa' : ''}${t >= c.fim ? ' passou' : ''}`} onClick={() => { if (getSelection()?.isCollapsed !== false) onIr(c.ini + 0.001) }}>
       <p className="rd-dir">[<b>{nomeDisp(ef.disposicao)}</b>{ef.aparece ? `: ${ef.aparece}` : ''}
         {extras.map(([k, v]) => <span key={k + v} className="rd-extra"><br />{k}: <code>{v}</code></span>)}]
         {c.autor === 'criador' && <i className="sua" title="Mudada por você" />}
       </p>
       <p className="rd-fala"><span className="rd-tempo">{(ws[0]?.ini ?? c.ini).toFixed(1)}s:</span> “{ws.map((w, i) => (
-        <Fragment key={w.id}>{i > 0 && ' '}<span className={`${t >= w.ini && t < w.fim ? 'agora' : t >= w.fim ? 'dita' : ''}${onDividir && i > 0 ? ' cortavel' : ''}`}
+        <Fragment key={w.id}>{i > 0 && ' '}<span data-w={w.id} className={`${t >= w.ini && t < w.fim ? 'agora' : t >= w.fim ? 'dita' : ''}${onDividir && i > 0 ? ' cortavel' : ''}`}
           title={onDividir && i > 0 ? `Botão direito: cortar a cena antes de “${w.texto}”` : undefined}
-          onClick={(e) => { e.stopPropagation(); onIr(w.ini + 0.001) }}
+          onClick={(e) => { e.stopPropagation(); if (getSelection()?.isCollapsed !== false) onIr(w.ini + 0.001) }}
           onContextMenu={onDividir && i > 0 ? (e) => { e.preventDefault(); e.stopPropagation(); onDividir(c.n, w.id) } : undefined}>{w.texto}</span></Fragment>
       ))}”</p>
     </div>
@@ -581,6 +583,32 @@ function RoteiroCenas(p: PropsCenas & { completo: boolean }) {
   dividirRef.current = p.onDividir
   const dividir = useCallback((n: number, w: string) => dividirRef.current?.(n, w), [])
   const n = p.atual?.n
+  // cortar um trecho: selecione as palavras com o mouse (pode passar de uma cena para outra); aparece o botão Cortar em
+  // cima da seleção, e Delete ou Backspace também corta. As palavras saem do vídeo (o ↶ do topo desfaz)
+  const [trecho, setTrecho] = useState<{ a: string; b: string; n: number; x: number; y: number } | null>(null)
+  const marcar = () => {
+    const s = getSelection(), box = lista.current
+    if (!p.onCortar || p.travado || !s || s.isCollapsed || !s.rangeCount || !box) { setTrecho(null); return }
+    const r = s.getRangeAt(0)
+    const ws = [...box.querySelectorAll<HTMLElement>('[data-w]')].filter((el) => r.intersectsNode(el.firstChild ?? el))
+    if (!ws.length) { setTrecho(null); return }
+    const q = r.getBoundingClientRect(), b = box.getBoundingClientRect(), k = escala()
+    setTrecho({ a: ws[0].dataset.w!, b: ws[ws.length - 1].dataset.w!, n: ws.length, x: (q.left + q.width / 2 - b.left) / k, y: (q.top - b.top) / k + box.scrollTop })
+  }
+  const cortar = useCallback(() => {
+    if (!trecho) return
+    p.onCortar?.(trecho.a, trecho.b); getSelection()?.removeAllRanges(); setTrecho(null)
+  }, [trecho, p])
+  useEffect(() => {
+    if (!trecho) return
+    const tecla = (e: KeyboardEvent) => {
+      if ((e.key === 'Delete' || e.key === 'Backspace') && !(e.target as HTMLElement).closest('input, textarea, [contenteditable]')) { e.preventDefault(); e.stopPropagation(); cortar() }
+      if (e.key === 'Escape') { getSelection()?.removeAllRanges(); setTrecho(null) }
+    }
+    const mudou = () => { if (getSelection()?.isCollapsed !== false) setTrecho(null) }
+    addEventListener('keydown', tecla, true); document.addEventListener('selectionchange', mudou)
+    return () => { removeEventListener('keydown', tecla, true); document.removeEventListener('selectionchange', mudou) }
+  }, [trecho, cortar])
   // a cena atual fica à vista (um quarto abaixo do topo), rolando suave quando a cena troca; ao abrir a lista, vai direto
   // (rolar desde o topo até a cena atual, a cada troca de aba, era só espera)
   const abriu = useRef(false)
@@ -593,7 +621,9 @@ function RoteiroCenas(p: PropsCenas & { completo: boolean }) {
     if (direto || r.top < b.top + 8 || r.bottom > b.bottom - 8 || p.tocando) box.scrollTo({ top: box.scrollTop + (r.top - b.top - b.height * 0.25) / escala(), behavior: direto ? 'instant' : 'smooth' })
   }, [n, p.tocando])
   return (
-    <div className="rd-lista" ref={lista}>
+    <div className="rd-lista" ref={lista} onMouseUp={() => setTimeout(marcar, 0)}>
+      {trecho && <button className="rd-cortar" style={{ left: trecho.x, top: trecho.y }} onMouseDown={(e) => e.preventDefault()} onClick={cortar}
+        title="Tirar estas palavras do vídeo (Delete)"><Icone nome="corte" />Cortar {trecho.n} {trecho.n === 1 ? 'palavra' : 'palavras'}</button>}
       {p.cenas.map((c, i) => {
         const at = c.n === n
         const tc = at ? p.t : p.t >= c.fim ? Infinity : -1
@@ -759,8 +789,9 @@ export function LinhaCenas(p: PropsCenas) {
             ))}
             {p.cenas.slice(1).map((c) => <Fragment key={`t${c.n}`}>{chip(c, { position: 'absolute', top: y(c.ini) - 9, right: L_COMS + 14 })}</Fragment>)}
             {p.comentarios.map((k) => (
-              <button key={k.id} className={`ld-com${k.resolvido ? ' feito' : ''}`} style={{ top: y(k.t) - 8, right: 8 }} title={k.texto}
-                onPointerDown={(e) => { e.stopPropagation(); p.onIr(k.t) }}><Icone nome="comentario" /></button>
+              <button key={k.id} className={`ld-com${k.resolvido ? ' feito' : ''}${k.andamento && !k.resolvido ? ' editando' : ''}`} style={{ top: y(k.t) - 8, right: 8 }}
+                title={k.andamento && !k.resolvido ? `Claude editando · ${k.texto}` : k.texto}
+                onPointerDown={(e) => { e.stopPropagation(); p.onIr(k.t) }}>{k.andamento && !k.resolvido ? <i className="girando" /> : <Icone nome="comentario" />}</button>
             ))}
             {arrasto && <div className="ld-guia" style={{ top: y(arrasto.t) }}><span>{fmt(arrasto.t, 2)} s · “{palavraArrasto?.texto ?? ''}”</span></div>}
             <div className="lv-agulha" style={{ top: y(p.t) }}><span>{fmt(p.t, 2)}</span></div>

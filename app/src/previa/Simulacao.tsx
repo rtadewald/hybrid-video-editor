@@ -6,7 +6,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { simular } from './adaptar'
 import type { Forma } from './divisao'
-import { desenhar, FUNDOS, insertNoLugar, MODO, type MidiaPrevia } from './desenho'
+import { desenhar, FUNDOS, insertNoLugar, MODO, type MidiaPrevia, definirRelogio } from './desenho'
 import { janela } from './presets'
 import { QUADRO } from './quadro'
 import type { PresetApi } from './tipos'
@@ -107,6 +107,7 @@ export default function Simulacao(p: {
     MODO.exato = false
     MODO.tocando = !!p.tocando
     MODO.velocidade = 1
+    definirRelogio(t)
     const f = sim.d.divisao?.f ?? 1
     desenhar(el, insertNoLugar({ midias, rel: t, dur, receita: sim.receita, divisao: sim.d.divisao, fundo: p.fundo ?? 'gradiente', caixa: [q.clientWidth, q.clientHeight * (sim.d.divisao?.modo === 'metade' ? f : 1)], ajuste: {} }))
   })

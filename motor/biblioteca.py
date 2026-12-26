@@ -52,6 +52,13 @@ def descrever(codigo: str) -> str:
     return f'{codigo} · {i}'
 
 
+def aprovado(codigo: str, registro: dict | None = None) -> bool:
+    """Se o preset `PRE-…` foi aprovado pelo criador (o `aprovado` do JSON dele). Um preset a revisar aparece no app, mas
+    o Claude só o usa depois da aprovação (spec §2.3, as três rotas)."""
+    r = (codigos() if registro is None else registro).get(codigo) or {}
+    return bool(r.get('id') and (ler_json(BIBLIOTECA / 'presets' / f"{r['id']}.json", {}) or {}).get('aprovado'))
+
+
 def _catalogo(pasta: str, i: str) -> dict:
     """O registro de um som ou de uma trilha no `catalogo.json` da pasta (lista ou mapa por id)."""
     c = ler_json(BIBLIOTECA / pasta / 'catalogo.json', {}) or {}
@@ -105,7 +112,8 @@ def resolver(codigo: str) -> str:
 # dividida, comentário e o "ator embaixo", que lá era uma divisão da tela dividida — aqui a Caixa e o Canto; cheia = o
 # insert sem o ator)
 FAMILIA = {'full-ator': 'ator', 'dividida-50-50': 'dividida', 'dividida-70-30': 'dividida', 'comentario': 'dividida',
-           'caixa': 'dividida', 'canto': 'dividida', 'insert-tela-cheia': 'cheia'}
+           'caixa': 'dividida', 'canto': 'dividida', 'insert-tela-cheia': 'cheia', 'peca': 'cheia',
+           'sobreposto': 'ator'}  # o sobreposto é o ator na tela toda com a mídia por cima
 
 
 # ---------------------------------------------------------------- os motivos das transições especiais

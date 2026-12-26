@@ -77,8 +77,28 @@ function aplicarEstilo(el: HTMLElement, novo: Estilo) {
 
 // ---------------------------------------------------------------- os fundos (do 19)
 
-/** Os fundos atrás dos inserts com moldura: 3 claros e 2 escuros. A chuva do 19 toca um vídeo de 6 MB que não veio para
- *  o 24: aqui ela é só o preto dela. */
+/** O relógio do vídeo (s): a chuva toca o loop nele, no editor e na exportação. */
+let relogio = 0
+export const definirRelogio = (t: number) => void (relogio = t)
+
+// a chuva no relógio: parada no instante dele (na exportação e com o editor parado) ou tocando, corrigida se escapa
+function chuvaNoRelogio(v: HTMLVideoElement) {
+  if (!v.duration) return
+  const alvo = relogio % v.duration
+  const tocar = MODO.tocando && !MODO.exato
+  if (!tocar) {
+    if (!v.paused) v.pause()
+    if (Math.abs(v.currentTime - alvo) > 0.001) v.currentTime = alvo
+    return
+  }
+  if (Math.abs(v.playbackRate - MODO.velocidade) > 1e-3) v.playbackRate = MODO.velocidade
+  const d = Math.abs(v.currentTime - alvo)
+  if (Math.min(d, v.duration - d) > 0.3) v.currentTime = alvo
+  if (v.paused) void v.play().catch(() => {})
+}
+
+/** Os fundos atrás dos inserts com moldura e dos motions: 3 claros e 2 escuros. A **chuva** é o fundo do Overview do
+ *  design system da Asimov e toca como vídeo (`public/render/fundos/aura/chuva.mp4`, o loop de 12 s do 19). */
 export const FUNDOS: { id: string; amostra: string }[] = [
   { id: 'verde_claro', amostra: 'linear-gradient(180deg,#dfe8e1 0%,#a9c6b3 55%,#6f9c84 100%)' },
   { id: 'papel', amostra: 'radial-gradient(120% 90% at 50% 40%,#f1ecdd 0%,#e4dcc7 70%,#d6ccb3 100%)' },
@@ -92,8 +112,20 @@ export function fundo(id: string, chave = 'fundo'): V {
   return {
     chave,
     classe: 'absolute inset-0 overflow-hidden',
-    estilo: { background: f.amostra },
+    estilo: { background: f.id === 'chuva' ? '#050505' : f.amostra },
     filhos: [
+      f.id === 'chuva' && {
+        chave: 'chuva',
+        tag: 'video',
+        classe: 'absolute inset-0 size-full object-cover',
+        atributos: { src: '/render/fundos/aura/chuva.mp4', preload: 'auto' },
+        criar: (el) => {
+          const v = el as HTMLVideoElement
+          v.muted = v.loop = v.playsInline = true
+          v.addEventListener('loadedmetadata', () => chuvaNoRelogio(v))
+        },
+        depois: (el) => chuvaNoRelogio(el as HTMLVideoElement),
+      },
       // névoa: manchas desfocadas, como no fundo de referência
       f.id === 'nevoa' && { chave: 'n1', classe: 'absolute rounded-full', estilo: { top: '-10%', left: '-20%', height: '55%', width: '90%', background: '#eae6f0', opacity: 0.7, filter: 'blur(64px)' } },
       f.id === 'nevoa' && { chave: 'n2', classe: 'absolute rounded-full', estilo: { top: '40%', right: '-25%', height: '45%', width: '80%', background: '#6f7f99', opacity: 0.5, filter: 'blur(64px)' } },
@@ -112,7 +144,7 @@ export type MidiaPrevia = { codigo: string; url: string; video: boolean; inicio:
 
 /** Leva um vídeo ao instante `alvo` (s do arquivo), no `MODO`: exato, parado no meio do quadro (marcado até o quadro
  *  novo aparecer, para a foto não sair com o anterior); ao vivo, tocando e buscado só se escapou mais que `folga`. */
-export function videoNoInstante(v: HTMLVideoElement, alvo: number, fim: number | null, fps = 24, folga = 0.25) {
+export function videoNoInstante(v: HTMLVideoElement, alvo: number, fim: number | null, fps = 24, folga = 0.25, ritmo = 1) {
   const limite = Math.min(fim ?? Infinity, Number.isFinite(v.duration) ? v.duration : Infinity)
   if (MODO.exato) {
     // no meio do quadro: um instante na fronteira de dois quadros às vezes mostra o anterior (um repetido e um pulado)
@@ -128,7 +160,7 @@ export function videoNoInstante(v: HTMLVideoElement, alvo: number, fim: number |
   const destino = Math.max(Math.min(alvo, limite - 0.02), 0)
   // uma mídia mais curta que o insert para no último quadro
   const tocar = MODO.tocando && alvo < limite - 0.02
-  if (v.playbackRate !== MODO.velocidade) v.playbackRate = MODO.velocidade
+  if (Math.abs(v.playbackRate - MODO.velocidade * ritmo) > 1e-3) v.playbackRate = MODO.velocidade * ritmo
   // tocando, um vídeo que ainda carrega (buscando ou sem dados à frente) não é buscado de novo: cada busca recomeça o
   // carregamento e ele ficava preso, a cada folga, sem nunca andar
   // (um salto grande, como o começo de um trecho, ainda é buscado)
@@ -140,7 +172,11 @@ export function videoNoInstante(v: HTMLVideoElement, alvo: number, fim: number |
 }
 
 /** Um vídeo do banco no instante `rel` (s desde que ele aparece). `topo`: cortado, mostra a parte de cima. */
-function videoNoTempo(m: MidiaPrevia, chave: string, rel: number, topo?: boolean, parado?: boolean, dentro?: { classe: string; estilo: Estilo }): V {
+/** Uma mídia um pouco mais curta que o tempo dela na tela (até 10%: mais que isso já se vê a câmera lenta) toca mais devagar até o fim, em vez de parar no
+ *  último quadro (o "travou depois do fim"); mais curta que isso, para no último quadro como antes. `vaga`: o tempo
+ *  dela na tela (s). */
+const ESTICA_ATE = 0.9
+function videoNoTempo(m: MidiaPrevia, chave: string, rel: number, topo?: boolean, parado?: boolean, dentro?: { classe: string; estilo: Estilo }, vaga?: number): V {
   // na exportação, o cache do intervalo (se o servidor já o fez): mesmo instante do original, contado do começo dele
   const ex = MODO.exato && m.exportacao ? m.exportacao : null
   const desl = ex ? ex.desde : 0
@@ -158,7 +194,10 @@ function videoNoTempo(m: MidiaPrevia, chave: string, rel: number, topo?: boolean
       // parado: a mídia seguinte já montada, esperando no começo (não toca escondida)
       const antes = MODO.tocando
       if (parado) MODO.tocando = false
-      videoNoInstante(el as HTMLVideoElement, m.inicio + rel - desl, m.fim != null ? m.fim - desl : null)
+      const v = el as HTMLVideoElement
+      const tam = Math.min(m.fim ?? Infinity, Number.isFinite(v.duration) ? v.duration + desl : Infinity) - m.inicio
+      const ritmo = vaga && Number.isFinite(tam) && tam < vaga && tam / vaga >= ESTICA_ATE ? tam / vaga : 1
+      videoNoInstante(v, m.inicio + rel * ritmo - desl, m.fim != null ? m.fim - desl : null, 24, 0.25, ritmo)
       MODO.tocando = antes
     },
   }
@@ -167,12 +206,12 @@ function videoNoTempo(m: MidiaPrevia, chave: string, rel: number, topo?: boolean
 /** Uma mídia do banco no instante (vídeo no quadro, ou imagem). Com recorte, a região cobre o lugar como um "cover":
  *  uma caixa na proporção do recorte, do tamanho que cobre o lugar (unidades do container), e o arquivo inteiro dentro
  *  dela, ampliado e deslocado para a região cair na caixa. Sem arquivo novo: o mesmo vídeo, outro enquadramento. */
-export function midia(m: MidiaPrevia | undefined, k: number, rel: number, topo?: boolean, parado?: boolean): V | null {
+export function midia(m: MidiaPrevia | undefined, k: number, rel: number, topo?: boolean, parado?: boolean, vaga?: number): V | null {
   if (!m) return null
   const chave = `m${k}:${m.codigo}`
   const r = m.recorte
   if (!r) {
-    if (m.video) return videoNoTempo(m, chave, rel, topo, parado)
+    if (m.video) return videoNoTempo(m, chave, rel, topo, parado, undefined, vaga)
     return { chave, tag: 'img', classe: `size-full object-cover${topo ? ' object-top' : ''}`, atributos: { src: m.url, alt: '' } }
   }
   const dentro = {
@@ -188,7 +227,7 @@ export function midia(m: MidiaPrevia | undefined, k: number, rel: number, topo?:
       chave: 'caixa',
       classe: 'absolute',
       estilo: { width: `max(100cqw, calc(100cqh * ${a.toFixed(5)}))`, height: `max(100cqh, calc(100cqw / ${a.toFixed(5)}))`, left: '50%', top: topo ? '0' : '50%', transform: topo ? 'translateX(-50%)' : 'translate(-50%, -50%)' },
-      filhos: [m.video ? videoNoTempo(m, 'v', rel, topo, parado, dentro) : { chave: 'i', tag: 'img', classe: dentro.classe, estilo: dentro.estilo, atributos: { src: m.url, alt: '' } }],
+      filhos: [m.video ? videoNoTempo(m, 'v', rel, topo, parado, dentro, vaga) : { chave: 'i', tag: 'img', classe: dentro.classe, estilo: dentro.estilo, atributos: { src: m.url, alt: '' } }],
     }],
   }
 }
@@ -197,14 +236,14 @@ export function midia(m: MidiaPrevia | undefined, k: number, rel: number, topo?:
 
 /** Cada card na pose do instante, com a sua mídia dentro. As medidas são % da área do insert, em unidades de
  *  container. `caixa`: o tamanho da área em px, para os cards guiados pelos cantos (`quadros`). */
-function cenaPreset(p: { receita: Receita; rel: number; dur: number; fundo: string; midia: (k: number, rel: number, topo: boolean) => V | null; semFundo?: boolean; caixa: [number, number] | null }): V {
+function cenaPreset(p: { receita: Receita; rel: number; dur: number; fundo: string; midia: (k: number, rel: number, topo: boolean, vaga: number) => V | null; semFundo?: boolean; caixa: [number, number] | null }): V {
   const r = noTempo(p.receita, p.dur)
   const cards: (V | null)[] = r.cards.map((c, k) => {
     const e = estadoCard(c, p.rel, p.dur)
     if (!e || e.opacidade <= 0.001) return null
     const rep = c.repouso
-    const ini = janela(c, p.dur).ini
-    const conteudo = () => p.midia(c.midia ?? k, Math.max(p.rel - ini, 0), c.ajuste === 'topo')
+    const jan = janela(c, p.dur), ini = jan.ini
+    const conteudo = () => p.midia(c.midia ?? k, Math.max(p.rel - ini, 0), c.ajuste === 'topo', jan.fim - ini)
     if (c.quadros?.length) {
       const tam = p.caixa
       if (!tam) return null
@@ -258,7 +297,44 @@ function cenaPreset(p: { receita: Receita; rel: number; dur: number; fundo: stri
 // ---------------------------------------------------------------- o insert no lugar
 
 /** O ajuste fino do criador no encaixe (`encaixe.ajustes`): `zoom` (1 = como veio), `x` e `y` (deslocamento, % da área). */
-export type AjusteEncaixe = { zoom?: number; x?: number; y?: number }
+export type AjusteEncaixe = { zoom?: number; x?: number; y?: number; sobreposto?: Sobreposto }
+
+/** O Sobreposto (`encaixe.ajustes.sobreposto`): o centro da mídia (`x`, `y`, 0–1 do quadro), a largura (`tam`, 0–1 da
+ *  largura do quadro; a altura sai da proporção da mídia) e a entrada (`seco`, `fade`, `sobe`, `zoom`; a saída é a mesma,
+ *  ao contrário). */
+export type Sobreposto = { x?: number; y?: number; tam?: number; entrada?: string }
+export const SOBREPOSTO_PADRAO = { x: 0.5, y: 0.22, tam: 0.7, entrada: 'fade' }
+export const ENTRADAS_SOBREPOSTO: [string, string][] = [['seco', 'Seco'], ['fade', 'Fade'], ['sobe', 'Sobe'], ['zoom', 'Zoom']]
+
+/** A mídia por cima do ator (o Sobreposto), no instante `rel`: na posição e no tamanho do ajuste, entrando e saindo como
+ *  ele diz. Várias mídias: uma depois da outra, em partes iguais, em corte seco (a entrada e a saída são do conjunto). */
+export function sobrepostoNoLugar(p: { midias: MidiaPrevia[]; rel: number; dur: number; ajuste: AjusteEncaixe }): V[] {
+  const n = p.midias.length
+  if (!n) return []
+  const s = { ...SOBREPOSTO_PADRAO, ...(p.ajuste.sobreposto ?? {}) }
+  const dur = Math.max(p.dur, 0.01)
+  const rel = Math.min(Math.max(p.rel, 0), dur)
+  const parte = dur / n
+  const k = Math.max(Math.min(Math.floor(rel / parte), n - 1), 0)
+  const m = p.midias[k]
+  // a entrada em 0,35 s e a saída em 0,3 s (nunca mais que um terço da cena cada), com a curva que desacelera
+  const suave = (x: number) => 1 - (1 - Math.min(Math.max(x, 0), 1)) ** 3
+  const q = s.entrada === 'seco' ? 1 : Math.min(suave(rel / Math.min(0.35, dur / 3)), suave((dur - rel) / Math.min(0.3, dur / 3)))
+  const w = s.tam * 100, h = w / (m.aspecto || 1)
+  const mov = s.entrada === 'sobe' ? `translateY(${((1 - q) * 6).toFixed(3)}cqh)` : s.entrada === 'zoom' ? `scale(${(0.8 + 0.2 * q).toFixed(4)})` : ''
+  return [{
+    chave: 'sobreposto',
+    classe: 'pointer-events-none absolute inset-0',
+    estilo: { containerType: 'size' },
+    filhos: [{
+      chave: 'caixa',
+      classe: 'absolute',
+      estilo: { width: `${w.toFixed(3)}cqw`, height: `${h.toFixed(3)}cqw`, left: `calc(${(s.x * 100).toFixed(3)}cqw - ${(w / 2).toFixed(3)}cqw)`, top: `calc(${(s.y * 100).toFixed(3)}cqh - ${(h / 2).toFixed(3)}cqw)`,
+        opacity: q < 1 ? q.toFixed(4) : undefined, transform: mov || undefined, visibility: 'inherit' },
+      filhos: [midia(m, k, rel - k * parte, false, false, parte)],
+    }],
+  }]
+}
 
 /** As mídias do insert no instante `rel` (s desde o começo da cena), na área da divisão: com receita (o preset), a cena
  *  dele; sem (a tela cheia), cada mídia cobrindo a área ("cover"), uma depois da outra em partes iguais, em corte seco. `caixa`: o tamanho da área em px (ou null antes de medir), para os cards guiados pelos cantos. */
@@ -278,7 +354,7 @@ export function insertNoLugar(p: { midias: MidiaPrevia[]; rel: number; dur: numb
         chave: 'area',
         classe: 'pointer-events-none absolute',
         estilo: areaDoInsert(p.divisao),
-        filhos: [{ chave: 'ajuste', classe: 'absolute inset-0', estilo: mexe, filhos: [cenaPreset({ receita: p.receita, rel, dur, fundo: p.fundo, semFundo: p.divisao?.modo === 'atras', caixa: p.caixa, midia: (k, relM, topo) => midia(p.midias[k], k, relM, topo) })] }],
+        filhos: [{ chave: 'ajuste', classe: 'absolute inset-0', estilo: mexe, filhos: [cenaPreset({ receita: p.receita, rel, dur, fundo: p.fundo, semFundo: p.divisao?.modo === 'atras', caixa: p.caixa, midia: (k, relM, topo, vaga) => midia(p.midias[k], k, relM, topo, false, vaga) })] }],
       },
     ].filter(Boolean) as V[]
   const parte = dur / n
@@ -292,7 +368,7 @@ export function insertNoLugar(p: { midias: MidiaPrevia[]; rel: number; dur: numb
         // corte seco: a mídia já entra inteira (a entrada da cena, se houver, é a do Entrada; antes havia um "Surgir" do
         // preto que piscava na tela cheia). `inherit`, nunca `visible`: a cena seguinte é montada antes numa camada escondida
         // (visibility: hidden), e um filho `visible` furaria a camada e cobriria a cena atual
-        { chave: `moldura${k}`, classe: 'absolute inset-0', estilo: { visibility: 'inherit' }, filhos: [{ chave: 'ajuste', classe: 'size-full', estilo: mexe, filhos: [midia(p.midias[k], k, rel - k * parte)] }] },
+        { chave: `moldura${k}`, classe: 'absolute inset-0', estilo: { visibility: 'inherit' }, filhos: [{ chave: 'ajuste', classe: 'size-full', estilo: mexe, filhos: [midia(p.midias[k], k, rel - k * parte, false, false, parte)] }] },
         // a mídia seguinte da sequência, já carregada e parada no começo, escondida: a troca não espera a busca
         k + 1 < n && !MODO.exato && { chave: `moldura${k + 1}`, classe: 'absolute inset-0', estilo: { visibility: 'hidden' }, filhos: [{ chave: 'ajuste', classe: 'size-full', estilo: mexe, filhos: [midia(p.midias[k + 1], k + 1, 0, false, true)] }] },
       ].filter(Boolean) as V[],

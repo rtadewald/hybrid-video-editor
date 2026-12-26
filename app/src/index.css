@@ -200,7 +200,6 @@ h2{font-size:17px;font-weight:500;letter-spacing:-.2px}
 .coms{flex:1;min-height:0;overflow:auto;display:flex;flex-direction:column;scrollbar-width:none}
 .coms li{display:flex;gap:10px;align-items:flex-start;padding:14px 2px 14px 0;border-bottom:1px solid rgba(0,0,0,.07);cursor:pointer;transition:box-shadow .2s,padding .2s}
 .coms li.agora{box-shadow:inset 3px 0 0 var(--acento);padding-left:12px}
-.coms li.feito .com-tx{opacity:.5}
 .com-tx{flex:1;min-width:0;display:flex;flex-direction:column;gap:6px}
 .com-tx b{font-size:15px;font-weight:600;font-variant-numeric:tabular-nums}
 .com-tx small{font-size:13px;color:#3b3b3e;line-height:1.45}
@@ -248,7 +247,6 @@ h2{font-size:17px;font-weight:500;letter-spacing:-.2px}
 .anexo-janela img,.anexo-janela video{max-width:90vw;max-height:88vh;border-radius:12px;box-shadow:0 20px 60px rgba(0,0,0,.5)}
 .anexo-janela .fechar{position:absolute;top:20px;right:20px;width:36px;height:36px;border-radius:18px;display:grid;place-items:center;background:rgba(255,255,255,.12);color:#fff}
 .trecho-com{position:absolute;top:50%;height:6px;transform:translateY(-50%);border-radius:3px;background:var(--acento);opacity:.35;pointer-events:none}
-.trecho-com.feito{background:var(--verde)}
 .trecho-com.novo{opacity:.6;background:repeating-linear-gradient(90deg,var(--acento) 0 6px,transparent 6px 9px)}
 .enviar{width:34px;height:34px;border-radius:17px;display:grid;place-items:center;background:var(--tinta);color:#fff;flex:none}
 .enviar:disabled{background:#c9c9cd;cursor:default}
@@ -274,7 +272,7 @@ select.vel{appearance:none;-webkit-appearance:none;border:0;cursor:pointer;text-
 .faixa{position:relative}
 .marco{position:absolute;top:50%;transform:translate(-50%,-50%);color:var(--acento)}
 .marco .ic{width:15px;height:15px;fill:var(--acento)}
-.marco.feito{color:var(--verde)}.marco.feito .ic{fill:var(--verde);stroke:var(--verde)}
+/* os finalizados: uma bolinha verde dessaturada, quieta (o corrigido ainda não visto também: a lista é que o destaca) */
 .seg{position:absolute;top:2px;bottom:2px;margin-left:2px;display:grid;place-items:center;border-radius:8px;font-size:11.5px;color:#55555a;background:#fff;font-variant-numeric:tabular-nums;transition:background .2s}
 .seg:hover{background:var(--linha)}
 .seg.ativo{background:var(--acento);color:#fff;font-weight:500}
@@ -361,6 +359,8 @@ select.vel{appearance:none;-webkit-appearance:none;border:0;cursor:pointer;text-
 .janela-marcar h2{margin:0;font-size:18px;font-weight:500}
 .janela-marcar header input{flex:1;min-width:200px;height:34px;padding:0 14px;border-radius:17px;border:1px solid var(--painel-borda,rgba(0,0,0,.1));background:var(--sup,#fff);color:var(--tinta);font:inherit;font-size:13px}
 .janela-marcar .acoes{display:flex;gap:8px}
+.janela-marcar .marcar-topo{flex:1 0 100%;display:flex;align-items:center;gap:14px}
+.janela-marcar .marcar-topo h2{flex:1;min-width:0}
 .marcar-grade{min-height:0;overflow:auto;display:flex;gap:16px;align-items:flex-start;scrollbar-width:thin}
 .marcar-coluna{flex:1 1 0;min-width:0;display:flex;flex-direction:column;gap:16px}
 .marcar-coluna>button{display:flex;flex-direction:column;gap:4px;text-align:left;min-width:0}
@@ -513,6 +513,7 @@ button.link{font-size:inherit;color:var(--acento);text-decoration:underline;text
 .m-dividida b:first-child{inset:0 0 50% 0;border-radius:0}.m-dividida b:last-child{inset:52% 8px 0 8px;border-radius:9px 9px 0 0}
 .m-sobre b:first-child{inset:0;border-radius:0}.m-sobre b:last-child{right:3px;bottom:0;width:15px;height:22px;border-radius:7px 7px 0 0;opacity:.8}
 .m-insert b:first-child{inset:0;border-radius:0}.m-insert b:last-child{display:none}
+.m-sobreposto b:first-child{z-index:1;left:4px;right:4px;top:9px;height:9px;opacity:1}.m-sobreposto b:last-child{inset:18px 7px 0 7px;border-radius:12px 12px 0 0}
 .m-comentario b:first-child{inset:8px 4px 50% 4px;background:#fff;opacity:.9}.m-comentario b:last-child{inset:54% 8px 0 8px;border-radius:9px 9px 0 0}
 .m-personalizado b:first-child{inset:6px 5px 46% 5px;background:none;border:1.5px dashed var(--acento);opacity:1}.m-personalizado b:last-child{inset:58% 8px 0 8px;border-radius:9px 9px 0 0}
 .pedido-pers textarea{width:100%;resize:vertical;border-radius:10px;border:1px solid var(--linha);padding:8px 10px;font:inherit;font-size:13px;background:#fff}
@@ -537,11 +538,19 @@ button.link{font-size:inherit;color:var(--acento);text-decoration:underline;text
 .op-mini.ativa .op-img{border-color:var(--acento);box-shadow:0 10px 24px rgba(0,0,0,.2)}
 .op-mini.ativa small{color:var(--tinta)}
 .op-estrela{position:absolute;top:5px;left:5px;width:18px;height:18px;border-radius:9px;background:var(--acento);color:#fff;font-size:10px;line-height:18px;text-align:center;font-style:normal;box-shadow:0 2px 6px rgba(0,0,0,.25)}
+.op-varias{position:relative}
+/* uma alternativa (outra opção da cena, fora do vídeo): apagada e com selo, para não parecer mais uma mídia */
+.op-alt .op-img{opacity:.45;border:1.5px dashed rgba(127,127,127,.5)}
+.op-alt:hover .op-img{opacity:.85}
+.op-selo-alt{position:absolute;left:4px;bottom:4px;font-style:normal;font-size:9px;padding:1px 5px;border-radius:6px;background:rgba(0,0,0,.6);color:#fff}
+.op-varias .op-img{padding:0;cursor:pointer}
+.op-x{position:absolute;top:-6px;right:-6px;width:20px;height:20px;border-radius:50%;background:var(--tinta);color:#fff;font-size:13px;line-height:1;display:grid;place-items:center;opacity:0;transition:opacity .2s}
+.op-varias:hover .op-x{opacity:1}
 .op-mais{flex:none;height:38px;border-radius:14px;border:1.5px dashed rgba(127,127,127,.35);display:grid;place-items:center;color:var(--cinza);transition:border-color .25s,color .25s,transform .25s}
 .op-mais:hover{border-color:var(--acento);color:var(--acento);transform:scale(1.04)}
 .op-mais .ic{width:14px;height:14px}
 /* o encaixe: os conceitos em ícones, os controles do escolhido entrando de baixo */
-.conceitos-linha{display:grid;grid-template-columns:repeat(5,1fr);gap:6px}
+.conceitos-linha{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}  /* seis conceitos: duas linhas de três */
 .conceitos-linha .conceito{padding:10px 0;gap:0}
 .mini-conceito{transition:transform .35s cubic-bezier(.22,1,.36,1)}
 .conceito:hover .mini-conceito{transform:scale(1.08)}
@@ -573,12 +582,6 @@ button.link{font-size:inherit;color:var(--acento);text-decoration:underline;text
 .presets-faixa>button:hover{transform:translateY(-4px)}
 .presets-faixa>button.apagado{opacity:.45}
 .presets-faixa>button.apagado:hover{opacity:.85}
-.cartao-cheio{display:flex;flex-direction:column;gap:6px;padding:0 0 8px;border-radius:14px;background:var(--linha);overflow:hidden;text-align:left;border:2px solid transparent;transition:border-color .25s,transform .4s cubic-bezier(.22,1,.36,1)}
-.cartao-cheio.ativo{border-color:var(--acento)}
-.cartao-cheio b{font-size:11.5px;font-weight:500;padding:0 10px;line-height:1.25}
-.cc-quadro{position:relative;display:block;aspect-ratio:9/16;background:linear-gradient(160deg,#20262a,#0e1113)}
-.cc-quadro i{position:absolute;inset:34% 16%;border-radius:8px;background:linear-gradient(135deg,var(--acento),#f0b48a);transition:inset .6s cubic-bezier(.22,1,.36,1),border-radius .6s}
-.cartao-cheio:hover .cc-quadro i,.cartao-cheio.ativo .cc-quadro i{inset:0;border-radius:0}
 .linha-ctl .zerar{background:var(--painel)}
 .sons-cena{position:relative}
 .lado-ator{position:relative;display:grid;grid-template-columns:repeat(3,1fr);height:58px;border-radius:12px;background:var(--linha);overflow:hidden}
@@ -676,7 +679,7 @@ button.link{font-size:inherit;color:var(--acento);text-decoration:underline;text
 .cg-insert .grade-cabe{flex:none;align-content:start;justify-content:start;overflow:visible}
 .cg-encaixe,.cg-insert{scrollbar-width:thin;scrollbar-color:rgba(127,127,127,.35) transparent}
 .cg-encaixe>*,.cg-insert>*{flex-shrink:0}
-.cg-insert .grade-cabe .preset b,.cartao-cheio b{font-size:11px}
+.cg-insert .grade-cabe .preset b{font-size:11px}
 /* painel baixo (tela pequena, ou o layout embaixo): a fala sai do cabeçalho */
 .cena-grade{container:cena/size}
 .cg-encaixe{scrollbar-width:thin}
@@ -713,17 +716,6 @@ button.link{font-size:inherit;color:var(--acento);text-decoration:underline;text
 .pi-card:hover .m-sobre b:last-child{animation:mc-sobre 1.6s ease-in-out infinite alternate}
 .pi-card:hover .m-insert b:first-child{animation:mc-ins 1.6s ease-in-out infinite alternate}
 .pi-card:hover .m-comentario b:first-child{animation:mc-com 1.4s ease-in-out infinite alternate}
-/* as cenas em volta: o ritmo */
-.ev{display:flex;flex-direction:column;gap:5px;align-items:center;font-size:11px;color:var(--cinza)}
-.ev-img{position:relative;display:grid;place-items:center;width:100%;aspect-ratio:9/16;border-radius:12px;overflow:hidden;background:var(--linha);border:2px solid transparent;transition:transform .4s cubic-bezier(.22,1,.36,1),border-color .25s;opacity:.75}
-.ev-img img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
-.ev-mot{padding:6px;font-size:10px;line-height:1.25;text-align:center;color:var(--tinta)}
-.ev:hover .ev-img{transform:translateY(-3px);opacity:1}
-.ev.atual .ev-img{border-color:var(--acento);opacity:1}
-.ev small b{color:var(--tinta);font-weight:500}
-.ev .mini-conceito{transform:scale(1.2)}
-.em-volta{flex:1 1 0;min-height:130px;display:flex;flex-direction:column}
-.ev-faixa{flex:1;min-height:0;display:grid;gap:8px;align-content:start;justify-content:start;overflow:hidden}
 .pedir-midia{flex:0 1 auto;height:min(300px,45cqh)}
 .mc-campos textarea.campo{height:auto;min-height:4.2em;resize:none;line-height:1.4}
 .motion-cena{flex:none}
@@ -732,16 +724,32 @@ button.link{font-size:inherit;color:var(--acento);text-decoration:underline;text
 .cena-grade .cg-titulo small{font-weight:400;letter-spacing:0;text-transform:none;opacity:.8}
 .cg-insert .cg-titulo + *{margin-top:-4px}
 /* duas colunas: o encaixe | a mídia (numa faixa) em cima do preset */
-@container painel (max-width:640px){.cena-grade{grid-template-columns:120px minmax(0,1fr)}.cg-midia .op-mini{width:120px}}
+@container painel (max-width:640px){.cena-grade{grid-template-columns:120px minmax(0,1fr)}.cg-midia .op-mini{width:120px}.cg-midia:has(.op-varias){gap:8px}.cg-midia:has(.op-varias) .op-mini,.cg-midia:has(.op-varias) .op-mais{width:56px}}
 
 /* as mídias da opção (presets de várias): miniaturas com o ×, e o + soma outra */
 .op-qtas{position:absolute;right:6px;bottom:6px;font-style:normal;font-size:10px;font-weight:600;padding:1px 6px;border-radius:99px;background:rgba(0,0,0,.6);color:#fff}
-.midias-op{grid-column:1/-1;width:100%;display:flex;flex-direction:column;gap:6px;margin-top:10px}
-.midias-op>small{font-size:11px;color:var(--cinza)}
-.midias-op-l{display:flex;flex-wrap:wrap;gap:8px;align-items:flex-start}
-.midia-op{position:relative;display:flex;flex-direction:column;align-items:center;gap:3px;width:64px;font-size:9.5px;color:var(--cinza)}
-.midia-op-img{width:64px;aspect-ratio:16/10;border-radius:10px;overflow:hidden;background:var(--linha);padding:0;border:0;cursor:pointer}
-.midia-op-img img{width:100%;height:100%;object-fit:cover;display:block}
-.midia-op-x{position:absolute;top:-6px;right:-6px;width:18px;height:18px;border-radius:50%;border:0;background:var(--tinta);color:var(--fundo,#fff);font-size:12px;line-height:18px;padding:0;cursor:pointer;opacity:0;transition:opacity .2s}
-.midia-op:hover .midia-op-x{opacity:1}
-.midias-op-l .op-mais{width:64px;height:40px}
+
+/* o menu do botão direito numa mídia da cena */
+.menu-midia-fundo{position:fixed;inset:0;z-index:80}
+.menu-midia{position:fixed;display:flex;flex-direction:column;min-width:200px;padding:4px;border-radius:10px;background:var(--superficie,#fff);box-shadow:0 8px 28px rgba(0,0,0,.18);border:1px solid rgba(0,0,0,.08)}
+.menu-midia button{all:unset;cursor:pointer;padding:7px 10px;border-radius:7px;font-size:12.5px}
+.menu-midia button:hover{background:rgba(0,0,0,.06)}
+
+/* um comentário resolvido: uma linha só, com o check, o número e o tempo; clique abre */
+.coms li.com-mini{display:flex;align-items:center;gap:7px;padding:5px 10px;min-height:0;cursor:pointer;font-size:11.5px;opacity:.7;border-left-color:transparent;background:transparent}
+.coms li.com-mini:hover{opacity:1}
+.com-mini-check{width:13px;height:13px;color:color-mix(in srgb,var(--verde) 55%,#8a938f);flex:none}
+.com-mini b{font-weight:600}
+.com-mini-t{opacity:.7;flex:none}
+.com-mini-tx{flex:1;min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;opacity:.8}
+.com-recolher{all:unset;cursor:pointer;display:inline-flex;align-items:center;gap:3px;margin-right:6px;font-size:11px;color:color-mix(in srgb,var(--verde) 55%,#8a938f)}
+.com-recolher svg{width:12px;height:12px}
+
+/* o Sobreposto: os atalhos de posição (o quadro em pé com 9 pontos) e o mini que pisca a tarja entrando */
+.sob-posicao{display:grid;grid-template-columns:repeat(3,1fr);grid-template-rows:repeat(3,1fr);width:60px;height:96px;padding:4px;gap:2px;border-radius:9px;background:var(--linha)}
+.sob-posicao button{display:flex;align-items:center;justify-content:center;border-radius:5px}
+.sob-posicao button i{width:7px;height:7px;border-radius:50%;background:currentColor;opacity:.3;transition:all .2s}
+.sob-posicao button:hover i{opacity:.7}
+.sob-posicao button.ativa i{width:16px;height:7px;border-radius:3px;background:var(--acento);opacity:1}
+.conceito.ativo .m-sobreposto b:first-child{animation:mc-sob 1.8s ease-in-out infinite alternate}
+@keyframes mc-sob{0%,25%{opacity:0;transform:translateY(5px)}60%,100%{opacity:1;transform:none}}
