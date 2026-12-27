@@ -154,6 +154,9 @@ motion). Onde a mídia é óbvia (uma gravação do criador, o vídeo oficial), 
 - ✅ **Projetos e legenda por cena** (24/12): os cards levam o estado e a categoria em cores; o botão direito abre,
   aprova ou volta a entregue, arquiva (estado `arquivado`, fora de "Todos"), muda o estado e manda para a lixeira. Na
   cena, um check desliga a legenda só nela (`cena N legenda nao|sim`).
+- ✅ **Botão direito na Calibragem e nas Referências** (27/12): o mesmo menu dos Projetos nos cartões — abrir (ou em
+  outra aba), renomear, mover para outra categoria, tentar decupar de novo (quando deu erro), copiar o código, abrir no
+  Finder e mandar para a lixeira (o JSON e a pasta de mídia juntos; a página Lixeira restaura os dois).
 - ✅ **Cortar no roteiro da Direção** (24/12): selecionar palavras com o mouse (mesmo de uma cena para outra) mostra
   o botão Cortar em cima da seleção; ele, ou Delete, tira o trecho do vídeo (`cortes tirar`; o ↶ desfaz).
   Na cena, o botão Cortar a cena tira todas as palavras dela (a cena sai; o ↶ a traz de volta inteira).

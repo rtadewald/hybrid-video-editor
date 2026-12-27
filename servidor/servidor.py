@@ -859,6 +859,37 @@ def tentar_decupar(id: str) -> dict:
     return {'ok': True}
 
 
+def mudar_exemplo(id: str, corpo: dict) -> dict:
+    """O menu do botão direito na Calibragem e nas Referências: o nome e a categoria."""
+    arq = _arq_exemplo(id)
+    if not arq:
+        raise Erro('Exemplo não encontrado', 404)
+    e = ler_json(arq) or {}
+    if 'nome' in corpo:
+        if not str(corpo['nome']).strip():
+            raise Recusa('O nome não pode ficar vazio.')
+        e['nome'] = str(corpo['nome']).strip()
+    if 'categoria' in corpo:
+        if corpo['categoria'] not in ('Reels', 'Ad', 'VSL'):
+            raise Recusa('A categoria é Reels, Ad ou VSL.')
+        e['categoria'] = corpo['categoria']
+    gravar_json(arq, e)
+    return {'ok': True}
+
+
+def apagar_exemplo(id: str) -> dict:
+    """O exemplo (o JSON e a pasta de mídia) vai para a lixeira; a página Lixeira restaura os dois."""
+    arq = _arq_exemplo(id)
+    if not arq:
+        raise Erro('Exemplo não encontrado', 404)
+    e = ler_json(arq) or {}
+    if (e.get('analise') or {}).get('estado') in ('na_fila', 'analisando') and _vivo((e.get('analise') or {}).get('pid')):
+        raise Recusa('Ainda está sendo decupado: espere terminar.')
+    pasta = arq.with_suffix('')
+    tipo = 'referência' if arq.parent.name == 'referencias' else 'exemplo'
+    return para_lixeira(pasta, tipo, e.get('nome') or id, (arq,)) if pasta.is_dir() else para_lixeira(arq, tipo, e.get('nome') or id)
+
+
 def gravar_encaixe(corpo: dict) -> dict:
     """A tabela inteira, conferida: chaves únicas, presets do registro, o padrão entre os permitidos."""
     linhas = corpo.get('linhas')
@@ -893,13 +924,17 @@ def gravar_encaixe(corpo: dict) -> dict:
 
 # ---------------------------------------------------------------- a lixeira (lixeira/<id>/ + lixeira/<id>.json)
 
-def para_lixeira(caminho: Path, tipo: str, nome: str) -> dict:
-    """Move um arquivo ou pasta de projetos/ ou biblioteca/ para a lixeira, com o caminho de volta."""
+def para_lixeira(caminho: Path, tipo: str, nome: str, extras: tuple[Path, ...] = ()) -> dict:
+    """Move um arquivo ou pasta de projetos/ ou biblioteca/ para a lixeira, com o caminho de volta. `extras`: o que vai
+    junto e volta junto (o JSON de um exemplo, ao lado da pasta dele)."""
     i = uuid.uuid4().hex[:10]
     (LIXEIRA / i).mkdir(parents=True)
+    extras = tuple(x for x in extras if Path(x).exists())
     meta = {'id': i, 'tipo': tipo, 'nome': nome, 'apagado_em': datetime.now().isoformat(timespec='seconds'),
-            'origem': Path(caminho).relative_to(RAIZ).as_posix()}
-    os.replace(caminho, LIXEIRA / i / Path(caminho).name)
+            'origem': Path(caminho).relative_to(RAIZ).as_posix(),
+            **({'extras': [Path(x).relative_to(RAIZ).as_posix() for x in extras]} if extras else {})}
+    for x in (caminho, *extras):
+        os.replace(x, LIXEIRA / i / Path(x).name)
     gravar_json(LIXEIRA / f'{i}.json', meta)
     return meta
 
@@ -1032,11 +1067,12 @@ def restaurar(i: str) -> dict:
     meta = ler_json(LIXEIRA / f'{i}.json') if re.fullmatch(r'[\w-]+', i) else None
     if not meta:
         raise Erro(f'Não está na lixeira: {i}', 404)
-    destino = RAIZ / meta['origem']
-    if destino.exists():
+    destinos = [RAIZ / o for o in (meta['origem'], *meta.get('extras', []))]
+    if any(d.exists() for d in destinos):
         raise Recusa(f'Já existe {meta["origem"]}: não restaurei por cima.')
-    destino.parent.mkdir(parents=True, exist_ok=True)
-    os.replace(LIXEIRA / i / destino.name, destino)
+    for destino in destinos:
+        destino.parent.mkdir(parents=True, exist_ok=True)
+        os.replace(LIXEIRA / i / destino.name, destino)
     (LIXEIRA / i).rmdir()
     (LIXEIRA / f'{i}.json').unlink()
     return {'ok': True, 'origem': meta['origem']}
@@ -1202,6 +1238,20 @@ rota('GET', '/api/referencias')(lambda h: calibragem('referencias'))
 rota('POST', '/api/referencias/enviar')(lambda h: enviar_para_calibragem(h, 'referencias'))
 rota('POST', '/api/calibragem/enviar')(enviar_para_calibragem)
 rota('POST', f'/api/calibragem/{S}/tentar')(lambda h, i: tentar_decupar(i))
+rota('PATCH', f'/api/calibragem/{S}')(lambda h, i: mudar_exemplo(i, h.corpo()))
+rota('DELETE', f'/api/calibragem/{S}')(lambda h, i: apagar_exemplo(i))
+
+
+@rota('POST', f'/api/calibragem/{S}/finder')
+def _finder_exemplo(h, i):
+    arq = _arq_exemplo(i)
+    if not arq:
+        raise Erro('Exemplo não encontrado', 404)
+    pasta = arq.with_suffix('')
+    subprocess.run(['open', str(pasta)] if pasta.is_dir() else ['open', '-R', str(arq)], check=False)
+    return {'ok': True}
+
+
 rota('PATCH', f'/api/calibragem/{S}/cenas/{S}')(lambda h, i, n: editar_cena_exemplo(i, n, h.corpo()))
 rota('GET', '/api/lixeira')(lambda h: lixeira())
 rota('POST', f'/api/lixeira/{S}/restaurar')(lambda h, i: restaurar(i))

@@ -1,4 +1,5 @@
 import { Fragment, useEffect, useMemo, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import Icone from '../Icone'
 import { cache, ler, useApi } from '../api'
 import { tempo } from '../projeto'
@@ -85,6 +86,29 @@ function Colecao({ colecao }: { colecao: Colecao }) {
     .filter((e) => (e.categoria ?? 'Reels') === cat)
     .filter((e) => casa(busca, e.nome, e.codigo, e.categoria, ...e.cenas.map((c) => c.fala)))
   const sel = exemplos.find((e) => e.id === aberto)
+  // o menu do botão direito (como o dos Projetos): abrir, renomear, trocar a categoria, Finder, código, lixeira
+  const [menu, setMenu] = useState<{ x: number; y: number; e: Exemplo } | null>(null)
+  const [erro, setErro] = useState('')
+  const pedir = async (url: string, init: RequestInit) => {
+    setErro('')
+    const r = await fetch(`/api/calibragem/${url}`, { headers: { 'Content-Type': 'application/json' }, ...init })
+    if (!r.ok) setErro((await r.json().catch(() => ({}))).erro ?? `Erro ${r.status}`)
+    recarregar()
+  }
+  const mudar = (e: Exemplo, campos: Partial<Exemplo>) => pedir(e.id, { method: 'PATCH', body: JSON.stringify(campos) })
+  const itensMenu = (e: Exemplo): [string, () => void, string?][] => {
+    const pronto = !e.analise || e.analise.estado === 'pronto'
+    const rota = `#${colecao}/${encodeURIComponent(e.id)}`
+    return [
+      ...(pronto ? [['Abrir', () => abrir(e.id)], ['Abrir em outra aba', () => window.open(rota, '_blank')]] as [string, () => void][] : []),
+      ['Renomear', () => { const n = prompt('Novo nome', e.nome); if (n?.trim() && n.trim() !== e.nome) mudar(e, { nome: n.trim() }) }],
+      ...CATEGORIAS.filter((c) => c !== (e.categoria ?? 'Reels')).map((c): [string, () => void, string] => [`Mover para ${rotulo(c)}`, () => mudar(e, { categoria: c }), 'sub']),
+      ...(e.analise?.estado === 'erro' ? [['Tentar decupar de novo', () => pedir(`${e.id}/tentar`, { method: 'POST' })] as [string, () => void]] : []),
+      ...(e.codigo ? [['Copiar o código', () => navigator.clipboard?.writeText(e.codigo!)] as [string, () => void]] : []),
+      ['Abrir no Finder', () => pedir(`${e.id}/finder`, { method: 'POST' })],
+      ['Apagar (lixeira)', () => { if (confirm(`Mandar "${e.nome}" para a lixeira? (dá para restaurar na página Lixeira)`)) pedir(e.id, { method: 'DELETE' }) }, 'perigo'],
+    ]
+  }
 
   const filtros = (
     <Grupo titulo="Categoria" valor={cat} onValor={setCat}
@@ -95,6 +119,7 @@ function Colecao({ colecao }: { colecao: Colecao }) {
     <Biblioteca titulo={colecao === 'calibragem' ? 'Calibragem' : 'Referências'} filtros={filtros} busca={busca} onBusca={setBusca}
       topo={colecao === 'referencias' && <label className="btn-claro enviar-video"><Icone nome="mais" />Enviar vídeo
         <input type="file" accept="video/*" hidden onChange={(e) => { const f = e.target.files?.[0]; if (f) setEnviar(f); e.target.value = '' }} /></label>}>
+      {erro && <p className="aviso" onClick={() => setErro('')}>{erro}</p>}
       <Aviso estado={api} total={itens.length} filtrado={exemplos.length > 0}
         vazio={colecao === 'calibragem' ? 'Os vídeos editados aqui e aprovados viram exemplos, cena por cena.' : 'Envie um vídeo de referência: ele é decupado cena por cena e ganha um código para citar.'} />
       {itens.length > 0 && (
@@ -103,7 +128,8 @@ function Colecao({ colecao }: { colecao: Colecao }) {
             const a = e.analise
             const pronto = !a || a.estado === 'pronto'
             return (
-              <button key={e.id} className={`item projeto${pronto ? '' : ' em-analise'}`} onClick={() => pronto && abrir(e.id)}>
+              <button key={e.id} className={`item projeto${pronto ? '' : ' em-analise'}`} onClick={() => pronto && abrir(e.id)}
+                onContextMenu={(ev) => { ev.preventDefault(); setMenu({ x: Math.min(ev.clientX, innerWidth - 230), y: Math.min(ev.clientY, innerHeight - 340), e }) }}>
                 <span className="capa">
                   {e.miniatura && <img src={e.miniatura} alt="" loading="lazy" />}
                   {pronto && e.video && <TocarNaCapa src={e.video} ativo={tocando === e.id} onAtivo={(v) => setTocando(v ? e.id : null)} />}
@@ -121,6 +147,12 @@ function Colecao({ colecao }: { colecao: Colecao }) {
           })}
         </div>
       )}
+      {menu && createPortal(<div className="menu-midia-fundo" onClick={() => setMenu(null)} onContextMenu={(ev) => { ev.preventDefault(); setMenu(null) }}>
+        <div className="menu-midia menu-projeto" style={{ left: menu.x, top: menu.y }}>
+          <small className="mp-nome">{menu.e.nome}</small>
+          {itensMenu(menu.e).map(([rot, f, tipo]) => <button key={rot} className={tipo} onClick={(ev) => { ev.stopPropagation(); setMenu(null); f() }}>{rot}</button>)}
+        </div>
+      </div>, document.body)}
       {enviar && <ModalEnviar colecao={colecao} arquivo={enviar} categoria={cat} onFechar={() => setEnviar(null)} onEnviado={() => { setEnviar(null); [1500, 4000, 8000].forEach((ms) => setTimeout(recarregar, ms)) }} />}
     </Biblioteca>
   )
