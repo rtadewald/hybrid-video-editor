@@ -785,11 +785,19 @@ export default function Editor({ slug, ativo = true }: { slug?: string | null; a
       ? <span key={k} className="marca-banco marca-motion" title={`${parte} · ${m.nome}`}><b>Motion</b>{parte}</span>
       : <span key={k} className="marca-banco" title={`${parte} · ${m.nome}`}>{m.miniatura && <img src={m.miniatura} alt="" loading="lazy" />}{parte}</span>
   })
-  const buscar = (e: React.MouseEvent<HTMLDivElement>) => {
+  // clicar leva a agulha; arrastar a leva junto (sem esperar soltar); o + do comentário aparece onde soltou
+  const buscar = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (e.button !== 0 || (e.target as HTMLElement).closest('button, .marco')) return
     const r = e.currentTarget.getBoundingClientRect()
-    const x = ((e.clientX - r.left) / r.width) * duracao
+    const em = (cx: number) => Math.max(0, Math.min(duracao, ((cx - r.left) / r.width) * duracao))
+    let x = em(e.clientX)
     ir(x)
-    if (etapa === 'inserts' && comGaveta) setBalao(x)
+    const mover = (ev: PointerEvent) => { x = em(ev.clientX); ir(x) }
+    const soltar = () => {
+      removeEventListener('pointermove', mover); removeEventListener('pointerup', soltar)
+      if (etapa === 'inserts' && comGaveta) setBalao(x)
+    }
+    addEventListener('pointermove', mover); addEventListener('pointerup', soltar)
   }
   /** O + da linha do tempo: um comentário preso naquele instante, na gaveta aberta. */
   const comentarEm = (x: number) => {
@@ -1046,7 +1054,7 @@ export default function Editor({ slug, ativo = true }: { slug?: string | null; a
         </span>
 {faixas.map(([f, , c]) => <span key={f} className={c?.includes('dupla') ? 'dupla' : undefined}>{f}</span>)}</div>
       <div className="pista-rolo" ref={refRolo}>
-      <div className="pista" onClick={buscar} style={{ width: largura }}>
+      <div className="pista" onPointerDown={buscar} style={{ width: largura }}>
         <div className="regua">{marcas.map((m) => <span key={m} style={{ left: pct(m) }}>{tempo(m)}</span>)}<span className="fim">{tempo(duracao)}</span></div>
         {faixas.map(([f, corpo, classe]) => <div key={f} className={`faixa ${classe ?? ''}`}>{corpo}</div>)}
         <div className="agulha" style={{ left: pct(t) }} />
