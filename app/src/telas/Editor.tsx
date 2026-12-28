@@ -80,7 +80,7 @@ type Faixa = [string, React.ReactNode, string?]
  *  esperar o comando e a volta do projeto. */
 type AjusteVivo = { n: number; ajustes: Record<string, unknown>; cena?: Record<string, unknown> } // cena: campos da própria cena (a altura da legenda)
 /** Os fundos atrás do card (os do 18). */
-const NOMES_FUNDO: Record<string, string> = { verde_claro: 'Verde claro', papel: 'Papel', nevoa: 'Névoa azul', chuva: 'Chuva', gradiente: 'Gradiente escuro' }
+const NOMES_FUNDO: Record<string, string> = { verde_claro: 'Verde claro', papel: 'Papel', nevoa: 'Névoa azul', chuva: 'Chuva', gradiente: 'Gradiente escuro', quente: 'Quente (Claude)' }
 
 type CfgSlider = { min: number; max: number; passo?: number; de: number; gravar: (v: number) => void; mostrar?: (v: number) => string; vivo?: (v: number) => AjusteVivo }
 
@@ -788,16 +788,22 @@ export default function Editor({ slug, ativo = true }: { slug?: string | null; a
   // clicar leva a agulha; arrastar a leva junto (sem esperar soltar); o + do comentário aparece onde soltou
   const buscar = (e: React.PointerEvent<HTMLDivElement>) => {
     if (e.button !== 0 || (e.target as HTMLElement).closest('button, .marco')) return
-    const r = e.currentTarget.getBoundingClientRect()
+    // sem o preventDefault o navegador começa a selecionar texto ou a arrastar a imagem da onda, e corta o arrasto
+    e.preventDefault()
+    const pista = e.currentTarget
+    pista.setPointerCapture(e.pointerId)
+    const r = pista.getBoundingClientRect()
     const em = (cx: number) => Math.max(0, Math.min(duracao, ((cx - r.left) / r.width) * duracao))
     let x = em(e.clientX)
     ir(x)
-    const mover = (ev: PointerEvent) => { x = em(ev.clientX); ir(x) }
+    let quadro = 0 // um ir por quadro de tela: o Editor inteiro redesenha a cada um
+    const mover = (ev: PointerEvent) => { x = em(ev.clientX); if (!quadro) quadro = requestAnimationFrame(() => { quadro = 0; ir(x) }) }
     const soltar = () => {
-      removeEventListener('pointermove', mover); removeEventListener('pointerup', soltar)
+      cancelAnimationFrame(quadro); ir(x)
+      pista.removeEventListener('pointermove', mover); pista.removeEventListener('pointerup', soltar); pista.removeEventListener('pointercancel', soltar)
       if (etapa === 'inserts' && comGaveta) setBalao(x)
     }
-    addEventListener('pointermove', mover); addEventListener('pointerup', soltar)
+    pista.addEventListener('pointermove', mover); pista.addEventListener('pointerup', soltar); pista.addEventListener('pointercancel', soltar)
   }
   /** O + da linha do tempo: um comentário preso naquele instante, na gaveta aberta. */
   const comentarEm = (x: number) => {
