@@ -1521,8 +1521,8 @@ export default function Editor({ slug, ativo = true }: { slug?: string | null; a
         <div className="linha-ctl">
           <span className="lc-titulo">Insert</span>
           {deslizar(`izoom-${atual.n}`, 'Zoom', { min: 0.6, max: 2.5, passo: 0.01, de: numero(aj.zoom) ?? 1, gravar: (v) => cmd(['cena', atual.n, 'ajuste', 'zoom', v.toFixed(3)]), vivo: (v) => ({ n: atual.n, ajustes: { zoom: v } }), mostrar: (v) => `${Math.round(v * 100)}%` })}
-          {deslizar(`ix-${atual.n}`, '↔', { min: -40, max: 40, passo: 0.5, de: numero(aj.x) ?? 0, gravar: (v) => cmd(['cena', atual.n, 'ajuste', 'x', v.toFixed(1)]), vivo: (v) => ({ n: atual.n, ajustes: { x: v } }), mostrar: (v) => `${v > 0 ? '+' : ''}${Math.round(v)}%` })}
-          {deslizar(`iy-${atual.n}`, '↕', { min: -40, max: 40, passo: 0.5, de: numero(aj.y) ?? 0, gravar: (v) => cmd(['cena', atual.n, 'ajuste', 'y', v.toFixed(1)]), vivo: (v) => ({ n: atual.n, ajustes: { y: v } }), mostrar: (v) => `${v > 0 ? '+' : ''}${Math.round(v)}%` })}
+          {deslizar(`ix-${atual.n}`, 'Horizontal', { min: -40, max: 40, passo: 0.5, de: numero(aj.x) ?? 0, gravar: (v) => cmd(['cena', atual.n, 'ajuste', 'x', v.toFixed(1)]), vivo: (v) => ({ n: atual.n, ajustes: { x: v } }), mostrar: (v) => `${v > 0 ? '+' : ''}${Math.round(v)}%` })}
+          {deslizar(`iy-${atual.n}`, 'Vertical', { min: -40, max: 40, passo: 0.5, de: numero(aj.y) ?? 0, gravar: (v) => cmd(['cena', atual.n, 'ajuste', 'y', v.toFixed(1)]), vivo: (v) => ({ n: atual.n, ajustes: { y: v } }), mostrar: (v) => `${v > 0 ? '+' : ''}${Math.round(v)}%` })}
           <button className={`zerar${mexido ? '' : ' oculto'}`} disabled={travado || !mexido} title="Voltar ao do preset" onClick={async () => { for (const k of ['zoom', 'x', 'y']) if (aj[k] != null) await pj.comando(['cena', atual.n, 'ajuste', k, '-']) }}><Icone nome="desfazer" /></button>
         </div>
       )
