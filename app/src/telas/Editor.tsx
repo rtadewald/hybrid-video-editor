@@ -796,10 +796,17 @@ export default function Editor({ slug, ativo = true }: { slug?: string | null; a
     const em = (cx: number) => Math.max(0, Math.min(duracao, ((cx - r.left) / r.width) * duracao))
     let x = em(e.clientX)
     ir(x)
-    let quadro = 0 // um ir por quadro de tela: o Editor inteiro redesenha a cada um
-    const mover = (ev: PointerEvent) => { x = em(ev.clientX); if (!quadro) quadro = requestAnimationFrame(() => { quadro = 0; ir(x) }) }
+    // a agulha anda já (sem a transição, que recomeçando a cada movimento a deixava parada); o tempo, um por quadro
+    pista.classList.add('arrastando')
+    const agulha = pista.querySelector<HTMLElement>('.agulha')
+    let quadro = 0
+    const mover = (ev: PointerEvent) => {
+      x = em(ev.clientX)
+      if (agulha) agulha.style.left = `${(x / (duracao || 1)) * 100}%`
+      if (!quadro) quadro = requestAnimationFrame(() => { quadro = 0; ir(x) })
+    }
     const soltar = () => {
-      cancelAnimationFrame(quadro); ir(x)
+      cancelAnimationFrame(quadro); ir(x); pista.classList.remove('arrastando')
       pista.removeEventListener('pointermove', mover); pista.removeEventListener('pointerup', soltar); pista.removeEventListener('pointercancel', soltar)
       if (etapa === 'inserts' && comGaveta) setBalao(x)
     }
