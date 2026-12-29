@@ -10,7 +10,7 @@ import { ModalEstilos, PADRAO, estiloDe, useEstilos, type Estilo } from './Estil
 // Calibragem (spec §5): os vídeos que ensinam a editar, numa página só (28/12; antes, os de fora ficavam em Referências).
 // Os projetos editados no app levam código REF; os enviados aqui, VID.
 // As duas coleções seguem em pastas e códigos separados; a página junta. Os filtros são os
-// favoritos e a categoria (o estilo de edição: Facecam, Rourke Heath, Ads); os vídeos, cartões com a capa 9:16 (como os projetos). O clique abre o vídeo num modal: o vídeo à esquerda, o trecho sob
+// favoritos, os ativos ou os arquivados (que não ensinam mais) e a categoria (o estilo de edição: Facecam, Rourke Heath, Ads); os vídeos, cartões com a capa 9:16 (como os projetos). O clique abre o vídeo num modal: o vídeo à esquerda, o trecho sob
 // a agulha decomposto no meio (a fala, o que inserir, o insert usado, a disposição, as mídias, o preset), a direção em
 // texto corrido à direita (o roteiro.md, com o trecho atual marcado) e, embaixo, a linha do tempo com as cenas na cor
 // da disposição, os elementos e a fala. Só leitura: o exemplo é o que foi aprovado. Cada exemplo tem o seu código
@@ -26,7 +26,7 @@ type Transicao = { codigo: string; motivo: string | null }
 type Motivo = { id: string; nome: string }
 type Elemento = { ini: number; fim: number; texto: string }
 export type Exemplo = {
-  id: string; codigo?: string; nome: string; categoria?: string; estilo?: string; favorito?: boolean; formato?: string; origem?: string; duracao?: number; miniatura?: string
+  id: string; codigo?: string; nome: string; categoria?: string; estilo?: string; favorito?: boolean; arquivado?: boolean; formato?: string; origem?: string; duracao?: number; miniatura?: string
   video?: string; palavras?: string; roteiro?: string | null; cenas: CenaEx[]; elementos?: Elemento[]
   analise?: { estado: 'na_fila' | 'analisando' | 'pronto' | 'erro'; passo?: string | null; feitos?: number; total?: number; erro?: string | null }
 }
@@ -76,8 +76,9 @@ export default function Calibragem() {
   const [escolhido, setEstilo] = useState(() => localStorage.getItem('calibragem.estilo') ?? PADRAO)
   useEffect(() => { localStorage.setItem('calibragem.estilo', escolhido) }, [escolhido])
   const estilo = estilos.some((x) => x.id === escolhido) ? escolhido : PADRAO
-  const [soFav, setSoFav] = useState(() => localStorage.getItem('calibragem.favoritos') === '1')
-  useEffect(() => { localStorage.setItem('calibragem.favoritos', soFav ? '1' : '0') }, [soFav])
+  const [mostrar, setMostrar] = useState(() => localStorage.getItem('calibragem.mostrar') ?? 'ativos')
+  useEffect(() => { localStorage.setItem('calibragem.mostrar', mostrar) }, [mostrar])
+  const passa = (e: Exemplo, m = mostrar) => (m === 'arquivados' ? !!e.arquivado : !e.arquivado && (m !== 'favoritos' || !!e.favorito))
   const [gerir, setGerir] = useState(false)
   const nomeEstilo = (id: string) => estilos.find((x) => x.id === id)?.nome ?? id
   const [busca, setBusca] = useState('')
@@ -90,7 +91,7 @@ export default function Calibragem() {
     location.hash = id ? `calibragem/${encodeURIComponent(id)}` : 'calibragem'
   }
   const doEstilo = exemplos.filter((e) => estiloDe(e) === estilo)
-  const itens = doEstilo.filter((e) => !soFav || e.favorito)
+  const itens = doEstilo.filter((e) => passa(e))
     .filter((e) => casa(busca, e.nome, e.codigo, e.categoria, ...e.cenas.map((c) => c.fala)))
   const sel = exemplos.find((e) => e.id === aberto)
   // o menu do botão direito (como o dos Projetos): abrir, renomear, trocar a categoria, Finder, código, lixeira
@@ -104,7 +105,7 @@ export default function Calibragem() {
   }
   const mudar = (e: Exemplo, campos: Partial<Exemplo>) => pedir(e.id, { method: 'PATCH', body: JSON.stringify(campos) })
   // na tela na hora; o recarregar do pedir confirma (ou desfaz, se o servidor recusar)
-  const favoritar = (e: Exemplo, p: { favorito: boolean }) => { setNovos(exemplos.map((x) => (x.id === e.id ? { ...x, ...p } : x))); mudar(e, p) }
+  const marcar = (e: Exemplo, p: { favorito?: boolean; arquivado?: boolean }) => { setNovos(exemplos.map((x) => (x.id === e.id ? { ...x, ...p } : x))); mudar(e, p) }
   const itensMenu = (e: Exemplo): [string, () => void, string?][] => {
     const pronto = !e.analise || e.analise.estado === 'pronto'
     const rota = `#calibragem/${encodeURIComponent(e.id)}`
@@ -114,6 +115,7 @@ export default function Calibragem() {
       ...estilos.filter((x) => x.id !== estiloDe(e)).map((x): [string, () => void, string] => [`Mover para ${x.nome}`, () => mudar(e, { estilo: x.id }), 'sub']),
       ...(pronto ? [['Decupar de novo', () => { if (confirm(`Decupar "${e.nome}" de novo, com as cenas de ${nomeEstilo(estiloDe(e))}?\n\nAs cenas são refeitas pelo Gemini (gasta crédito do OpenRouter): as correções, as estrelas e as aprovações deste vídeo saem.`)) pedir(`${e.id}/tentar`, { method: 'POST' }) }] as [string, () => void]] : []),
       ...(e.analise?.estado === 'erro' ? [['Tentar decupar de novo', () => pedir(`${e.id}/tentar`, { method: 'POST' })] as [string, () => void]] : []),
+      ...(pronto ? [[e.arquivado ? 'Desarquivar' : 'Arquivar', () => marcar(e, { arquivado: !e.arquivado })] as [string, () => void]] : []),
       ...(e.codigo ? [['Copiar o código', () => navigator.clipboard?.writeText(e.codigo!)] as [string, () => void]] : []),
       ['Abrir no Finder', () => pedir(`${e.id}/finder`, { method: 'POST' })],
       ['Apagar (lixeira)', () => { if (confirm(`Mandar "${e.nome}" para a lixeira? (dá para restaurar na página Lixeira)`)) pedir(e.id, { method: 'DELETE' }) }, 'perigo'],
@@ -121,10 +123,10 @@ export default function Calibragem() {
   }
 
   const filtros = (<>
-    <Grupo titulo="Mostrar" valor={soFav ? 'favoritos' : 'todos'} onValor={(v) => setSoFav(v === 'favoritos')}
-      opcoes={[['todos', 'Todos', doEstilo.length], ['favoritos', '★ Favoritos', doEstilo.filter((e) => e.favorito).length]]} />
+    <Grupo titulo="Mostrar" valor={mostrar} onValor={setMostrar}
+      opcoes={[['favoritos', '★ Favoritos'], ['ativos', 'Ativos'], ['arquivados', 'Arquivados']].map(([v, r]): [string, string, number] => [v, r, doEstilo.filter((e) => passa(e, v)).length])} />
     <Grupo titulo="Categoria" valor={estilo} onValor={setEstilo}
-      opcoes={estilos.map((x): [string, string, number] => [x.id, x.nome, exemplos.filter((e) => estiloDe(e) === x.id && (!soFav || e.favorito)).length])} />
+      opcoes={estilos.map((x): [string, string, number] => [x.id, x.nome, exemplos.filter((e) => estiloDe(e) === x.id && passa(e)).length])} />
   </>)
   return (
     <Biblioteca titulo="Calibragem" filtros={filtros} busca={busca} onBusca={setBusca}
@@ -145,7 +147,7 @@ export default function Calibragem() {
                   {e.miniatura && <img src={e.miniatura} alt="" loading="lazy" />}
                   {pronto && e.video && <TocarNaCapa src={e.video} ativo={tocando === e.id} onAtivo={(v) => setTocando(v ? e.id : null)} />}
                   <span className="tag categoria">{nomeEstilo(estiloDe(e))}</span>
-                  {pronto && <Estrela m={e} onMudar={(p) => favoritar(e, p)} />}
+                  {pronto && <Estrela m={e} onMudar={(p) => marcar(e, p)} />}
                   {e.duracao && !decupando(e) && a?.estado !== 'erro' ? <span className="duracao">{tempo(e.duracao)}</span> : null}
                   {decupando(e) && <span className="decupando"><i style={{ width: `${a?.total ? Math.round(((a.feitos ?? 0) / a.total) * 100) : 8}%` }} />
                     <small>{PASSOS[a?.passo ?? ''] ?? 'Na fila'}{a?.total ? ` ${a.feitos}/${a.total}` : '…'}</small></span>}
@@ -159,14 +161,14 @@ export default function Calibragem() {
           })}
         </div>
       )}
-      {sel && createPortal(<ModalExemplo key={sel.id} ex={sel} estilos={estilos} onFechar={() => abrir(null)} onMudou={recarregar} onFavoritar={(p) => favoritar(sel, p)} />, document.body)}
+      {sel && createPortal(<ModalExemplo key={sel.id} ex={sel} estilos={estilos} onFechar={() => abrir(null)} onMudou={recarregar} onFavoritar={(p) => marcar(sel, p)} />, document.body)}
       {menu && createPortal(<div className="menu-midia-fundo" onClick={() => setMenu(null)} onContextMenu={(ev) => { ev.preventDefault(); setMenu(null) }}>
         <div className="menu-midia menu-projeto" style={{ left: menu.x, top: menu.y }}>
           <small className="mp-nome">{menu.e.nome}</small>
           {itensMenu(menu.e).map(([rot, f, tipo]) => <button key={rot} className={tipo} onClick={(ev) => { ev.stopPropagation(); setMenu(null); f() }}>{rot}</button>)}
         </div>
       </div>, document.body)}
-      {gerir && <ModalEstilos estilos={estilos} inicial={estilo} conta={(id) => exemplos.filter((e) => estiloDe(e) === id).length} onMudou={setEstilos} onFechar={() => setGerir(false)} />}
+      {gerir && <ModalEstilos estilos={estilos} inicial={estilo} conta={(id) => exemplos.filter((e) => estiloDe(e) === id && !e.arquivado).length} onMudou={setEstilos} onFechar={() => setGerir(false)} />}
       {enviar && <ModalEnviar arquivo={enviar} estilos={estilos} estilo={estilo} onFechar={() => setEnviar(null)} onEnviado={() => { setEnviar(null); [1500, 4000, 8000].forEach((ms) => setTimeout(recarregar, ms)) }} />}
     </Biblioteca>
   )

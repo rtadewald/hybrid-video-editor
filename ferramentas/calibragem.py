@@ -231,7 +231,7 @@ def transicoes_md(categoria: str | None = None, estilo: str = ESTILO_PADRAO) -> 
         for pasta, (_, tipo) in COLECOES.items():
             for f in sorted((BIBLIOTECA / pasta).glob('*.json')):
                 e = ler_json(f, {}) or {}
-                if (e.get('categoria') or 'Reels') != cat or estilo_de(e) != estilo or not e.get('cenas'):
+                if (e.get('categoria') or 'Reels') != cat or estilo_de(e) != estilo or not e.get('cenas') or e.get('arquivado'):
                     continue
                 videos += 1
                 ref = cod_de.get((tipo, f.stem))
@@ -677,7 +677,7 @@ def descrever(id: str) -> int:
 
 def _videos(estilo: str) -> list[tuple[str, dict]]:
     return [(f.stem, e) for col in COLECOES for f in sorted((BIBLIOTECA / col).glob('*.json'))
-            if estilo_de(e := ler_json(f, {}) or {}) == estilo and e.get('cenas')]
+            if estilo_de(e := ler_json(f, {}) or {}) == estilo and e.get('cenas') and not e.get('arquivado')]  # um arquivado não ensina mais
 
 
 def ficha(id: str, categoria: str | None = None) -> str:
@@ -711,7 +711,7 @@ def favoritas(tipo: str | None = None, categoria: str | None = None, estilo: str
     for col in COLECOES:
         for f in sorted((BIBLIOTECA / col).glob('*.json')):
             e = ler_json(f)
-            if estilo_de(e) != estilo:
+            if estilo_de(e) != estilo or e.get('arquivado'):
                 continue
             for c in e.get('cenas') or []:
                 if c.get('mostra') in grupos and (c.get('favorito') or c.get('estado') == 'aprovado') and categoria in (None, e.get('categoria')):

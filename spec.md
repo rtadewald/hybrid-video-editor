@@ -173,9 +173,10 @@ motion). Onde a mídia é óbvia (uma gravação do criador, o vídeo oficial), 
   cadastrada (serve à Calibragem) e aparece como "Falta no editor". O projeto também leva o `estilo`: a skill pergunta antes de
   editar um vídeo novo, sugerindo facecam, e lê só a ficha (`calibragem.py estilo`), os exemplos e as favoritas dele. Um
   anúncio é do estilo **Ads** (as cenas do facecam); Reels e VSLs, facecam, salvo escolha. Um estilo sem vídeos não se edita com os exemplos de outro.
-- ✅ **Navegar na Calibragem** (29/12): dois filtros no topo: **Mostrar** (Todos · ★ Favoritos) e **Categoria**, uma por vez
+- ✅ **Navegar na Calibragem** (29/12): dois filtros no topo: **Mostrar** (★ Favoritos · Ativos · Arquivados) e **Categoria**, uma por vez
   (Facecam · Rourke Heath · Ads; na tela, o estilo se chama categoria). As VSLs ficam em Facecam. A origem (projeto ou externo)
-  e o Reels/Ad/VSL saíram da tela; o segundo segue nos dados (`categoria`), para a direção não misturar os ritmos. O vídeo abre num **modal** por cima da lista (fecha no clique fora ou no Esc; no meio de uma edição, os dois só saem
+  e o Reels/Ad/VSL saíram da tela; o segundo segue nos dados (`categoria`), para a direção não misturar os ritmos. Um vídeo
+  **arquivado** (botão direito) não ensina mais: some das Referências e do que o agente lê. O vídeo abre num **modal** por cima da lista (fecha no clique fora ou no Esc; no meio de uma edição, os dois só saem
   dela) e não fica mais aberto na lateral, como um projeto. Cada cartão tem a estrela no canto; a ficha do estilo lista os
   favoritos primeiro.
 - **Referências** (29/12, como no 18): a página com cada cena com insert dos vídeos da Calibragem, sozinha, separada pelo que

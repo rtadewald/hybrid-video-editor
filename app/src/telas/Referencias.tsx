@@ -7,7 +7,7 @@ import { DISP, MOSTRA, lerExemplos, type CenaEx, type Exemplo } from './Calibrag
 
 // Referências (como no 18): cada cena com insert dos vídeos da Calibragem, sozinha, separada pelo que ela mostra (o Claude,
 // um app, um site…). O criador favorita e aprova; antes de escolher os inserts de um vídeo novo, o agente assiste às
-// favoritas do tipo (`calibragem.py favoritas` e `ver`). Full ator não entra: não há insert.
+// favoritas do tipo (`calibragem.py favoritas` e `ver`). Full ator não entra: não há insert; nem as cenas de um vídeo arquivado.
 type Cena = CenaEx & { chave: string; codigo: string; ex: Exemplo }
 type Estado = 'favoritas' | 'aprovadas' | 'tudo'
 const ESTADOS: [Estado, string][] = [['favoritas', '★ Favoritas'], ['aprovadas', 'Aprovadas'], ['tudo', 'Tudo']]
@@ -28,7 +28,7 @@ export default function Referencias() {
   const [aberta, setAberta] = useState<string | null>(null)
   useEffect(() => { for (const [k, v] of Object.entries({ estado, mostra, estilo })) localStorage.setItem(`referencias.${k}`, v) }, [estado, mostra, estilo])
   const videos = useMemo(() => relido ?? [...(api.dados ?? []), ...(fora.dados ?? [])], [relido, api.dados, fora.dados])
-  const todas = useMemo(() => videos.flatMap((ex) => ex.cenas.filter((c) => c.disposicao !== 'full-ator' && c.fim != null).map((c): Cena => {
+  const todas = useMemo(() => videos.filter((ex) => !ex.arquivado).flatMap((ex) => ex.cenas.filter((c) => c.disposicao !== 'full-ator' && c.fim != null).map((c): Cena => {
     const chave = `${ex.id}/${c.n}`
     return { ...c, ...mudados[chave], chave, codigo: `${ex.codigo}·p${c.n}`, ex }
   })), [videos, mudados])

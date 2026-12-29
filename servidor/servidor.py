@@ -889,10 +889,7 @@ def editar_cena_exemplo(id: str, n: str, corpo: dict) -> dict:
     gravar_json(arq, e)
     if set(corpo) <= {'favorito', 'estado'}:  # a estrela da página Referências não muda o roteiro.md
         return {'ok': True}
-    import importlib.util
-    spec = importlib.util.spec_from_file_location('calibragem_ferramenta', CALIBRAGEM)
-    mod = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(mod)
+    mod = _calibragem_ferramenta()
     mod.roteiro(id)
     if 'transicao' in corpo:
         mod.transicoes_md(e.get('categoria') or 'Reels', biblioteca.estilo_de(e))
@@ -912,8 +909,17 @@ def tentar_decupar(id: str) -> dict:
     return {'ok': True}
 
 
+def _calibragem_ferramenta():
+    import importlib.util
+    spec = importlib.util.spec_from_file_location('calibragem_ferramenta', CALIBRAGEM)
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
 def mudar_exemplo(id: str, corpo: dict) -> dict:
-    """O menu do botão direito na Calibragem e nas Referências: o nome, a categoria, o estilo e a estrela."""
+    """O menu do botão direito na Calibragem e nas Referências: o nome, a categoria, o estilo, a estrela e o arquivar (o
+    arquivado não ensina mais: sai das Referências, da ficha e das transições do agente)."""
     arq = _arq_exemplo(id)
     if not arq:
         raise Erro('Exemplo não encontrado', 404)
@@ -933,11 +939,14 @@ def mudar_exemplo(id: str, corpo: dict) -> dict:
             e['categoria'] = 'Ad'
         elif e.get('categoria') == 'Ad':
             e['categoria'] = 'Reels'
-    if 'favorito' in corpo:
-        e.pop('favorito', None)
-        if corpo['favorito']:
-            e['favorito'] = True
+    for k in ('favorito', 'arquivado'):
+        if k in corpo:
+            e.pop(k, None)
+            if corpo[k]:
+                e[k] = True
     gravar_json(arq, e)
+    if 'arquivado' in corpo:
+        _calibragem_ferramenta().transicoes_md(e.get('categoria') or 'Reels', biblioteca.estilo_de(e))
     return {'ok': True}
 
 

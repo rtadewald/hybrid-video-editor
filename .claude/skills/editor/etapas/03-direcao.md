@@ -45,7 +45,7 @@ estilo, cat, termos = sys.argv[1], sys.argv[2], [t.lower() for t in sys.argv[3:]
 ref = {v['id']: k for k, v in json.load(open('biblioteca/codigos.json')).items() if v['tipo'] in ('exemplo', 'referencia')}
 for f in sorted(glob.glob('biblioteca/exemplos/*.json')) + sorted(glob.glob('biblioteca/referencias/*.json')):
     e, i = json.load(open(f)), f.rsplit('/', 1)[1][:-5]
-    if (e.get('estilo') or ('ads' if e.get('categoria') == 'Ad' else 'facecam')) != estilo or e.get('categoria') != cat or (e.get('analise') or {}).get('estado', 'pronto') != 'pronto':
+    if (e.get('estilo') or ('ads' if e.get('categoria') == 'Ad' else 'facecam')) != estilo or e.get('categoria') != cat or (e.get('analise') or {}).get('estado', 'pronto') != 'pronto' or e.get('arquivado'):
         continue
     print(f"\n## {ref.get(i)} · {e['nome']}")
     for c in e['cenas']:
