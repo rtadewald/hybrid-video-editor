@@ -158,11 +158,13 @@ motion). Onde a mídia é óbvia (uma gravação do criador, o vídeo oficial), 
   cena, um check desliga a legenda só nela (`cena N legenda nao|sim`).
 - ✅ **Uma Calibragem só** (28/12): a página Referências acabou; os projetos do app (REF) e os vídeos externos (VID)
   ficam juntos na Calibragem, com um chip de origem em cada um e um filtro. Os dois ensinam; se discordam, vale o projeto.
-- ⏳ **A edição de cada cena** (28/12): `calibragem.py edicao` pergunta ao modelo como a cena foi montada e grava **um
-  parágrafo** (`edicao`), não campos: os campos separados o faziam preencher o que não existe (o criador trocou no mesmo
-  dia). Ele recebe a cena em vídeo com áudio e duas tiras de quadros (a entrada, de perto, e a cena inteira); o parágrafo
-  substitui "o que aparece", a entrada, o destaque e os sons. Só no grill-me (VID-02), sem correção à mão, à espera da
-  aprovação; depois entra no `decupar` e os outros vídeos são recalibrados. O `ritmo` fica só no roteiro.md.
+- ⏳ **O insert de cada cena, explicado para refazer** (28/12): `calibragem.py edicao` grava em `insert` **um parágrafo** só
+  sobre o insert (o que é, de que site ou app veio, o que acontece e em que palavra, como se liga à fala, como recriar), e ao
+  lado só `entrada` (como a mídia entra) e `sons`. Nada sobre o ator; **Full ator fica sem texto**. Nas divididas, o modelo só
+  vê a parte de cima. O zoom é **medido em código** (`_medida`: quanto o conteúdo cresceu) e vai pronto no pedido. Antes foram
+  testados campos separados (preenchia o que não existe) e um parágrafo da cena toda (gastava com o ator). Só no grill-me
+  (VID-02), sem correção à mão, à espera da aprovação; depois entra no `decupar` e os outros vídeos são recalibrados. O
+  `ritmo` fica só no roteiro.md.
 - ✅ **Botão direito na Calibragem e nas Referências** (27/12): o mesmo menu dos Projetos nos cartões — abrir (ou em
   outra aba), renomear, mover para outra categoria, tentar decupar de novo (quando deu erro), copiar o código, abrir no
   Finder e mandar para a lixeira (o JSON e a pasta de mídia juntos; a página Lixeira restaura os dois).

@@ -18,7 +18,6 @@ type CenaEx = {
   n: number; fala?: string; disposicao?: string; tipo?: string | null; aparece?: string; insert?: string; midias?: string[]
   motion?: string; preset?: string | null; ini?: number; fim?: number; duracao?: number; quadro?: string; texto_na_tela?: string[]
   zoom_ator?: string; camera?: string; usado?: { codigo: string; nome: string }[]; destaque?: string; entrada?: string; sons?: string[] | string
-  edicao?: string  // um parágrafo: como a cena foi editada (ferramentas/calibragem.py edicao)
   transicao?: Transicao  // a transição especial que entra nesta cena (a aba Transições); sem ela, corte seco
 }
 type Transicao = { codigo: string; motivo: string | null }
@@ -51,10 +50,8 @@ const DISP: Record<string, string> = {
 function extras(c: CenaEx, ref?: string): [string, string][] {
   const out: [string, string][] = []
   if (c.usado?.length) out.push([c.motion && !c.midias?.length ? 'Motion usado' : 'Mídia usada', c.usado.map((x) => (x.nome ? `${x.nome} (${x.codigo})` : x.codigo)).join(', ')])
-  else if (c.insert && c.disposicao !== 'full-ator') out.push(['O que aparece', c.insert])
   if (c.preset) out.push(['Preset', c.preset])
-  if (c.edicao) return ref ? [...out.filter(([k]) => k !== 'O que aparece'), ['Ref', ref]] : out  // o parágrafo já conta o resto
-  if (c.entrada) out.push(['Transição de entrada', c.entrada])
+  if (c.entrada) out.push(['Entrada', c.entrada])
   if (c.destaque) out.push(['Destaque', c.destaque])
   const sons = Array.isArray(c.sons) ? c.sons.join(', ') : c.sons
   if (sons) out.push(['Som', sons])
@@ -313,7 +310,7 @@ function ModalExemplo({ ex, onFechar, pagina, onMudou }: { ex: Exemplo; onFechar
           {atual && (
             <section className="ex-trecho">
               <header>
-                <h3>{atual.edicao ? 'Edição' : 'Enriquecimento'}</h3>
+                <h3>{atual.disposicao === 'full-ator' ? 'Full ator' : 'O insert'}</h3>
                 <span className="quando">Trecho {atual.n}</span>
                 {!(editando?.n === atual.n && editando.parte === 'enriquecimento') &&
                   <button className="btn-claro editar" onClick={() => { video.current?.pause(); setEditando({ n: atual.n, parte: 'enriquecimento' }) }}>Editar</button>}
@@ -321,15 +318,15 @@ function ModalExemplo({ ex, onFechar, pagina, onMudou }: { ex: Exemplo; onFechar
               {editando?.n === atual.n && editando.parte === 'enriquecimento' ? (
                 <EditarEnriquecimento c={atual} erro={erroEd} onSalvar={(campos) => salvar(atual.n, campos)} onCancelar={() => { setEditando(null); setErroEd('') }} />
               ) : <>
-              {atual.edicao && <p className="ex-edicao">{atual.edicao}</p>}
+              {atual.insert && atual.disposicao !== 'full-ator' && <p className="ex-edicao">{atual.insert}</p>}
+              {extras(atual).length
+                ? <dl className="ex-campos">{extras(atual, codCena(atual)).filter(([k]) => !(['Mídia usada', 'Motion usado', 'Preset'] as string[]).includes(k)).map(([k, v]) => <Fragment key={k}><dt>{k}</dt><dd>{k === 'Ref' ? <Cod c={v} nome={`trecho ${atual.n} de ${ex.nome}`} /> : v}</dd></Fragment>)}</dl>
+                : <p className="ex-vazio">Só ele na câmera: nada entrou na tela.</p>}
               {!!atual.usado?.length && <div className="ex-usados">{atual.usado.map((u) => { const m = midia.get(u.codigo); return (
                 <figure key={u.codigo} className={(m?.proporcao ?? 16 / 9) < 1 ? 'em-pe' : ''} style={{ ['--prop' as string]: m?.proporcao ?? 16 / 9 }}><Previa className="ex-midia" imagem={m?.imagem} video={m?.video} />
                   <figcaption>{m?.nome ?? u.nome ?? u.codigo} <Cod c={u.codigo} nome={m?.nome ?? u.nome} /></figcaption></figure>) })}</div>}
               {atual.preset && <div className="ex-preset"><CartaoPreset p={presets?.find((p) => p.codigo === atual.preset)} codigo={atual.preset}
                 ator={atual.disposicao === 'dividida-50-50' ? 0.5 : atual.disposicao === 'dividida-70-30' ? 0.3 : 0} /></div>}
-              {extras(atual).length
-                ? <dl className="ex-campos">{extras(atual, codCena(atual)).filter(([k]) => !(['Mídia usada', 'Motion usado', 'Preset'] as string[]).includes(k)).map(([k, v]) => <Fragment key={k}><dt>{k}</dt><dd>{k === 'Ref' ? <Cod c={v} nome={`trecho ${atual.n} de ${ex.nome}`} /> : v}</dd></Fragment>)}</dl>
-                : <p className="ex-vazio">Só ele na câmera: nada entrou na tela.</p>}
               </>}
             </section>
           )}
@@ -551,7 +548,7 @@ function EditarEnriquecimento({ c, erro, onSalvar, onCancelar }: { c: CenaEx; er
   })
   const campo = (k: keyof typeof v, rotulo: string, longo?: boolean, dica?: string) => (
     <label className="ed-campo"><span>{rotulo}</span>
-      {longo ? <textarea className="campo" rows={3} value={v[k]} placeholder={dica} onChange={(e) => setV({ ...v, [k]: e.target.value })} />
+      {longo ? <textarea className="campo" rows={k === 'insert' ? 14 : 3} value={v[k]} placeholder={dica} onChange={(e) => setV({ ...v, [k]: e.target.value })} />
         : <input className="campo" value={v[k]} placeholder={dica} onChange={(e) => setV({ ...v, [k]: e.target.value })} />}
     </label>
   )
@@ -567,12 +564,12 @@ function EditarEnriquecimento({ c, erro, onSalvar, onCancelar }: { c: CenaEx; er
   return (
     <div className="ed-enriquecimento" ref={ref}>
       {campo('midia', 'Mídia usada', false, 'BAN-733, MOT-01…')}
-      {campo('insert', 'O que aparece', true)}
+      {campo('insert', 'O insert', true)}
       {campo('preset', 'Preset', false, 'PRE-11')}
-      {campo('entrada', 'Transição de entrada')}
-      {campo('destaque', 'Destaque')}
+      {campo('entrada', 'Entrada')}
+      {c.destaque && campo('destaque', 'Destaque')}
       {campo('sons', 'Som')}
-      {campo('texto', 'Texto na tela (um por linha)', true)}
+      {!!c.texto_na_tela?.length && campo('texto', 'Texto na tela (um por linha)', true)}
       {erro && <p className="ed-erro">{erro}</p>}
       <div className="ed-botoes"><button className="btn-claro" onClick={onCancelar}>Cancelar</button>
         <button className="btn-preto" onClick={mandar}>Salvar</button></div>

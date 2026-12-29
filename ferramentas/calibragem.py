@@ -12,7 +12,7 @@
     uv run ferramentas/calibragem.py decupar <vídeo> [--nome N] [--categoria Reels|Ad|VSL] [--referencia]   um vídeo vira exemplo (ou referência)
     uv run ferramentas/calibragem.py decupar --id <id>             retoma (o app dispara assim; o feito é reaproveitado)
     uv run ferramentas/calibragem.py inserir <id>|todos [--forcar]   reescreve o "o que inserir" de cada cena (o modelo do .env)
-    uv run ferramentas/calibragem.py edicao <id> [N …]              um parágrafo por cena (`edicao`): como foi editada
+    uv run ferramentas/calibragem.py edicao <id> [N …]              o insert de cada cena explicado para refazer
     uv run ferramentas/calibragem.py roteiro <id>|todos              grava o `usado` (nome + código) e o roteiro.md
     uv run ferramentas/calibragem.py transicoes                      grava exemplos/transicoes-<categoria>.md (Reels, Ad, VSL)
 
@@ -41,7 +41,7 @@ import urllib.request
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from motor.base import BIBLIOTECA, TRAVA_CODIGOS, env, ffmpeg, gravar_json, inspecionar, ler_json, trava  # noqa: E402
+from motor.base import BIBLIOTECA, env, ffmpeg, gravar_json, inspecionar, ler_json  # noqa: E402
 from motor.biblioteca import codigos, motivos  # noqa: E402
 from motor.projeto import catalogo  # noqa: E402
 from motor.transcricao import extrair_audio, transcrever  # noqa: E402
@@ -167,9 +167,6 @@ def bloco(c: dict, ref: str | None, nomes: dict[str, str]) -> str:
     """Uma cena no formato do criador (o modo Completo)."""
     disp = nomes.get(c.get('disposicao'), c.get('disposicao') or '?')
     linhas = [f"{disp}: {c['aparece']}" if c.get('aparece') else disp]
-    if c.get('edicao'):  # o parágrafo já conta o que aparece, a entrada, o destaque e os sons
-        linhas.append(f"Como foi editado: {c['edicao']}")
-        c = {k: v for k, v in c.items() if k not in ('insert', 'entrada', 'destaque', 'sons', 'texto_na_tela')}
     if c.get('usado'):
         rot = 'Motion usado' if c.get('motion') and not c.get('midias') else 'Mídia usada'
         linhas.append(f"{rot}: " + ', '.join(f"{x['nome']} ({x['codigo']})" if x['nome'] else x['codigo'] for x in c['usado']))
@@ -345,6 +342,7 @@ def novo_exemplo(video: Path, nome: str, categoria: str, colecao: str = 'exemplo
         'nome': nome, 'categoria': categoria, 'formato': '9:16' if info['altura'] >= info['largura'] else '16:9',
         'origem': f'decupado · {video.name}', 'aprovado': None, 'duracao': round(info['duracao'], 3),
         'analise': {'estado': 'na_fila', 'passo': None, 'feitos': 0, 'total': 0, 'erro': None, 'pid': os.getpid()}, 'elementos': [], 'cenas': []})
+    from motor.base import TRAVA_CODIGOS, trava  # aqui dentro: o servidor importa este arquivo com o `motor` que já tinha na memória
     with trava(TRAVA_CODIGOS):
         cods = ler_json(BIBLIOTECA / 'codigos.json', {}) or {}
         n = max([int(c.split('-')[1]) for c in cods if re.fullmatch(prefixo + r'-\d+', c)] or [0]) + 1
@@ -369,14 +367,14 @@ def _bloco_imagem(arq: Path) -> dict:
     return {'type': 'image_url', 'image_url': {'url': 'data:image/jpeg;base64,' + base64.b64encode(arq.read_bytes()).decode()}}
 
 
-def _quadro(video: Path, t: float, destino: Path, altura: int = ALTURA_QUADRO) -> Path:
-    ffmpeg('-ss', f'{max(t, 0):.3f}', '-i', str(video), '-frames:v', '1', '-vf', f'scale=-2:{altura}', '-q:v', '4', str(destino))
+def _quadro(video: Path, t: float, destino: Path, altura: int = ALTURA_QUADRO, corte: str = '') -> Path:
+    ffmpeg('-ss', f'{max(t, 0):.3f}', '-i', str(video), '-frames:v', '1', '-vf', f'{corte}scale=-2:{altura}', '-q:v', '4', str(destino))
     return destino
 
 
-def _tira(video: Path, tempos: list[float], base: Path) -> Path:
+def _tira(video: Path, tempos: list[float], base: Path, corte: str = '') -> Path:
     """Os quadros lado a lado, numa imagem só: é assim que se vê um movimento rápido."""
-    qs = [_quadro(video, t, base.with_name(f'{base.name}-{k}.jpg'), 560) for k, t in enumerate(tempos)]
+    qs = [_quadro(video, t, base.with_name(f'{base.name}-{k}.jpg'), 560, corte) for k, t in enumerate(tempos)]
     destino = base.with_name(f'{base.name}.jpg')
     if len(qs) == 1:
         return qs[0]
@@ -386,8 +384,8 @@ def _tira(video: Path, tempos: list[float], base: Path) -> Path:
     return destino
 
 
-def _clipe(video: Path, a: float, b: float, destino: Path) -> Path:
-    ffmpeg('-ss', f'{a:.3f}', '-i', str(video), '-t', f'{b - a:.3f}', '-vf', 'scale=-2:640',
+def _clipe(video: Path, a: float, b: float, destino: Path, corte: str = '') -> Path:
+    ffmpeg('-ss', f'{a:.3f}', '-i', str(video), '-t', f'{b - a:.3f}', '-vf', f'{corte}scale=-2:640',
            '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '28', '-c:a', 'aac', '-b:a', '64k', str(destino))
     return destino
 
@@ -580,48 +578,93 @@ def decupar(id: str) -> None:
 
 # ---------------------------------------------------------------- a edição de cada cena (como foi montada)
 
-PROMPT_EDICAO = """Você é editor de vídeo e está contando a outro editor, que não viu o vídeo, como UMA cena foi montada, para ele
-conseguir fazer uma parecida. Você recebe a fala, a cena em vídeo com áudio e duas tiras de quadros, lidas da esquerda para a
-direita: a ENTRADA (o primeiro quadro é o fim da cena anterior; os outros são o primeiro meio segundo, bem de perto) e a CENA
-INTEIRA (do começo ao fim). O vídeo é visto devagar e perde os movimentos rápidos: para a entrada e a saída, confie nas tiras.
+PROMPT_EDICAO = """Você é editor de vídeo e explica a outro editor, que não viu o vídeo, o INSERT de uma cena: o material que aparece
+enquanto o apresentador fala. Com a sua explicação ele precisa conseguir encontrar ou recriar aquele material e montá-lo igual.
 
-Responda com UM parágrafo corrido, natural, como quem descreve em voz alta. Para escrever, pense nestas perguntas:
-- O que você vê na cena? O que acontece nela, do começo ao fim?
-- O material ocupa a tela cheia, a parte de cima com o apresentador embaixo, ou está numa caixa flutuando? Sobre que fundo
-  (diga as cores do degradê, se for um)?
-- Como ele entra e como ele sai? E a cena: entra e sai em corte seco ou com alguma transição?
-- Tem algum zoom ou movimento especial? Em quê, para onde?
-- Surge algum elemento por cima em algum momento (comentário, título, print, seta)? Como é, como entra, como sai?
-- O que chama a atenção, o que faz a cena funcionar com esta fala?
-- Que sons você ouve além da voz e da trilha (teclado, clique, pop, whoosh)? Em que momento?
-- Com o que isto parece feito: gravação de tela, print, filmagem, motion?
+Você recebe a transcrição do vídeo, a fala desta cena, a cena em vídeo com áudio e duas tiras de quadros, lidas da esquerda
+para a direita: a ENTRADA (o primeiro quadro é o fim da cena anterior; os outros são o primeiro meio segundo, bem de perto) e a
+CENA INTEIRA. O vídeo é visto devagar e perde os movimentos rápidos: para a entrada e a saída, confie nas tiras.
 
-As perguntas são um guia, não um formulário: responda só as que têm resposta nesta cena, na ordem em que as coisas acontecem.
-Não invente para preencher e não liste o que não existe; vale dizer que não há zoom ou transição quando isso ajuda a refazer a
-cena. O tamanho é o que a cena pede: uma cena simples (só o apresentador falando) cabe em uma frase; uma com muita coisa
-pode ter um parágrafo grande.
+Fale SÓ do insert. Não descreva o apresentador, os gestos dele, o cenário, a legenda, nem diga que a tela é dividida: isso já se
+sabe. Não diga "a cena" nem "corte seco"; comece pelo próprio material ("O terminal do Claude Code…").
 
-Escreva simples e concreto, no presente. Diga o que é a coisa (o terminal do Claude Code, a página do GitHub) e o que ela faz,
-ligando à palavra da fala quando algo acontece junto dela. Sem porcentagens, sem segundos, sem termos técnicos de
-animação; "um pouco menor que a largura da tela" é melhor que "82%". Não fale da legenda palavra a palavra nem dos gestos do
-apresentador.
+paragrafo: a explicação, corrida e calma, como quem conta em voz alta. Passe por estes pontos, só pelos que existirem:
+- O que é, exatamente, e de onde veio: que site, app ou programa, que página ou tela dele, o que está aberto ali (nomes,
+  títulos e comandos que dá para ler). Se você está deduzindo a origem, diga "parece".
+- O que acontece nele, passo a passo, e em que palavra da fala: o que é digitado, clicado, selecionado, rolado, o que surge.
+- Como ele se liga à fala: o que ele prova, mostra ou ilustra do que está sendo dito.
+- Como foi feito, para refazer: gravação de tela (de quem fazendo o quê), print, filmagem ou motion; como está montado (card
+  flutuando ou tela cheia, sobre que fundo); se há zoom, em quê; se são duas ou mais mídias, como uma troca pela outra.
+- Se for um motion: os elementos dele, a ordem em que aparecem, como cada um se move e como termina.
+O tamanho é o que o insert pede: um print parado cabe em duas ou três frases; uma sequência com várias coisas pode ter um
+parágrafo grande. Não encha: não diga o que NÃO acontece, não elogie, não repita a fala inteira.
 
-Antes de escrever, compare os quadros da tira um a um. Os enganos mais comuns:
-- Dizer que o card já entra parado. Veja onde está a borda de cima dele em cada quadro da ENTRADA: se muda, ele sobe, desce ou
-  cresce. Com o apresentador embaixo, o card quase sempre sobe de trás da linha que divide a tela.
-- Dizer que ele vem de um lado. Só se ele aparece cortado na borda da tela; se surge no lugar, ganhando nitidez, ele surge.
-- Dizer que há zoom quando é o texto que rola. No zoom, a moldura do card e as letras crescem; na rolagem, a moldura fica do
-  mesmo tamanho e só o conteúdo anda.
-- Dizer que tem whoosh porque algo se mexeu. Só cite um som que você ouve com clareza no áudio; se não ouve, não fale de som.
+entrada: uma frase curta sobre como a mídia entra na tela (e como sai, se não for um simples corte). Ex.: "Sobe de trás da linha
+da divisão e assenta." Vazio se ela só aparece, sem movimento.
 
-Exemplo do tom (de outro vídeo): "Uma janela do Gmail surge flutuando na parte de cima, sobre um degradê escuro que vai do
-verde ao preto, com o apresentador embaixo. Ela sobe de trás da linha que divide a tela e para. Quando ele fala «responde
-sozinho», o cursor clica em Responder e o texto vai sendo escrito, com som de teclado. A janela em si não tem zoom: o que
-prende é ver o e-mail se escrevendo. Parece uma gravação de tela dentro de um card, e a cena acaba em corte seco."
+sons: os efeitos que você OUVE com clareza no áudio, além da voz e da trilha, cada um com a palavra em que toca. Ex.:
+"teclado enquanto o comando é digitado". Lista vazia se não ouve nenhum: movimento na tela não quer dizer que há som.
+
+Escreva simples e concreto, no presente, sem porcentagens, sem segundos e sem termos técnicos de animação.
+
+Compare os quadros das tiras um a um antes de escrever. Os enganos mais comuns:
+- Dizer que o card já entra parado. Veja a borda de cima dele em cada quadro da ENTRADA: se muda, ele sobe, desce ou cresce.
+- Dizer que ele vem de um lado. Só se ele aparece cortado na borda; se surge no lugar, ganhando nitidez, ele surge.
+- Inventar ou perder um zoom. Siga a MEDIDA que vem junto, feita no computador: ela diz se o conteúdo cresceu. Olhe a tira para
+  ver qual zoom é: o card inteiro cresce, ou só o conteúdo cresce dentro da moldura parada. Se a medida diz que não cresceu,
+  não existe zoom: o que se move está rolando ou subindo.
+- Tomar a legenda por título. A legenda é a palavra branca que troca a cada instante acompanhando a fala: ignore-a.
+- Dizer que uma mídia corta para a outra quando uma empurra a outra. Procure um quadro com as duas na tela.
+
+Exemplo de paragrafo (de outro vídeo): "A caixa de entrada do Gmail, no navegador, com um e-mail de cliente aberto pedindo um
+orçamento. Em «responde sozinho», o cursor clica em Responder e o texto da resposta vai se escrevendo linha por linha, sem
+ninguém digitar: é a prova de que o agente faz o trabalho dele. Para refazer, basta gravar a tela do Gmail com o agente
+respondendo a um e-mail de teste, fechada na conversa, sem a barra do navegador, e pôr a gravação num card de cantos
+arredondados sobre um degradê escuro de verde para preto."
 """
 
-ESQUEMA_EDICAO = {'title': 'edicao', 'type': 'object', 'additionalProperties': False, 'required': ['paragrafo'],
-                  'properties': {'paragrafo': {'type': 'string'}}}
+ESQUEMA_EDICAO = {'title': 'edicao', 'type': 'object', 'additionalProperties': False, 'required': ['paragrafo', 'entrada', 'sons'],
+                  'properties': {'paragrafo': {'type': 'string'}, 'entrada': {'type': 'string'},
+                                 'sons': {'type': 'array', 'items': {'type': 'string'}}}}
+def _medida(video: Path, a: float, b: float, parte: float) -> str:
+    """O zoom, medido: quanto o conteúdo cresceu entre os quadros (pontos iguais achados nos dois). Ao olho, e ao modelo, um
+    zoom dentro do card se confunde com o texto rolando."""
+    import cv2
+    import numpy as np
+    cap, sift = cv2.VideoCapture(str(video)), cv2.SIFT_create(3000)
+
+    def pontos(t: float):
+        cap.set(cv2.CAP_PROP_POS_MSEC, t * 1000)
+        ok, img = cap.read()
+        return sift.detectAndCompute(cv2.cvtColor(img[:int(img.shape[0] * parte)], cv2.COLOR_BGR2GRAY), None) if ok else ((), None)
+
+    def passo(x, y):
+        if x[1] is None or y[1] is None or min(len(x[0]), len(y[0])) < 20:
+            return None
+        pares = [m[0] for m in cv2.BFMatcher().knnMatch(x[1], y[1], k=2) if len(m) == 2 and m[0].distance < 0.7 * m[1].distance]
+        if len(pares) < 20:
+            return None
+        m, bons = cv2.estimateAffinePartial2D(np.float32([x[0][p.queryIdx].pt for p in pares]),
+                                              np.float32([y[0][p.trainIdx].pt for p in pares]), ransacReprojThreshold=3)
+        return float(np.hypot(m[0, 0], m[1, 0])) if m is not None and bons.sum() >= 20 else None
+
+    ini = a + min(0.6, (b - a) * 0.4)
+    vistos = [pontos(ini + (b - 0.12 - ini) * k / 4) for k in range(5)]
+    cap.release()
+    passos = [p for p in map(passo, vistos, vistos[1:]) if p]
+    if not passos:
+        return 'MEDIDA: não deu para medir o zoom (a mídia muda demais).'
+    total = float(np.prod(passos))
+    if total >= 1.06:
+        return f'MEDIDA: depois da entrada, o conteúdo cresce {total:.2f}× ({"mais no começo" if passos[0] - 1 > (total - 1) / 2 else "aos poucos"}): há zoom.'
+    if total >= 1.012:
+        return 'MEDIDA: depois da entrada, o conteúdo cresce só um pouquinho, devagar: um zoom quase imperceptível.'
+    if total <= 0.95:
+        return f'MEDIDA: depois da entrada, o conteúdo encolhe ({total:.2f}×): a imagem se afasta.'
+    return 'MEDIDA: depois da entrada, o conteúdo não cresce: não há zoom.'
+
+
+SO_O_INSERT = {'dividida-50-50': 0.54, 'dividida-70-30': 0.74}  # nas divididas, o modelo só vê a parte de cima
 
 
 def ritmo(e: dict) -> str:
@@ -640,31 +683,45 @@ def ritmo(e: dict) -> str:
 
 
 def edicao(id: str, so: list[int] | None = None) -> None:
+    """O insert de cada cena explicado para refazer: `insert` (o parágrafo), `entrada` e `sons`. Full ator fica sem nada. O
+    que havia antes vai para `<id>/antes-edicao.json`; cena corrigida pelo criador só é refeita se pedida pelo número."""
     arq, pasta = colecao_de(id) / f'{id}.json', colecao_de(id) / id
     e = ler_json(arq)
+    if not (pasta / 'antes-edicao.json').exists():
+        gravar_json(pasta / 'antes-edicao.json', e)
     palavras = ler_json(pasta / 'palavras.json')['palavras']
     video = pasta / 'proxy.mp4'
+    tudo = ' '.join(w['texto'] for w in palavras)
 
     def uma(c: dict):
         a, b = c['ini'], c['fim']
+        parte = SO_O_INSERT.get(c['disposicao'], 1)
+        corte = f'crop=iw:ih*{parte}:0:0,'
         dita = ' '.join(w['texto'] for w in palavras if a - 0.05 <= w['inicio'] < b)
         with tempfile.TemporaryDirectory() as tmp:
-            blocos = [{'type': 'text', 'text': f'Cena {c["n"]}: de {a:.2f} a {b:.2f} s do vídeo.\nFala: {dita or "—"}'}]
+            blocos = [{'type': 'text', 'text': f'Transcrição do vídeo: {tudo}\n\nA fala desta cena: {dita or "—"}\n\n{_medida(video, a, b, parte)}'}]
             if b - a >= MIN_VIDEO:
-                blocos += [{'type': 'text', 'text': 'A cena em vídeo, com o áudio:'}, _bloco_video(_clipe(video, a, b, Path(tmp) / 'cena.mp4'))]
+                blocos += [{'type': 'text', 'text': 'A cena em vídeo, com o áudio:'}, _bloco_video(_clipe(video, a, b, Path(tmp) / 'cena.mp4', corte))]
             n = max(4, min(16, round((b - a) * 4)))
             for rotulo, tempos in (('ENTRADA', [max(a - 0.06, 0), *(a + 0.03 + k * 0.07 for k in range(8))]),
                                    ('CENA INTEIRA', [a + 0.03 + (b - a - 0.08) * k / (n - 1) for k in range(n)])):
-                for k in range(0, len(tempos), 9):
+                for k in range(0, len(tempos), 6):
                     blocos += [{'type': 'text', 'text': rotulo + (' (continua)' if k else '')},
-                               _bloco_imagem(_tira(video, [t for t in tempos[k:k + 9] if t < b], Path(tmp) / f'{rotulo[:4]}{k}'))]
-            return c['n'], (perguntar(PROMPT_EDICAO, blocos, ESQUEMA_EDICAO, 6000, 180, 'medium').get('paragrafo') or '').strip()
+                               _bloco_imagem(_tira(video, [t for t in tempos[k:k + 6] if t < b], Path(tmp) / f'{rotulo[:4]}{k}', corte))]
+            return c['n'], perguntar(PROMPT_EDICAO, blocos, ESQUEMA_EDICAO, 6000, 180, 'medium')
 
-    feitas = dict(_paralelo(uma, [c for c in e['cenas'] if not so or c['n'] in so], 8))
+    def fazer(c: dict) -> bool:
+        return c['n'] in so if so else not c.get('editado')
+
+    feitas = dict(_paralelo(uma, [c for c in e['cenas'] if c['disposicao'] != 'full-ator' and fazer(c)], 8))
     e = ler_json(arq)
     for c in e['cenas']:
-        if feitas.get(c['n']):
-            c['edicao'] = feitas[c['n']]
+        r = feitas.get(c['n']) or {}
+        if r.get('paragrafo') or (c['disposicao'] == 'full-ator' and fazer(c)):
+            for k in ('insert', 'entrada', 'sons', 'destaque', 'texto_na_tela'):
+                c.pop(k, None)
+            c |= {k: v for k, v in (('insert', (r.get('paragrafo') or '').strip()), ('entrada', (r.get('entrada') or '').strip()),
+                                    ('sons', r.get('sons'))) if v}
     e['ritmo'] = ritmo(e)
     gravar_json(arq, e)
     roteiro(id)
