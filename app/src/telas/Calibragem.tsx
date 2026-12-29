@@ -10,7 +10,7 @@ import { ModalEstilos, estiloDe, useEstilos, type Estilo } from './Estilos'
 // Calibragem (spec §5): os vídeos que ensinam a editar, numa página só (28/12; antes, os de fora ficavam em Referências).
 // Cada um leva a origem num chip: "Projeto" (editado no app e aprovado, REF) ou "Externo" (enviado aqui e decupado, VID).
 // As duas coleções seguem em pastas e códigos separados; a página junta. Na lateral se escolhe
-// a vista (tudo, as favoritas ou um estilo); os filtros são a origem e as categorias; os vídeos, cartões com a capa 9:16 (como os projetos). O clique abre o vídeo num modal: o vídeo à esquerda, o trecho sob
+// a vista (tudo ou um estilo); os filtros são os favoritos, a origem e as categorias; os vídeos, cartões com a capa 9:16 (como os projetos). O clique abre o vídeo num modal: o vídeo à esquerda, o trecho sob
 // a agulha decomposto no meio (a fala, o que inserir, o insert usado, a disposição, as mídias, o preset), a direção em
 // texto corrido à direita (o roteiro.md, com o trecho atual marcado) e, embaixo, a linha do tempo com as cenas na cor
 // da disposição, os elementos e a fala. Só leitura: o exemplo é o que foi aprovado. Cada exemplo tem o seu código
@@ -81,7 +81,9 @@ export default function Calibragem() {
   // o estilo de edição (facecam, Rourke Heath…): cada um é uma calibragem à parte
   const [estilos, setEstilos] = useEstilos()
   const vista = useVista()
-  const estilo = estilos.some((x) => x.id === vista) ? vista : undefined  // nas favoritas e em tudo, os estilos vêm juntos
+  const estilo = estilos.some((x) => x.id === vista) ? vista : undefined  // em tudo, os estilos vêm juntos
+  const [soFav, setSoFav] = useState(() => localStorage.getItem('calibragem.favoritos') === '1')
+  useEffect(() => { localStorage.setItem('calibragem.favoritos', soFav ? '1' : '0') }, [soFav])
   const [gerir, setGerir] = useState(false)
   const nomeEstilo = (id: string) => estilos.find((x) => x.id === id)?.nome ?? id
   const [origem, setOrigem] = useState('Todos')
@@ -94,7 +96,8 @@ export default function Calibragem() {
     if (id) { setTocando(null); (document.activeElement as HTMLElement | null)?.blur() }  // o espaço no modal não é do cartão
     location.hash = id ? `calibragem/${encodeURIComponent(id)}` : rotaVista(vista)
   }
-  const noEstilo = exemplos.filter((e) => (vista === FAVORITOS ? e.favorito : !estilo || estiloDe(e) === estilo))
+  const doEstilo = exemplos.filter((e) => !estilo || estiloDe(e) === estilo)
+  const noEstilo = doEstilo.filter((e) => !soFav || e.favorito)
   const daOrigem = noEstilo.filter((e) => origem === 'Todos' || ORIGEM(e) === origem)
   const itens = daOrigem
     .filter((e) => (e.categoria ?? 'Reels') === cat)
@@ -129,6 +132,8 @@ export default function Calibragem() {
   }
 
   const filtros = (<>
+    <Grupo titulo="Mostrar" valor={soFav ? 'favoritos' : 'todos'} onValor={(v) => setSoFav(v === 'favoritos')}
+      opcoes={[['todos', 'Todos', doEstilo.length], ['favoritos', '★ Favoritos', doEstilo.filter((e) => e.favorito).length]]} />
     <Grupo titulo="Origem" valor={origem} onValor={setOrigem}
       opcoes={['Todos', 'Projeto', 'Externo'].map((o): [string, string, number] => [o, { Todos: 'Todos', Projeto: 'Projetos do app', Externo: 'Externos' }[o]!, noEstilo.filter((e) => o === 'Todos' || ORIGEM(e) === o).length])} />
     <Grupo titulo="Categoria" valor={cat} onValor={setCat}
@@ -209,9 +214,9 @@ function TocarNaCapa({ src, ativo, onAtivo }: { src: string; ativo: boolean; onA
 const daRota = () => { const [r, id] = location.hash.slice(1).split('/'); return r === 'calibragem' ? decodeURIComponent(id ?? '') : null }
 const exemploDaRota = () => { const id = daRota(); return id && !id.startsWith('~') ? id : null }
 
-// A vista da lista (tudo, as favoritas ou um estilo) é a rota #calibragem ou #calibragem/~<vista>, escolhida na lateral;
+// A vista da lista (tudo ou um estilo) é a rota #calibragem ou #calibragem/~<vista>, escolhida na lateral;
 // com um vídeo aberto por cima, vale a última
-export const TODOS = 'todos', FAVORITOS = 'favoritos'
+export const TODOS = 'todos'
 export const rotaVista = (v: string) => (v === TODOS ? '#calibragem' : `#calibragem/~${encodeURIComponent(v)}`)
 export function useVista() {
   const ler = (antes: string) => { const id = daRota(); return id == null || exemploDaRota() ? antes : id.slice(1) || TODOS }

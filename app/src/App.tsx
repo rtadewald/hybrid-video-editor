@@ -7,7 +7,7 @@ import Presets from './telas/Presets'
 import Motions from './telas/Motions'
 import Transicoes from './telas/Transicoes'
 import Sons from './telas/Sons'
-import Calibragem, { FAVORITOS, TODOS, rotaVista, useVista } from './telas/Calibragem'
+import Calibragem, { TODOS, rotaVista, useVista } from './telas/Calibragem'
 import { useEstilos } from './telas/Estilos'
 import Referencias from './telas/Referencias'
 import Lixeira from './telas/Lixeira'
@@ -49,7 +49,7 @@ export default function App() {
   const [tela, setTela] = useState(rota)
   const [slug, setSlug] = useState(() => slugDaRota() ?? lerAbertos()[0])
   const [abertos, setAbertos] = useState(() => lerAbertos())
-  // a Calibragem se navega pela lateral: as favoritas e os estilos (o vídeo abre num modal, não fica aberto aqui)
+  // a Calibragem se navega pela lateral, por estilo (o vídeo abre num modal, não fica aberto aqui)
   const vista = useVista()
   const [estilos] = useEstilos()
   const [recolhida, setRecolhida] = useState(() => localStorage.getItem('nav.recolhida') === '1')
@@ -133,11 +133,11 @@ export default function App() {
               <Icone nome={ic} /><span>{rotulo}</span>
             </a>
             {id === 'calibragem' && tela === id && (
-              // dentro da Calibragem: as favoritas e, embaixo, um item por estilo de edição
+              // dentro da Calibragem: um item por estilo de edição
               <div className={recolhida ? 'nav-mini' : 'nav-abertos'}>
-                {[[FAVORITOS, 'Favoritos'], ...estilos.map((e) => [e.id, e.nome])].map(([v, rot]) => (
+                {estilos.map(({ id: v, nome: rot }) => (
                   <a key={v} href={rotaVista(v)} title={recolhida ? rot : undefined} className={`${recolhida ? '' : 'nav-projeto'}${vista === v ? ' ativo' : ''}`}>
-                    {recolhida ? (v === FAVORITOS ? '★' : iniciais(rot)) : <span>{v === FAVORITOS && '★ '}{rot}</span>}
+                    {recolhida ? iniciais(rot) : <span>{rot}</span>}
                   </a>
                 ))}
               </div>
