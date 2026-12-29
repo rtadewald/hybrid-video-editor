@@ -30,7 +30,7 @@ type Motivo = { id: string; nome: string }
 type Elemento = { ini: number; fim: number; texto: string }
 type Exemplo = {
   id: string; codigo?: string; nome: string; categoria?: string; formato?: string; origem?: string; duracao?: number; miniatura?: string
-  video?: string; palavras?: string; roteiro?: string | null; ritmo?: string; externo?: boolean; cenas: CenaEx[]; elementos?: Elemento[]
+  video?: string; palavras?: string; roteiro?: string | null; externo?: boolean; cenas: CenaEx[]; elementos?: Elemento[]
   analise?: { estado: 'na_fila' | 'analisando' | 'pronto' | 'erro'; passo?: string | null; feitos?: number; total?: number; erro?: string | null }
 }
 const PASSOS: Record<string, string> = { proxy: 'Preparando o vídeo', transcricao: 'Transcrevendo', cortes: 'Achando os cortes',
@@ -317,7 +317,6 @@ function ModalExemplo({ ex, onFechar, pagina, onMudou }: { ex: Exemplo; onFechar
               setCorte(n); setErroEd('')
             }} onIr={ir} erro={erroEd} onSalvar={(n, tr) => salvar(n, { transicao: tr ?? {} })} /> :
             <div className="md" ref={roteiroRef}>
-              {ex.ritmo && <p className="ex-vazio"><b>Ritmo:</b> {ex.ritmo}</p>}
               {ex.cenas.map((c) => editando?.n === c.n && editando.parte === 'direcao' ? (
                 <EditarDirecao key={c.n} c={c} erro={erroEd} onSalvar={(campos) => salvar(c.n, campos)} onCancelar={() => { setEditando(null); setErroEd('') }} />
               ) : (

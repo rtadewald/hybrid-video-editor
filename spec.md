@@ -161,7 +161,7 @@ motion). Onde a mídia é óbvia (uma gravação do criador, o vídeo oficial), 
   ficam juntos na Calibragem, com um chip de origem em cada um e um filtro. Os dois ensinam; se discordam, vale o projeto.
 - ⏳ **A edição de cada cena** (28/12): `calibragem.py edicao` olha a cena quadro a quadro (12 por segundo na entrada) e
   grava `edicao`: tipo (ator, insert, motion, motion + insert, caixinha voando), camadas, mídia, encaixe em % da tela,
-  acabamento, zoom, passo a passo, saída e a regra para refazer; e o `ritmo` do vídeo. Só no grill-me (VID-02), à espera da
+  acabamento, zoom, passo a passo, saída e a regra para refazer; e o `ritmo` do vídeo (só para o agente, no roteiro.md: o criador tirou da tela). Só no grill-me (VID-02), à espera da
   aprovação do criador; depois entra no `decupar` e os outros vídeos são recalibrados.
 - ✅ **Botão direito na Calibragem e nas Referências** (27/12): o mesmo menu dos Projetos nos cartões — abrir (ou em
   outra aba), renomear, mover para outra categoria, tentar decupar de novo (quando deu erro), copiar o código, abrir no
