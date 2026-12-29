@@ -904,12 +904,14 @@ def tentar_decupar(id: str) -> dict:
         raise Erro('Exemplo não encontrado', 404)
     if (x := _decupando.get(id)) and x.poll() is None:
         return {'ok': True}
+    if not next(arq.with_suffix('').glob('original.*'), None) and not (arq.with_suffix('') / 'proxy.mp4').exists():
+        raise Recusa('O vídeo deste exemplo não está aqui: não dá para decupar de novo.')
     _disparar_decupagem(['--id', id], id)
     return {'ok': True}
 
 
 def mudar_exemplo(id: str, corpo: dict) -> dict:
-    """O menu do botão direito na Calibragem e nas Referências: o nome, a categoria e o estilo."""
+    """O menu do botão direito na Calibragem e nas Referências: o nome, a categoria, o estilo e a estrela."""
     arq = _arq_exemplo(id)
     if not arq:
         raise Erro('Exemplo não encontrado', 404)
@@ -924,6 +926,10 @@ def mudar_exemplo(id: str, corpo: dict) -> dict:
         e['categoria'] = corpo['categoria']
     if 'estilo' in corpo:
         e['estilo'] = _estilo_valido(corpo['estilo'])
+    if 'favorito' in corpo:
+        e.pop('favorito', None)
+        if corpo['favorito']:
+            e['favorito'] = True
     gravar_json(arq, e)
     return {'ok': True}
 

@@ -173,6 +173,10 @@ motion). Onde a mídia é óbvia (uma gravação do criador, o vídeo oficial), 
   cadastrada (serve à Calibragem) e aparece como "Falta no editor". O projeto também leva o `estilo`: a skill pergunta antes de
   editar um vídeo novo, sugerindo facecam, e lê só a ficha (`calibragem.py estilo`), os exemplos e as favoritas dele. Estilo e
   categoria (Reels, Ad, VSL) são independentes. Um estilo sem vídeos não se edita com os exemplos de outro.
+- ✅ **Navegar na Calibragem** (29/12): dentro dela, a lateral mostra **★ Favoritos** e um item por estilo (o item Calibragem é
+  tudo). O vídeo abre num **modal** por cima da lista (fecha no clique fora ou no Esc; no meio de uma edição, os dois só saem
+  dela) e não fica mais aberto na lateral, como um projeto. Cada cartão tem a estrela no canto; a ficha do estilo lista os
+  favoritos primeiro.
 - **Referências** (29/12, como no 18): a página com cada cena com insert dos vídeos da Calibragem, sozinha, separada pelo que
   mostra. O criador favorita (★) e aprova; `calibragem.py favoritas` lista as marcadas por tipo e `ver` mostra a cena numa tira de
   quadros: o agente assiste às do tipo antes de escolher os inserts (`04-inserts.md`). `mostra`, `favorito` e `estado` moram na cena.

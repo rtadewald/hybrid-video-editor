@@ -695,7 +695,10 @@ def ficha(id: str, categoria: str | None = None) -> str:
         out.append(f'- {i} · {c["nome"]}: {c["o_que_e"] or "—"}' + (f' [{sum(t) / total:.0%} do tempo, {len(t)} cenas, média {sum(t) / len(t):.1f} s]' if t else ' [nenhum exemplo]')
                    + ('' if c['no_editor'] else ' (ainda não existe no editor)'))
     out += ['', f'Vídeos que ensinam: {len(vs)}' + (f' · uma cena a cada {total / len(todas):.1f} s' if todas else '')]
-    out += [f'- {cods.get(i)} {e["nome"]} ({e.get("categoria")}, {e.get("duracao") or 0:.0f} s, {len(e["cenas"])} cenas)' for i, e in vs]
+    vs.sort(key=lambda v: not v[1].get('favorito'))
+    if any(e.get('favorito') for _, e in vs):
+        out.append('(★: os favoritos do criador; comece por eles)')
+    out += [f'- {"★ " if e.get("favorito") else ""}{cods.get(i)} {e["nome"]} ({e.get("categoria")}, {e.get("duracao") or 0:.0f} s, {len(e["cenas"])} cenas)' for i, e in vs]
     if not vs:
         out.append('NENHUM: este estilo ainda não está calibrado. Peça ao criador vídeos de referência; não use os de outro estilo no lugar.')
     return '\n'.join(out)

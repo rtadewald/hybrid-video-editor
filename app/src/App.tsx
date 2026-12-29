@@ -1,4 +1,4 @@
-import { memo, useMemo, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { memo, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import Icone from './Icone'
 import EditorTela from './telas/Editor'
 import Projetos from './telas/Projetos'
@@ -7,7 +7,8 @@ import Presets from './telas/Presets'
 import Motions from './telas/Motions'
 import Transicoes from './telas/Transicoes'
 import Sons from './telas/Sons'
-import Calibragem, { exemploDaRota } from './telas/Calibragem'
+import Calibragem, { FAVORITOS, TODOS, rotaVista, useVista } from './telas/Calibragem'
+import { useEstilos } from './telas/Estilos'
 import Referencias from './telas/Referencias'
 import Lixeira from './telas/Lixeira'
 import { aquecer, useApi } from './api'
@@ -48,9 +49,9 @@ export default function App() {
   const [tela, setTela] = useState(rota)
   const [slug, setSlug] = useState(() => slugDaRota() ?? lerAbertos()[0])
   const [abertos, setAbertos] = useState(() => lerAbertos())
-  // os vídeos abertos da Calibragem (#calibragem/<id>) ficam embaixo do item dela, como os projetos
-  const cal = useAbertos('exemplos.abertos')
-  const colecoes = { calibragem: cal } as const
+  // a Calibragem se navega pela lateral: as favoritas e os estilos (o vídeo abre num modal, não fica aberto aqui)
+  const vista = useVista()
+  const [estilos] = useEstilos()
   const [recolhida, setRecolhida] = useState(() => localStorage.getItem('nav.recolhida') === '1')
   // o tema: os que já fizemos, num seletor na lateral (guardado no navegador); o escuro é o padrão
   const [tema, setTema] = useState<Tema>(lerTema)
@@ -128,19 +129,19 @@ export default function App() {
           const [id, rotulo, ic] = x
           return (
           <div key={id} className="nav-grupo">
-            <a href={`#${id}`} className={`nav-item${tela === id && !(id in colecoes && colecoes[id as keyof typeof colecoes].atual) ? ' ativo' : ''}`} title={recolhida ? rotulo : undefined}>
+            <a href={`#${id}`} className={`nav-item${tela === id && !(id === 'calibragem' && vista !== TODOS) ? ' ativo' : ''}`} title={recolhida ? rotulo : undefined}>
               <Icone nome={ic} /><span>{rotulo}</span>
             </a>
-            {id in colecoes && !recolhida && colecoes[id as keyof typeof colecoes].abertos.length > 0 && (() => { const k = colecoes[id as keyof typeof colecoes]; return (
-              <div className="nav-abertos">
-                {k.abertos.map((x) => (
-                  <a key={x} href={`#${id}/${encodeURIComponent(x)}`} className={`nav-projeto${tela === id && x === k.atual ? ' ativo' : ''}`}>
-                    <span>{k.nome(x)}</span>
-                    <button aria-label="Fechar" onClick={(e) => { e.preventDefault(); k.fechar(x) }}><Icone nome="fechar" /></button>
+            {id === 'calibragem' && tela === id && (
+              // dentro da Calibragem: as favoritas e, embaixo, um item por estilo de edição
+              <div className={recolhida ? 'nav-mini' : 'nav-abertos'}>
+                {[[FAVORITOS, 'Favoritos'], ...estilos.map((e) => [e.id, e.nome])].map(([v, rot]) => (
+                  <a key={v} href={rotaVista(v)} title={recolhida ? rot : undefined} className={`${recolhida ? '' : 'nav-projeto'}${vista === v ? ' ativo' : ''}`}>
+                    {recolhida ? (v === FAVORITOS ? '★' : iniciais(rot)) : <span>{v === FAVORITOS && '★ '}{rot}</span>}
                   </a>
                 ))}
               </div>
-            ) })()}
+            )}
             {id === 'projetos' && recolhida && abertos.length > 0 && (
               // recolhida: cada projeto aberto numa bolinha com as iniciais (o nome no title), como abas
               <div className="nav-mini">
@@ -176,23 +177,6 @@ export default function App() {
       </div>
     </div>
   )
-}
-
-// os vídeos abertos da Calibragem (os projetos e os externos), guardados no navegador
-function useAbertos(chave: string) {
-  const [abertos, setAbertos] = useState(() => lerAbertos(chave))
-  const [atual, setAtual] = useState(exemploDaRota)
-  const projetos = useApi<{ id: string; nome: string }[]>('calibragem').dados, externos = useApi<{ id: string; nome: string }[]>('referencias').dados
-  const lista = useMemo(() => projetos && externos && [...projetos, ...externos], [projetos, externos])
-  useEffect(() => { const ouvir = () => setAtual(exemploDaRota()); addEventListener('hashchange', ouvir); return () => removeEventListener('hashchange', ouvir) }, [])
-  useEffect(() => { if (atual) setAbertos((a) => (a.includes(atual) ? a : [...a, atual])) }, [atual])
-  useEffect(() => { if (lista) setAbertos((a) => a.filter((x) => lista.some((e) => e.id === x))) }, [lista])
-  useEffect(() => { localStorage.setItem(chave, JSON.stringify(abertos)) }, [abertos, chave])
-  return {
-    abertos, atual,
-    nome: (id: string) => lista?.find((e) => e.id === id)?.nome ?? id,
-    fechar: (id: string) => { setAbertos((a) => a.filter((x) => x !== id)); if (id === atual) location.hash = 'calibragem' },
-  }
 }
 
 // "VSL FIA 19" → "V19"; "Teste do motor" → "TM": as letras das palavras (sem as curtas) e o número, se houver

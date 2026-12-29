@@ -15,9 +15,14 @@ export const estiloDe = (e: { estilo?: string }) => e.estilo || PADRAO
 /** Os estilos cadastrados e o recarregar. */
 export function useEstilos(): [Estilo[], (l: Estilo[]) => void] {
   const [lista, setLista] = useState<Estilo[]>(() => (cache.get('estilos') as { estilos?: Estilo[] } | undefined)?.estilos ?? [])
-  useEffect(() => { ler<{ estilos: Estilo[] }>('estilos').then((d) => setLista(d.estilos)).catch(() => {}) }, [])
+  useEffect(() => {
+    ler<{ estilos: Estilo[] }>('estilos').then((d) => setLista(d.estilos)).catch(() => {})
+    // a lateral também os mostra: o que o cadastro grava chega nela
+    const ouvir = (e: Event) => setLista((e as CustomEvent<Estilo[]>).detail)
+    addEventListener('estilos-mudaram', ouvir); return () => removeEventListener('estilos-mudaram', ouvir)
+  }, [])
   for (const e of lista) for (const c of e.cenas) DISP[c.id] ??= c.nome  // os nomes das cenas criadas num estilo
-  return [lista, (l) => { cache.set('estilos', { estilos: l }); setLista(l) }]
+  return [lista, (l) => { cache.set('estilos', { estilos: l }); dispatchEvent(new CustomEvent('estilos-mudaram', { detail: l })) }]
 }
 
 const slug = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')
