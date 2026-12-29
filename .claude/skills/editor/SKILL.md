@@ -1,6 +1,6 @@
 ---
 name: editor
-description: Edits the creator's video end to end through app 24 (the hybrid editor) — prepare, cuts, the direction modeled on the approved examples of the Calibragem, the inserts (media, preset, zoom and sounds) made by parallel subagents and reviewed scene by scene, audio and captions — every change an `ed` command shown live in the app's preview; then applies his comments in time and exports in 4K. Use when the creator sends a video to edit in the 24 ("edita esse vídeo", "/editor <caminho>"), says he commented ("marquei tudo", "comentei no <vídeo>"), cites library codes (BAN-…, MOT-…, PRE-…, REF-47·p3), approves or asks to export.
+description: Edits the creator's video end to end through app 24 (the hybrid editor) — prepare, cuts, the inserts direction modeled on the approved examples of the Calibragem (phase 1), the enrichment (phase 2), audio and captions — every change an `ed` command shown live in the app's preview; then applies his comments in time and exports in 4K. Use when the creator sends a video to edit in the 24 ("edita esse vídeo", "/editor <caminho>"), says he commented ("marquei tudo", "comentei no <vídeo>"), cites library codes (BAN-…, MOT-…, PRE-…, REF-47·p3), approves or asks to export.
 ---
 
 # Editor (24)
@@ -32,17 +32,18 @@ are about to do that step.
 
 1. **Prepare** (`etapas/01-preparar.md`): project, transcript, proxy, face, clean voice. Then `ed <slug> trava ligar`.
 2. **Cuts** (`etapas/02-cortes.md`): the words that stay.
-3. **Direction** (`etapas/03-direcao.md`): read the approved examples of the category in the **light view**
+3. **Phase 1 · Direction** (`etapas/03-direcao.md`): read the approved examples of the category in the **light view**
    (fala, disposição, aparece/insert only), write the inserts layer, `ed <slug> cenas aplicar direcao.json`.
-4. **Inserts** (`etapas/04-inserts.md`): split the scenes into lots and launch one subagent per lot, all at once; each
-   finishes its scenes (media, preset, zoom, sounds; `etapas/04-subagente.md`) and looks at its own frames. **You review
-   every scene's frames** (`ferramentas/quadros.py`) and send back what is bad; then the entrances over the whole video.
-   A motion that doesn't exist yet: `etapas/06-motions.md`.
-5. **Audio and captions** (`etapas/07-audio-e-legenda.md`): track, levels, speed, look, framing, caption spelling.
-6. **Deliver** (`etapas/08-entrega.md`): look at the preview with a critical eye, `validar`, `versao salvar`,
+4. **Phase 1 · Inserts** (`etapas/04-inserts.md`): the media of each scene (BAN/MOT), recommended + 1–2 alternatives,
+   parada, encaixada, corte seco. A motion that doesn't exist yet: `etapas/06-motions.md`.
+5. **Phase 2 · Enrichment** (`etapas/05-enriquecimento.md`), only after every insert is placed: read the examples'
+   **whole block**; preset among the allowed ones, sounds, entrances.
+6. **Audio and captions** (`etapas/07-audio-e-legenda.md`): track, levels, speed, look, framing, caption spelling.
+7. **Deliver** (`etapas/08-entrega.md`): look at the preview with a critical eye, `validar`, `versao salvar`,
    `estado entregue`, `trava soltar`, the chat message. No render: the preview is the delivery.
 
-The inserts are what he judges first: the right media in the right place, well fitted. Go to the end in the same run.
+Phase 1 is what he judges first (the right media in the right place). Go to the end in the same run, unless he asked to
+stop after phase 1.
 
 ## The three routes of every insert (spec §2.3)
 
@@ -91,7 +92,7 @@ The app's screens show each one; every code is copyable there. Nothing is approv
   `uv run ferramentas/ed.py codigo <COD> [<COD> …]`, then act. **To find codes yourself**: `ed banco busca <termos>`
   (each original with the trechos and recortes it already has; before any new media, decide whether a trecho of an
   existing video serves: `ed banco trecho BAN-N [ini fim]`; a recorte only for focus, never to fit a preset), and `/api/motions`,
-  `/api/presets`, `/api/transicoes`, `/api/sons`, `/api/trilhas`, `/api/calibragem` (how: `etapas/04-subagente.md`).
+  `/api/presets`, `/api/transicoes`, `/api/sons`, `/api/trilhas`, `/api/calibragem` (how: `etapas/04-inserts.md`).
 - `ed <slug> trava ligar "<o que está fazendo>"` while editing (update the detail per step), `trava soltar` at the end.
 - Ask only for the scene you are going to touch (`ed <slug> cena N`), not the whole project.
 - A scene with `autor: criador` is his: touch it only with `--a-pedido`, when a comment asks.

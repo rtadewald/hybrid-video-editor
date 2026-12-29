@@ -1,6 +1,6 @@
 # 07 · Audio, speed, look, framing and captions
 
-The whole-video settings. They can go along with the inserts; the creator changes all of them by hand in the app (Áudio and
+The whole-video settings. They can go along with phase 1; the creator changes all of them by hand in the app (Áudio and
 Legenda tabs, the Pré-processamento panel). Everything plays live in the preview.
 
 ## The track
