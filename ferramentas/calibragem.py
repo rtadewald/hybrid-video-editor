@@ -13,6 +13,8 @@
     uv run ferramentas/calibragem.py decupar --id <id>             retoma (o app dispara assim; o feito é reaproveitado)
     uv run ferramentas/calibragem.py inserir <id>|todos [--forcar]   reescreve o "o que inserir" de cada cena (o modelo do .env)
     uv run ferramentas/calibragem.py edicao <id> [N …]              o insert de cada cena explicado para refazer
+    uv run ferramentas/calibragem.py fotos <id>|todos                as fotos de cada cena (a aba Quadros)
+    uv run ferramentas/calibragem.py modelos <slug> [N …]           as cenas parecidas em que cada cena de um projeto se baseia, com as fotos
     uv run ferramentas/calibragem.py roteiro <id>|todos              grava o `usado` (nome + código) e o roteiro.md
     uv run ferramentas/calibragem.py transicoes                      grava exemplos/transicoes-<categoria>.md (Reels, Ad, VSL)
 
@@ -30,6 +32,7 @@ import base64
 import json
 import os
 import re
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -372,6 +375,40 @@ def _quadro(video: Path, t: float, destino: Path, altura: int = ALTURA_QUADRO, c
     return destino
 
 
+def fotos(id: str) -> int:
+    """As fotos de cada cena (`<id>/fotos/c<N>-<segundo>.jpg`, na lista `fotos` da cena): 4 por segundo no 1º segundo, que é
+    a entrada, e 2 no resto. São a referência visual de encaixe: a aba Quadros do app e o `modelos` da edição."""
+    arq, pasta = colecao_de(id) / f'{id}.json', colecao_de(id) / id
+    video, cenas = pasta / 'proxy.mp4', ler_json(arq)['cenas']
+    tempos = {}
+    for c in cenas:
+        a, b = c['ini'] + 0.05, max(c['fim'] - 0.08, c['ini'] + 0.06)
+        ts = [a + k * 0.25 for k in range(5)] + [a + 1.5 + k * 0.5 for k in range(int(max(0, b - a) * 2))]
+        tempos[c['n']] = [round(t, 2) for t in ts if t <= b]
+    destino = pasta / 'fotos'
+    shutil.rmtree(destino, ignore_errors=True)
+    destino.mkdir()
+    escala = "scale='if(gt(iw,ih),640,-2)':'if(gt(iw,ih),-2,640)'"
+
+    def lote(k: int):  # 30 s do vídeo por vez, numa leitura só: o 1º quadro a partir de cada instante
+        ts = sorted((t, n) for n, l in tempos.items() for t in l if k * 30 <= t < (k + 1) * 30)
+        if not ts:
+            return
+        ini = max(0, ts[0][0] - 1)
+        with tempfile.TemporaryDirectory() as tmp:
+            pega = '+'.join(f'(gte(t,{t - ini:.3f})*lt(prev_t,{t - ini:.3f}))' for t, _ in ts)
+            ffmpeg('-ss', f'{ini:.3f}', '-t', f'{ts[-1][0] - ini + 1:.3f}', '-i', str(video), '-an', '-vf', f"select='{pega}',{escala}",
+                   '-fps_mode', 'vfr', '-q:v', '5', f'{tmp}/%05d.jpg')
+            for (t, n), f in zip(ts, sorted(Path(tmp).glob('*.jpg')), strict=True):
+                shutil.move(f, destino / f'c{n}-{t:.2f}.jpg')
+    _paralelo(lote, range(int((cenas[-1]['fim'] if cenas else 0) // 30) + 1), 4)
+    e = ler_json(arq)
+    for c in e['cenas']:
+        c['fotos'] = [f"fotos/c{c['n']}-{t:.2f}.jpg" for t in tempos.get(c['n'], [])]
+    gravar_json(arq, e)
+    return sum(map(len, tempos.values()))
+
+
 def _tira(video: Path, tempos: list[float], base: Path, corte: str = '') -> Path:
     """Os quadros lado a lado, numa imagem só: é assim que se vê um movimento rápido."""
     qs = [_quadro(video, t, base.with_name(f'{base.name}-{k}.jpg'), 560, corte) for k, t in enumerate(tempos)]
@@ -567,6 +604,7 @@ def decupar(id: str) -> None:
                     _quadro(pasta / 'proxy.mp4', (c['ini'] + c['fim']) / 2, pasta / 'quadros' / f"p{c['n']}.jpg")
                     c['quadro'] = f"quadros/p{c['n']}.jpg"
                 gravar_json(arq, e)
+                fotos(id)
                 roteiro(id)
             print(f'  ✓ {ROTULOS[passo]:<22}{time.time() - t:6.1f} s', flush=True)
         _estado(id, estado='pronto', passo=None, feitos=0, total=0)
@@ -727,6 +765,103 @@ def edicao(id: str, so: list[int] | None = None) -> None:
     roteiro(id)
 
 
+# ---------------------------------------------------------------- as cenas da Calibragem em que um vídeo novo se baseia
+
+PROMPT_MODELOS = """Você ajuda um editor a montar um vídeo novo no estilo de vídeos já aprovados. Ele tem as cenas do vídeo novo (o que é
+dito e o que deve aparecer) e uma biblioteca de cenas prontas. Para cada cena nova, escolha até 3 cenas da biblioteca que servem
+de MODELO VISUAL: o que se copia é como mostrar, encaixar e animar, não o assunto.
+
+Escolha pela mesma situação, nesta ordem: o mesmo papel da frase (abrir com uma promessa, dizer o nome de uma ferramenta, provar,
+listar, comparar, dar um preço, dar uma opinião, chamar para a ação) com o mesmo tipo de material (gravação de tela, print de
+página, b-roll filmado, motion, lettering); depois a mesma disposição da tela; depois uma duração parecida. Prefira modelos de
+vídeos diferentes, e não repita o mesmo modelo em cenas vizinhas. Menos é melhor: um modelo certo vale mais que três mais ou menos.
+Se nada se parece de verdade, devolva a lista vazia para aquela cena.
+
+Em cada modelo, `copiar` diz em uma ou duas frases, em português simples, o que o editor deve repetir dele na cena nova: o tipo de
+material, o que nele acontece, como encaixa e entra, e se tem zoom. Só o que está escrito na biblioteca; não invente."""
+
+ESQUEMA_MODELOS = {'title': 'modelos', 'type': 'object', 'additionalProperties': False, 'required': ['cenas'], 'properties': {
+    'cenas': {'type': 'array', 'items': {'type': 'object', 'additionalProperties': False, 'required': ['n', 'modelos'], 'properties': {
+        'n': {'type': 'integer'}, 'modelos': {'type': 'array', 'items': {
+            'type': 'object', 'additionalProperties': False, 'required': ['codigo', 'copiar'],
+            'properties': {'codigo': {'type': 'string'}, 'copiar': {'type': 'string'}}}}}}}}}
+
+
+def _folha(modelos: list[dict], destino: Path) -> None:
+    """As fotos dos modelos de uma cena numa imagem só: uma linha por modelo, o código em cima, a entrada e o resto da cena."""
+    import cv2
+    import numpy as np
+    linhas = []
+    for m in modelos:
+        fs = m['fotos'] if len(m['fotos']) <= 7 else m['fotos'][:3] + [m['fotos'][3 + round(k * (len(m['fotos']) - 4) / 3)] for k in range(4)]
+        imgs = [cv2.imread(str(f)) for f in fs]
+        alt = 420 if imgs[0].shape[0] > imgs[0].shape[1] else 200
+        imgs = [cv2.copyMakeBorder(cv2.resize(i, (round(i.shape[1] * alt / i.shape[0]), alt)), 0, 0, 0, 6, cv2.BORDER_CONSTANT, value=(255, 255, 255)) for i in imgs]
+        titulo = np.full((34, sum(i.shape[1] for i in imgs), 3), 255, np.uint8)
+        cv2.putText(titulo, m['codigo'].replace('·', ' '), (4, 25), cv2.FONT_HERSHEY_SIMPLEX, 0.8, (0, 0, 0), 2)
+        linhas.append(np.vstack([titulo, np.hstack(imgs)]))
+    larg = max(x.shape[1] for x in linhas)
+    cv2.imwrite(str(destino), np.vstack([cv2.copyMakeBorder(x, 0, 0, 0, larg - x.shape[1], cv2.BORDER_CONSTANT, value=(255, 255, 255)) for x in linhas]))
+
+
+def modelos(slug: str, so: list[int] | None = None) -> str:
+    """Para cada cena de um projeto com insert, até 3 cenas da Calibragem para se basear: o que copiar de cada uma (no texto
+    devolvido e em `modelos/modelos.md`) e as fotos delas (`modelos/c<N>.jpg`). Uma chamada ao modelo por lote de cenas, em paralelo."""
+    from motor.projeto import Projeto, efetiva
+    p = Projeto(BIBLIOTECA.parent / 'projetos' / slug)
+    ws, cenas = p['palavras']['palavras'], p['cenas']['cenas']
+    pos, tempo = {w['id']: i for i, w in enumerate(ws)}, p.tempo()
+    novas = []
+    for n, (c, (ini, fim)) in enumerate(zip(cenas, tempo.das_cenas(cenas)), 1):
+        ef = efetiva(c)
+        if ini is None or ef['disposicao'] == 'full-ator' or (so and n not in so):
+            continue
+        a, b = (pos[x] for x in c['palavras'])
+        fala = ' '.join(w['texto'] for w in ws[a:b + 1] if tempo.da_palavra(w['id']) is not None)
+        novas.append((n, f"cena {n} | {ef['disposicao']} | {fim - ini:.1f} s | \"{fala}\" | deve aparecer: {ef.get('aparece') or '—'}", fala, ef.get('aparece') or ''))
+    vsl = (p['projeto'].get('categoria') or '').lower() == 'vsl'
+    por_id = {v['id']: k for k, v in codigos().items() if v.get('tipo') in ('exemplo', 'referencia')}
+    acervo, linhas = {}, []
+    for col in COLECOES:
+        for f in sorted((BIBLIOTECA / col).glob('*.json')):
+            e = ler_json(f)
+            if ((e.get('categoria') == 'VSL') != vsl) or (e.get('analise') or {}).get('estado', 'pronto') != 'pronto' or f.stem not in por_id:
+                continue
+            for c in e['cenas']:
+                fs = [f.with_suffix('') / x for x in c.get('fotos') or []]
+                if c['disposicao'] == 'full-ator' or not fs:
+                    continue
+                cod = f"{por_id[f.stem]}·p{c['n']}"
+                extra = ' | '.join(f'{r}: {c[k]}' for r, k in (('entrada', 'entrada'), ('destaque', 'destaque'), ('preset', 'preset')) if c.get(k))
+                acervo[cod] = {'codigo': cod, 'fotos': [x for x in fs if x.exists()], 'disposicao': c['disposicao'], 'preset': c.get('preset')}
+                linhas.append(f"{cod} | {c['disposicao']} | {c.get('duracao') or 0:.1f} s | \"{c['fala']}\" | {c.get('aparece') or ''} | {(c.get('insert') or '')[:200 if vsl else 420]} | {extra}")
+    if not novas or not linhas:
+        return 'Nenhuma cena com insert no projeto, ou nenhuma cena na Calibragem desta categoria.'
+
+    def lote(grupo: list) -> list[dict]:
+        return perguntar(PROMPT_MODELOS, 'BIBLIOTECA\n' + '\n'.join(linhas) + '\n\nCENAS NOVAS\n' + '\n'.join(x[1] for x in grupo),
+                         ESQUEMA_MODELOS, 2500 + 400 * len(grupo), 180).get('cenas') or []
+    # a biblioteca vai inteira em cada chamada (numa VSL, é quase todo o custo): o 1º lote sozinho, para os outros a lerem do
+    # cache do modelo, que custa um décimo
+    tam = 30 if vsl else 10
+    lotes = [novas[k:k + tam] for k in range(0, len(novas), tam)]
+    achados = {r['n']: r['modelos'] for l in [lote(lotes[0]), *_paralelo(lote, lotes[1:], 6)] for r in l}
+    pasta = p.pasta / 'modelos'
+    pasta.mkdir(exist_ok=True)
+    blocos = {int(m[1]): m[0].strip() for m in re.finditer(r'^## Cena (\d+)\n.*?(?=^## Cena |\Z)', (pasta / 'modelos.md').read_text(), re.S | re.M)} if so and (pasta / 'modelos.md').exists() else {}
+    for n, _, fala, aparece in novas:
+        ms = [{**acervo[m['codigo']], 'copiar': m['copiar']} for m in achados.get(n, []) if acervo.get(m['codigo'], {}).get('fotos')][:3]
+        (pasta / f'c{n}.jpg').unlink(missing_ok=True)
+        if ms:
+            _folha(ms, pasta / f'c{n}.jpg')
+        blocos[n] = '\n'.join([f'## Cena {n}', f'"{fala}" → {aparece or "—"}',
+                               *(f"- {m['codigo']} ({m['disposicao']}{', ' + m['preset'] if m['preset'] else ''}): {m['copiar']}" for m in ms),
+                               f'Fotos: projetos/{slug}/modelos/c{n}.jpg' if ms else '- nada parecido na Calibragem'])
+    texto = '\n\n'.join(blocos[n] for n in sorted(blocos)) + '\n'
+    (pasta / 'modelos.md').write_text(texto, encoding='utf-8')
+    return '\n\n'.join(blocos[x[0]] for x in novas)
+
+
 def main_decupar(args: list[str]) -> None:
     def opcao(nome: str, padrao=None):
         if nome in args:
@@ -757,6 +892,12 @@ def main() -> None:
     if args[:1] == ['edicao'] and len(args) > 1:
         edicao(args[1], [int(n) for n in args[2:]])
         return print(f'{args[1]}: a edição das cenas gravada')
+    if args[:1] == ['fotos'] and len(args) == 2:
+        for i in sorted(f.stem for c in COLECOES for f in (BIBLIOTECA / c).glob('*.json')) if args[1] == 'todos' else [args[1]]:
+            print(f'{i}: {fotos(i)} fotos', flush=True)
+        return None
+    if args[:1] == ['modelos'] and len(args) > 1:
+        return print(modelos(args[1], [int(n) for n in args[2:]]))
     if args[:1] == ['transicoes']:
         transicoes_md(args[1] if len(args) > 1 else None)
         return print('transicoes-<categoria>.md gravados em biblioteca/exemplos/')

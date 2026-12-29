@@ -165,6 +165,11 @@ motion). Onde a mídia é óbvia (uma gravação do criador, o vídeo oficial), 
   testados campos separados (preenchia o que não existe) e um parágrafo da cena toda (gastava com o ator). Só no grill-me
   (VID-02), sem correção à mão, à espera da aprovação; depois entra no `decupar` e os outros vídeos são recalibrados. O
   `ritmo` fica só no roteiro.md.
+- **As fotos de cada cena** (29/12): `calibragem.py fotos` tira 4 por segundo no 1º segundo (a entrada) e 2 no resto, em
+  `<id>/fotos/`; a decupagem de um vídeo novo já as tira. No app, a aba **Quadros** da Calibragem (clicar numa foto leva o vídeo a ela).
+- ⏳ **As cenas em que se basear** (29/12): antes de escolher os inserts, `calibragem.py modelos <slug>` acha, para cada cena
+  nova, até 3 cenas parecidas da Calibragem (pelo papel da frase e o tipo de material, não pelo assunto), diz o que copiar e
+  monta uma imagem com as fotos delas em `projetos/<slug>/modelos/`; o editor olha a imagem, escolhe uma e a cita na `nota`.
 - ✅ **Botão direito na Calibragem e nas Referências** (27/12): o mesmo menu dos Projetos nos cartões — abrir (ou em
   outra aba), renomear, mover para outra categoria, tentar decupar de novo (quando deu erro), copiar o código, abrir no
   Finder e mandar para a lixeira (o JSON e a pasta de mídia juntos; a página Lixeira restaura os dois).

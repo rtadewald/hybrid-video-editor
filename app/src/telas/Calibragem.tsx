@@ -16,7 +16,7 @@ import { CartaoPreset, type Preset } from './Presets'
 // (REF-47) e cada cena também (REF-47·p3), copiáveis para citar no chat.
 type CenaEx = {
   n: number; fala?: string; disposicao?: string; tipo?: string | null; aparece?: string; insert?: string; midias?: string[]
-  motion?: string; preset?: string | null; ini?: number; fim?: number; duracao?: number; quadro?: string; texto_na_tela?: string[]
+  motion?: string; preset?: string | null; ini?: number; fim?: number; duracao?: number; quadro?: string; fotos?: string[]; texto_na_tela?: string[]
   zoom_ator?: string; camera?: string; usado?: { codigo: string; nome: string }[]; destaque?: string; entrada?: string; sons?: string[] | string
   transicao?: Transicao  // a transição especial que entra nesta cena (a aba Transições); sem ela, corte seco
 }
@@ -193,7 +193,7 @@ function ModalExemplo({ ex, onFechar, pagina, onMudou }: { ex: Exemplo; onFechar
   // editar uma cena: a direção (duplo clique no bloco) ou o enriquecimento (Editar); grava no exemplo e refaz o roteiro
   const [editando, setEditando] = useState<{ n: number; parte: 'direcao' | 'enriquecimento' } | null>(null)
   // a seção da direção mostra a direção (o roteiro) ou as transições (a fala corrida com os cortes); lembrada
-  const [aba, setAba] = useState<'direcao' | 'transicoes'>(() => (localStorage.getItem('calibragem.aba') === 'transicoes' ? 'transicoes' : 'direcao'))
+  const [aba, setAba] = useState<'direcao' | 'transicoes' | 'quadros'>(() => { const a = localStorage.getItem('calibragem.aba'); return a === 'transicoes' || a === 'quadros' ? a : 'direcao' })
   useEffect(() => { localStorage.setItem('calibragem.aba', aba) }, [aba])
   const [corte, setCorte] = useState<number | null>(null)  // o corte aberto no popover (o n da cena que entra)
   const [erroEd, setErroEd] = useState('')
@@ -288,6 +288,7 @@ function ModalExemplo({ ex, onFechar, pagina, onMudou }: { ex: Exemplo; onFechar
               <div className="pilulas abas-secao">
                 <button className={aba === 'direcao' ? 'ativa' : ''} onClick={() => setAba('direcao')}>Direção</button>
                 <button className={aba === 'transicoes' ? 'ativa' : ''} onClick={() => setAba('transicoes')}>Transições</button>
+                <button className={aba === 'quadros' ? 'ativa' : ''} onClick={() => setAba('quadros')}>Quadros</button>
               </div>
             </header>
             {aba === 'transicoes' ? <AbaTransicoes ex={ex} t={t} atual={atual} aberto={corte} onAbrir={(n) => {
@@ -295,6 +296,14 @@ function ModalExemplo({ ex, onFechar, pagina, onMudou }: { ex: Exemplo; onFechar
               if (n != null && c?.ini != null) { video.current?.pause(); ir(Math.max(0, c.ini - 1)) }
               setCorte(n); setErroEd('')
             }} onIr={ir} erro={erroEd} onSalvar={(n, tr) => salvar(n, { transicao: tr ?? {} })} /> :
+            aba === 'quadros' ? <div className="ex-fotos">
+              {atual && <p className="ex-fotos-titulo">Trecho {atual.n} · {DISP[atual.disposicao ?? ''] ?? atual.disposicao} · “{atual.fala}”</p>}
+              {atual?.fotos?.length ? <div className={`ex-fotos-grade${deitado ? ' deitado' : ''}`}>{atual.fotos.map((f) => {
+                const s = Number(f.match(/-([\d.]+)\.jpg/)?.[1] ?? 0)
+                return <button key={f} className={t >= s - 0.02 && !atual.fotos!.some((g) => { const u = Number(g.match(/-([\d.]+)\.jpg/)?.[1] ?? 0); return u > s && t >= u - 0.02 }) ? 'ativa' : ''}
+                  title="Ir para este instante" onClick={() => { video.current?.pause(); ir(s) }}><img src={(ex.video ?? '').replace(/proxy\.mp4.*$/, f)} loading="lazy" alt="" /><span>+{(s - (atual.ini ?? 0)).toFixed(1)}s</span></button>
+              })}</div> : <p className="ex-vazio">Este trecho ainda não tem fotos.</p>}
+            </div> :
             <div className="md" ref={roteiroRef}>
               {ex.cenas.map((c) => editando?.n === c.n && editando.parte === 'direcao' ? (
                 <EditarDirecao key={c.n} c={c} erro={erroEd} onSalvar={(campos) => salvar(c.n, campos)} onCancelar={() => { setEditando(null); setErroEd('') }} />

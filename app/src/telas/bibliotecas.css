@@ -191,6 +191,13 @@ button.item{text-align:left}
 .projeto .capa .tag.categoria{position:absolute;top:8px;left:8px}
 .ex-topo .tag.categoria,.tag.origem{flex:none}
 .ex-edicao{margin:0 0 14px;font-size:14px;line-height:1.6;white-space:pre-wrap}
+.ex-fotos{display:flex;flex-direction:column;gap:12px;padding:0 12px}
+.ex-fotos-titulo{margin:0;font-size:13px;line-height:1.5;color:var(--cinza)}
+.ex-fotos-grade{display:grid;grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:8px}
+.ex-fotos-grade.deitado{grid-template-columns:repeat(auto-fill,minmax(180px,1fr))}
+.ex-fotos-grade button{display:block;padding:0;border:0;background:none;cursor:pointer;color:var(--cinza);font-size:11px;font-variant-numeric:tabular-nums;text-align:left}
+.ex-fotos-grade img{display:block;width:100%;margin-bottom:4px;border-radius:8px;outline:2px solid transparent;outline-offset:1px}
+.ex-fotos-grade button.ativa img,.ex-fotos-grade button:hover img{outline-color:var(--laranja,#ee6f3c)}
 .tag.origem{height:18px;padding:0 8px;border-color:transparent;background:color-mix(in srgb,var(--acento) 18%,transparent);color:var(--acento);letter-spacing:0}
 .tag.origem.externo{background:color-mix(in srgb,var(--tinta) 10%,transparent);color:var(--tinta)}
 .enviar-video{display:inline-flex;align-items:center;gap:6px;cursor:pointer}
