@@ -8,6 +8,7 @@ import Motions from './telas/Motions'
 import Transicoes from './telas/Transicoes'
 import Sons from './telas/Sons'
 import Calibragem, { exemploDaRota } from './telas/Calibragem'
+import Referencias from './telas/Referencias'
 import Lixeira from './telas/Lixeira'
 import { aquecer, useApi } from './api'
 import { entrada } from './entrada'
@@ -22,7 +23,7 @@ const NAV = [
   ['projetos', 'Projetos', 'projetos'], ['|'],
   ['banco', 'Banco', 'banco'], ['motions', 'Motions', 'onda'], ['presets', 'Presets', 'ajuste'],
   ['transicoes', 'Transições', 'transicoes'], ['sons', 'Áudios', 'musica'], ['|'],
-  ['calibragem', 'Calibragem', 'barras'], ['lixeira', 'Lixeira', 'lixeira'],
+  ['calibragem', 'Calibragem', 'barras'], ['referencias', 'Referências', 'referencias'], ['lixeira', 'Lixeira', 'lixeira'],
 ] as const
 const ITENS = NAV.filter((x): x is Extract<(typeof NAV)[number], readonly [string, string, string]> => x.length === 3)
 const TELAS: string[] = [...ITENS.map(([id]) => id), 'editor']
@@ -35,11 +36,10 @@ const lerAbertos = (chave = 'abertos'): string[] => { try { return [...new Set<s
 
 // o Editor só se redesenha pelo que é dele (o projeto, o tempo): a lateral mudando não o arrasta junto
 const Editor = memo(EditorTela)
-const BIBLIOTECAS: Record<string, () => React.JSX.Element> = { projetos: Projetos, banco: Banco, presets: Presets, motions: Motions, transicoes: Transicoes, sons: Sons, calibragem: Calibragem, lixeira: Lixeira }
+const BIBLIOTECAS: Record<string, () => React.JSX.Element> = { projetos: Projetos, banco: Banco, presets: Presets, motions: Motions, transicoes: Transicoes, sons: Sons, calibragem: Calibragem, referencias: Referencias, lixeira: Lixeira }
 
 // A rota: #<tela>, ou #editor/<slug> para abrir um projeto.
-// as Referências viraram parte da Calibragem: o link antigo segue valendo
-const rota = () => { if (location.hash.startsWith('#referencias')) location.replace(location.hash.replace('referencias', 'calibragem')); const r = location.hash.slice(1).split('/')[0]; return TELAS.includes(r) ? r : 'projetos' }
+const rota = () => { const r = location.hash.slice(1).split('/')[0]; return TELAS.includes(r) ? r : 'projetos' }
 const slugDaRota = () => { const [r, s] = location.hash.slice(1).split('/'); return r === 'editor' && s ? decodeURIComponent(s) : undefined }
 
 aquecer(['projetos', 'banco', 'catalogo', 'encaixe', 'presets', 'motions', 'transicoes', 'sons', 'trilhas', 'luts', 'lixeira'])

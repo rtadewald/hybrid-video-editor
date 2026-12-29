@@ -12,9 +12,9 @@
     uv run ferramentas/calibragem.py decupar <vídeo> [--nome N] [--categoria Reels|Ad|VSL] [--referencia]   um vídeo vira exemplo (ou referência)
     uv run ferramentas/calibragem.py decupar --id <id>             retoma (o app dispara assim; o feito é reaproveitado)
     uv run ferramentas/calibragem.py inserir <id>|todos [--forcar]   reescreve o "o que inserir" de cada cena (o modelo do .env)
-    uv run ferramentas/calibragem.py edicao <id> [N …]              o insert de cada cena explicado para refazer
-    uv run ferramentas/calibragem.py fotos <id>|todos                as fotos de cada cena (a aba Quadros)
-    uv run ferramentas/calibragem.py modelos <slug> [N …]           as cenas parecidas em que cada cena de um projeto se baseia, com as fotos
+    uv run ferramentas/calibragem.py descrever <id>|todos            o insert em uma ou duas frases e o tipo (`mostra`), do que já está anotado
+    uv run ferramentas/calibragem.py favoritas [tipo] [Reels|Ad|VSL]  as cenas favoritas e aprovadas, por tipo (o que a edição lê)
+    uv run ferramentas/calibragem.py ver REF-65·p9 …                 a cena numa tira de quadros, para assistir
     uv run ferramentas/calibragem.py roteiro <id>|todos              grava o `usado` (nome + código) e o roteiro.md
     uv run ferramentas/calibragem.py transicoes                      grava exemplos/transicoes-<categoria>.md (Reels, Ad, VSL)
 
@@ -32,7 +32,6 @@ import base64
 import json
 import os
 import re
-import shutil
 import subprocess
 import sys
 import tempfile
@@ -175,9 +174,7 @@ def bloco(c: dict, ref: str | None, nomes: dict[str, str]) -> str:
         linhas.append(f"{rot}: " + ', '.join(f"{x['nome']} ({x['codigo']})" if x['nome'] else x['codigo'] for x in c['usado']))
     elif c.get('insert') and c.get('disposicao') != 'full-ator':
         linhas.append(f"O que aparece: {c['insert']}")
-    for rot, v in (('Preset', c.get('preset')), ('Transição de entrada', c.get('entrada')), ('Destaque', c.get('destaque')),
-                   ('Som', ', '.join(c.get('sons') or []) if isinstance(c.get('sons'), list) else c.get('sons')),
-                   ('Texto na tela', ' · '.join(c.get('texto_na_tela') or [])), ('Ref', ref)):
+    for rot, v in (('Mostra', TIPOS.get(c.get('mostra'))), ('Preset', c.get('preset')), ('Ref', ref)):
         if v:
             linhas.append(f'{rot}: {v}')
     return '[' + '\n'.join(linhas) + ']\n' + f"{(c.get('ini') or 0):.1f}s: “{c.get('fala', '')}”"
@@ -191,7 +188,7 @@ def roteiro(id: str) -> None:
     for c in e['cenas']:
         c['usado'] = usado(c)
     gravar_json(arq, e)
-    texto = f"# {e['nome']}\n\n" + (f"Ritmo: {e['ritmo']}\n\n" if e.get('ritmo') else '') + '\n\n'.join(bloco(c, ref and f"{ref}·p{c['n']}", nomes) for c in e['cenas']) + '\n'
+    texto = f"# {e['nome']}\n\n" + '\n\n'.join(bloco(c, ref and f"{ref}·p{c['n']}", nomes) for c in e['cenas']) + '\n'
     (colecao_de(id) / id).mkdir(exist_ok=True)
     (colecao_de(id) / id / 'roteiro.md').write_text(texto, encoding='utf-8')
 
@@ -309,14 +306,43 @@ ESQUEMA_TRECHO = {'title': 'trecho', 'type': 'object', 'additionalProperties': F
                        'texto_na_tela': {'type': 'string'}, 'entrada': {'type': 'string'}, 'destaque': {'type': 'string'},
                        'sons': {'type': 'string'}}}}}}
 
-PROMPT_INSERT = """Você vê um bloco de INSERT de um vídeo já editado: o material que aparece enquanto o criador fala.
-Conte o que acontece nele, em ordem, como um editor contaria a outro: qual material (o site, a página, a ferramenta, o
-filme, concretos), como entra (no corte, subindo, crescendo, desfocado, num card ou na tela toda), se fica parado ou tem
-zoom lento, zooms e mergulhos (em quê, em que palavra), destaques, rolagens, trocas e como sai. 2 a 4 frases concretas.
-NÃO descreva o layout (onde está o apresentador). O bloco tem {duracao:.1f} s."""
+# o que uma cena mostra: os grupos da página Referências ("as melhores formas de mostrar o Claude, um app, um site…")
+TIPOS = {'claude': 'Claude', 'ia': 'Outras IAs', 'app': 'Apps', 'site': 'Sites', 'github': 'GitHub', 'codigo': 'Código e terminal',
+         'posts': 'Posts e notícias', 'pessoas': 'Pessoas e filmagens', 'texto': 'Textos e números', 'motion': 'Motions', 'curso': 'Curso e aulas', 'outro': 'Outros'}
 
-ESQUEMA_INSERT = {'title': 'insert', 'type': 'object', 'additionalProperties': False, 'required': ['aparece'],
-                  'properties': {'aparece': {'type': 'string'}}}
+COMO_DESCREVER = """insert: uma ou duas frases curtas (até umas 35 palavras), em português simples: que tipo de insert é (gravação de tela, print,
+filmagem, motion, lettering), de que site, app ou programa, e o que se vê nele. Comece pelo material: "Gravação de tela do
+app do Claude, com o cursor abrindo a aba Code." Só o insert: nada do apresentador, da legenda, de sons, de como ele entra
+ou sai, nem de como refazer. Não cite códigos nem nomes de arquivo, e não invente o que não está dito.
+
+mostra: o que o insert mostra, um só:
+- claude: o Claude ou o Claude Code (o app, o site, o terminal com ele, o logo, uma conversa)
+- ia: outra IA ou ferramenta de IA (ChatGPT, Codex, Gemini, Lovable, Cursor, Midjourney…) em uso ou o logo dela
+- github: um repositório ou página do GitHub
+- codigo: código, arquivos, editor ou terminal que não seja o Claude
+- app: a interface de um aplicativo, programa ou dashboard, pronto ou feito com IA
+- site: um site ou página da web, pronto ou feito com IA
+- posts: um post, comentário, vídeo de rede social, notícia ou artigo
+- pessoas: uma filmagem ou foto de gente, lugar ou objeto real
+- texto: só palavras ou números na tela (lettering, título, preço, lista)
+- curso: a plataforma, as aulas, a oferta ou os alunos do curso
+- motion: uma animação que explica uma ideia (ícones, diagrama, 3D), quando nada acima serve
+- outro: nada disso"""
+
+PROMPT_INSERT = """Você vê o INSERT de um vídeo já editado: o material que aparece enquanto o criador fala. Descreva-o para um banco de referências.
+
+""" + COMO_DESCREVER
+
+_INSERT = {'insert': {'type': 'string'}, 'mostra': {'type': 'string', 'enum': list(TIPOS)}}
+ESQUEMA_INSERT = {'title': 'insert', 'type': 'object', 'additionalProperties': False, 'required': list(_INSERT), 'properties': _INSERT}
+
+PROMPT_DESCREVER = """Você organiza um banco de referências de edição de vídeo. Cada linha é uma cena: a fala, o que foi anotado sobre o insert
+que aparece nela, o nome da mídia e a ideia por trás. Reescreva cada uma no formato abaixo, a partir do que está anotado.
+
+""" + COMO_DESCREVER
+
+ESQUEMA_DESCREVER = {'title': 'cenas', 'type': 'object', 'additionalProperties': False, 'required': ['cenas'], 'properties': {'cenas': {
+    'type': 'array', 'items': {'type': 'object', 'additionalProperties': False, 'required': ['n', *_INSERT], 'properties': {'n': {'type': 'integer'}, **_INSERT}}}}}
 
 
 def _slug(nome: str) -> str:
@@ -370,48 +396,14 @@ def _bloco_imagem(arq: Path) -> dict:
     return {'type': 'image_url', 'image_url': {'url': 'data:image/jpeg;base64,' + base64.b64encode(arq.read_bytes()).decode()}}
 
 
-def _quadro(video: Path, t: float, destino: Path, altura: int = ALTURA_QUADRO, corte: str = '') -> Path:
-    ffmpeg('-ss', f'{max(t, 0):.3f}', '-i', str(video), '-frames:v', '1', '-vf', f'{corte}scale=-2:{altura}', '-q:v', '4', str(destino))
+def _quadro(video: Path, t: float, destino: Path, altura: int = ALTURA_QUADRO) -> Path:
+    ffmpeg('-ss', f'{max(t, 0):.3f}', '-i', str(video), '-frames:v', '1', '-vf', f'scale=-2:{altura}', '-q:v', '4', str(destino))
     return destino
 
 
-def fotos(id: str) -> int:
-    """As fotos de cada cena (`<id>/fotos/c<N>-<segundo>.jpg`, na lista `fotos` da cena): 4 por segundo no 1º segundo, que é
-    a entrada, e 2 no resto. São a referência visual de encaixe: a aba Quadros do app e o `modelos` da edição."""
-    arq, pasta = colecao_de(id) / f'{id}.json', colecao_de(id) / id
-    video, cenas = pasta / 'proxy.mp4', ler_json(arq)['cenas']
-    tempos = {}
-    for c in cenas:
-        a, b = c['ini'] + 0.05, max(c['fim'] - 0.08, c['ini'] + 0.06)
-        ts = [a + k * 0.25 for k in range(5)] + [a + 1.5 + k * 0.5 for k in range(int(max(0, b - a) * 2))]
-        tempos[c['n']] = [round(t, 2) for t in ts if t <= b]
-    destino = pasta / 'fotos'
-    shutil.rmtree(destino, ignore_errors=True)
-    destino.mkdir()
-    escala = "scale='if(gt(iw,ih),640,-2)':'if(gt(iw,ih),-2,640)'"
-
-    def lote(k: int):  # 30 s do vídeo por vez, numa leitura só: o 1º quadro a partir de cada instante
-        ts = sorted((t, n) for n, l in tempos.items() for t in l if k * 30 <= t < (k + 1) * 30)
-        if not ts:
-            return
-        ini = max(0, ts[0][0] - 1)
-        with tempfile.TemporaryDirectory() as tmp:
-            pega = '+'.join(f'(gte(t,{t - ini:.3f})*lt(prev_t,{t - ini:.3f}))' for t, _ in ts)
-            ffmpeg('-ss', f'{ini:.3f}', '-t', f'{ts[-1][0] - ini + 1:.3f}', '-i', str(video), '-an', '-vf', f"select='{pega}',{escala}",
-                   '-fps_mode', 'vfr', '-q:v', '5', f'{tmp}/%05d.jpg')
-            for (t, n), f in zip(ts, sorted(Path(tmp).glob('*.jpg')), strict=True):
-                shutil.move(f, destino / f'c{n}-{t:.2f}.jpg')
-    _paralelo(lote, range(int((cenas[-1]['fim'] if cenas else 0) // 30) + 1), 4)
-    e = ler_json(arq)
-    for c in e['cenas']:
-        c['fotos'] = [f"fotos/c{c['n']}-{t:.2f}.jpg" for t in tempos.get(c['n'], [])]
-    gravar_json(arq, e)
-    return sum(map(len, tempos.values()))
-
-
-def _tira(video: Path, tempos: list[float], base: Path, corte: str = '') -> Path:
+def _tira(video: Path, tempos: list[float], base: Path) -> Path:
     """Os quadros lado a lado, numa imagem só: é assim que se vê um movimento rápido."""
-    qs = [_quadro(video, t, base.with_name(f'{base.name}-{k}.jpg'), 560, corte) for k, t in enumerate(tempos)]
+    qs = [_quadro(video, t, base.with_name(f'{base.name}-{k}.jpg'), 560) for k, t in enumerate(tempos)]
     destino = base.with_name(f'{base.name}.jpg')
     if len(qs) == 1:
         return qs[0]
@@ -421,8 +413,8 @@ def _tira(video: Path, tempos: list[float], base: Path, corte: str = '') -> Path
     return destino
 
 
-def _clipe(video: Path, a: float, b: float, destino: Path, corte: str = '') -> Path:
-    ffmpeg('-ss', f'{a:.3f}', '-i', str(video), '-t', f'{b - a:.3f}', '-vf', f'{corte}scale=-2:640',
+def _clipe(video: Path, a: float, b: float, destino: Path) -> Path:
+    ffmpeg('-ss', f'{a:.3f}', '-i', str(video), '-t', f'{b - a:.3f}', '-vf', 'scale=-2:640',
            '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '28', '-c:a', 'aac', '-b:a', '64k', str(destino))
     return destino
 
@@ -576,15 +568,15 @@ def decupar(id: str) -> None:
                     try:
                         with tempfile.TemporaryDirectory() as tmp:
                             visto = _visto(pasta / 'proxy.mp4', c['ini'], c['fim'], Path(tmp))
-                            r = perguntar(PROMPT_INSERT.format(duracao=c['fim'] - c['ini']),
+                            r = perguntar(PROMPT_INSERT,
                                           [{'type': 'text', 'text': f"Visto antes, em pedaços: {c.get('insert') or '—'}"}, visto],
                                           ESQUEMA_INSERT, 2000, 120)
-                        novo = (r.get('aparece') or '').strip()
+                        novo = {'insert': r['insert'].strip(), 'mostra': r['mostra']} if r.get('insert') else None
                     except RuntimeError as x:
                         if 'crédito' in str(x):
                             raise
                         traceback.print_exc()
-                        novo = ''
+                        novo = None
                     feitos[0] += 1
                     _estado(id, feitos=feitos[0], total=len(blocos))
                     return c['n'], novo
@@ -593,7 +585,7 @@ def decupar(id: str) -> None:
                 e = ler_json(arq)
                 for c in e['cenas']:
                     if vistos.get(c['n']):
-                        c['insert'] = vistos[c['n']]
+                        c |= vistos[c['n']]
                 gravar_json(arq, e)
             elif passo == 'inserir':
                 inserir(id, forcar=True)
@@ -604,7 +596,6 @@ def decupar(id: str) -> None:
                     _quadro(pasta / 'proxy.mp4', (c['ini'] + c['fim']) / 2, pasta / 'quadros' / f"p{c['n']}.jpg")
                     c['quadro'] = f"quadros/p{c['n']}.jpg"
                 gravar_json(arq, e)
-                fotos(id)
                 roteiro(id)
             print(f'  ✓ {ROTULOS[passo]:<22}{time.time() - t:6.1f} s', flush=True)
         _estado(id, estado='pronto', passo=None, feitos=0, total=0)
@@ -614,252 +605,62 @@ def decupar(id: str) -> None:
         raise SystemExit(1)
 
 
-# ---------------------------------------------------------------- a edição de cada cena (como foi montada)
+# ---------------------------------------------------------------- as cenas como referência (a página Referências)
 
-PROMPT_EDICAO = """Você é editor de vídeo e explica a outro editor, que não viu o vídeo, o INSERT de uma cena: o material que aparece
-enquanto o apresentador fala. Com a sua explicação ele precisa conseguir encontrar ou recriar aquele material e montá-lo igual.
-
-Você recebe a transcrição do vídeo, a fala desta cena, a cena em vídeo com áudio e duas tiras de quadros, lidas da esquerda
-para a direita: a ENTRADA (o primeiro quadro é o fim da cena anterior; os outros são o primeiro meio segundo, bem de perto) e a
-CENA INTEIRA. O vídeo é visto devagar e perde os movimentos rápidos: para a entrada e a saída, confie nas tiras.
-
-Fale SÓ do insert. Não descreva o apresentador, os gestos dele, o cenário, a legenda, nem diga que a tela é dividida: isso já se
-sabe. Não diga "a cena" nem "corte seco"; comece pelo próprio material ("O terminal do Claude Code…").
-
-paragrafo: a explicação, corrida e calma, como quem conta em voz alta. Passe por estes pontos, só pelos que existirem:
-- O que é, exatamente, e de onde veio: que site, app ou programa, que página ou tela dele, o que está aberto ali (nomes,
-  títulos e comandos que dá para ler). Se você está deduzindo a origem, diga "parece".
-- O que acontece nele, passo a passo, e em que palavra da fala: o que é digitado, clicado, selecionado, rolado, o que surge.
-- Como ele se liga à fala: o que ele prova, mostra ou ilustra do que está sendo dito.
-- Como foi feito, para refazer: gravação de tela (de quem fazendo o quê), print, filmagem ou motion; como está montado (card
-  flutuando ou tela cheia, sobre que fundo); se há zoom, em quê; se são duas ou mais mídias, como uma troca pela outra.
-- Se for um motion: os elementos dele, a ordem em que aparecem, como cada um se move e como termina.
-O tamanho é o que o insert pede: um print parado cabe em duas ou três frases; uma sequência com várias coisas pode ter um
-parágrafo grande. Não encha: não diga o que NÃO acontece, não elogie, não repita a fala inteira.
-
-entrada: uma frase curta sobre como a mídia entra na tela (e como sai, se não for um simples corte). Ex.: "Sobe de trás da linha
-da divisão e assenta." Vazio se ela só aparece, sem movimento.
-
-sons: os efeitos que você OUVE com clareza no áudio, além da voz e da trilha, cada um com a palavra em que toca. Ex.:
-"teclado enquanto o comando é digitado". Lista vazia se não ouve nenhum: movimento na tela não quer dizer que há som.
-
-Escreva simples e concreto, no presente, sem porcentagens, sem segundos e sem termos técnicos de animação.
-
-Compare os quadros das tiras um a um antes de escrever. Os enganos mais comuns:
-- Dizer que o card já entra parado. Veja a borda de cima dele em cada quadro da ENTRADA: se muda, ele sobe, desce ou cresce.
-- Dizer que ele vem de um lado. Só se ele aparece cortado na borda; se surge no lugar, ganhando nitidez, ele surge.
-- Inventar ou perder um zoom. Siga a MEDIDA que vem junto, feita no computador: ela diz se o conteúdo cresceu. Olhe a tira para
-  ver qual zoom é: o card inteiro cresce, ou só o conteúdo cresce dentro da moldura parada. Se a medida diz que não cresceu,
-  não existe zoom: o que se move está rolando ou subindo.
-- Tomar a legenda por título. A legenda é a palavra branca que troca a cada instante acompanhando a fala: ignore-a.
-- Dizer que uma mídia corta para a outra quando uma empurra a outra. Procure um quadro com as duas na tela.
-
-Exemplo de paragrafo (de outro vídeo): "A caixa de entrada do Gmail, no navegador, com um e-mail de cliente aberto pedindo um
-orçamento. Em «responde sozinho», o cursor clica em Responder e o texto da resposta vai se escrevendo linha por linha, sem
-ninguém digitar: é a prova de que o agente faz o trabalho dele. Para refazer, basta gravar a tela do Gmail com o agente
-respondendo a um e-mail de teste, fechada na conversa, sem a barra do navegador, e pôr a gravação num card de cantos
-arredondados sobre um degradê escuro de verde para preto."
-"""
-
-ESQUEMA_EDICAO = {'title': 'edicao', 'type': 'object', 'additionalProperties': False, 'required': ['paragrafo', 'entrada', 'sons'],
-                  'properties': {'paragrafo': {'type': 'string'}, 'entrada': {'type': 'string'},
-                                 'sons': {'type': 'array', 'items': {'type': 'string'}}}}
-def _medida(video: Path, a: float, b: float, parte: float) -> str:
-    """O zoom, medido: quanto o conteúdo cresceu entre os quadros (pontos iguais achados nos dois). Ao olho, e ao modelo, um
-    zoom dentro do card se confunde com o texto rolando."""
-    import cv2
-    import numpy as np
-    cap, sift = cv2.VideoCapture(str(video)), cv2.SIFT_create(3000)
-
-    def pontos(t: float):
-        cap.set(cv2.CAP_PROP_POS_MSEC, t * 1000)
-        ok, img = cap.read()
-        return sift.detectAndCompute(cv2.cvtColor(img[:int(img.shape[0] * parte)], cv2.COLOR_BGR2GRAY), None) if ok else ((), None)
-
-    def passo(x, y):
-        if x[1] is None or y[1] is None or min(len(x[0]), len(y[0])) < 20:
-            return None
-        pares = [m[0] for m in cv2.BFMatcher().knnMatch(x[1], y[1], k=2) if len(m) == 2 and m[0].distance < 0.7 * m[1].distance]
-        if len(pares) < 20:
-            return None
-        m, bons = cv2.estimateAffinePartial2D(np.float32([x[0][p.queryIdx].pt for p in pares]),
-                                              np.float32([y[0][p.trainIdx].pt for p in pares]), ransacReprojThreshold=3)
-        return float(np.hypot(m[0, 0], m[1, 0])) if m is not None and bons.sum() >= 20 else None
-
-    ini = a + min(0.6, (b - a) * 0.4)
-    vistos = [pontos(ini + (b - 0.12 - ini) * k / 4) for k in range(5)]
-    cap.release()
-    passos = [p for p in map(passo, vistos, vistos[1:]) if p]
-    if not passos:
-        return 'MEDIDA: não deu para medir o zoom (a mídia muda demais).'
-    total = float(np.prod(passos))
-    if total >= 1.06:
-        return f'MEDIDA: depois da entrada, o conteúdo cresce {total:.2f}× ({"mais no começo" if passos[0] - 1 > (total - 1) / 2 else "aos poucos"}): há zoom.'
-    if total >= 1.012:
-        return 'MEDIDA: depois da entrada, o conteúdo cresce só um pouquinho, devagar: um zoom quase imperceptível.'
-    if total <= 0.95:
-        return f'MEDIDA: depois da entrada, o conteúdo encolhe ({total:.2f}×): a imagem se afasta.'
-    return 'MEDIDA: depois da entrada, o conteúdo não cresce: não há zoom.'
-
-
-SO_O_INSERT = {'dividida-50-50': 0.54, 'dividida-70-30': 0.74}  # nas divididas, o modelo só vê a parte de cima
-
-
-def ritmo(e: dict) -> str:
-    """O ritmo do vídeo, contado (sem modelo): quantas cenas, quanto duram e quanto do tempo é de cada disposição."""
-    cenas = [c for c in e['cenas'] if c.get('duracao')]
-    total = sum(c['duracao'] for c in cenas) or 1
-    durs = sorted(c['duracao'] for c in cenas)
-    nomes, soma = disposicoes(), {}
-    for c in cenas:
-        n, d = soma.get(c['disposicao'], (0, 0))
-        soma[c['disposicao']] = (n + 1, d + c['duracao'])
-    v = lambda x: f'{x:.1f}'.replace('.', ',')  # noqa: E731
-    return (f'{len(cenas)} cenas em {total:.0f} s: uma troca a cada {v(total / len(cenas))} s (mediana {v(durs[len(durs) // 2])} s, '
-            f'da mais curta, {v(durs[0])} s, à mais longa, {v(durs[-1])} s). '
-            + ' · '.join(f'{nomes.get(k, k)} {100 * d / total:.0f}% do tempo ({n})' for k, (n, d) in sorted(soma.items(), key=lambda x: -x[1][1])))
-
-
-def edicao(id: str, so: list[int] | None = None) -> None:
-    """O insert de cada cena explicado para refazer: `insert` (o parágrafo), `entrada` e `sons`. Full ator fica sem nada. O
-    que havia antes vai para `<id>/antes-edicao.json`; cena corrigida pelo criador só é refeita se pedida pelo número."""
-    arq, pasta = colecao_de(id) / f'{id}.json', colecao_de(id) / id
+def descrever(id: str) -> int:
+    """O insert de cada cena em uma ou duas frases (`insert`) e o que ele mostra (`mostra`, um dos TIPOS), escritos do que
+    já estava anotado, sem ver o vídeo. O texto que o criador corrigiu (`editado`) fica; o de antes vai para
+    `<id>/antes-referencias.json`. Só as cenas ainda sem `mostra`."""
+    arq = colecao_de(id) / f'{id}.json'
     e = ler_json(arq)
-    if not (pasta / 'antes-edicao.json').exists():
-        gravar_json(pasta / 'antes-edicao.json', e)
-    palavras = ler_json(pasta / 'palavras.json')['palavras']
-    video = pasta / 'proxy.mp4'
-    tudo = ' '.join(w['texto'] for w in palavras)
+    antes = colecao_de(id) / id / 'antes-referencias.json'
+    if not antes.exists():
+        gravar_json(antes, e)
+    cenas = [c for c in e['cenas'] if c['disposicao'] != 'full-ator' and not c.get('mostra')]
 
-    def uma(c: dict):
-        a, b = c['ini'], c['fim']
-        parte = SO_O_INSERT.get(c['disposicao'], 1)
-        corte = f'crop=iw:ih*{parte}:0:0,'
-        dita = ' '.join(w['texto'] for w in palavras if a - 0.05 <= w['inicio'] < b)
-        with tempfile.TemporaryDirectory() as tmp:
-            blocos = [{'type': 'text', 'text': f'Transcrição do vídeo: {tudo}\n\nA fala desta cena: {dita or "—"}\n\n{_medida(video, a, b, parte)}'}]
-            if b - a >= MIN_VIDEO:
-                blocos += [{'type': 'text', 'text': 'A cena em vídeo, com o áudio:'}, _bloco_video(_clipe(video, a, b, Path(tmp) / 'cena.mp4', corte))]
-            n = max(4, min(16, round((b - a) * 4)))
-            for rotulo, tempos in (('ENTRADA', [max(a - 0.06, 0), *(a + 0.03 + k * 0.07 for k in range(8))]),
-                                   ('CENA INTEIRA', [a + 0.03 + (b - a - 0.08) * k / (n - 1) for k in range(n)])):
-                for k in range(0, len(tempos), 6):
-                    blocos += [{'type': 'text', 'text': rotulo + (' (continua)' if k else '')},
-                               _bloco_imagem(_tira(video, [t for t in tempos[k:k + 6] if t < b], Path(tmp) / f'{rotulo[:4]}{k}', corte))]
-            return c['n'], perguntar(PROMPT_EDICAO, blocos, ESQUEMA_EDICAO, 6000, 180, 'medium')
-
-    def fazer(c: dict) -> bool:
-        return c['n'] in so if so else not c.get('editado')
-
-    feitas = dict(_paralelo(uma, [c for c in e['cenas'] if c['disposicao'] != 'full-ator' and fazer(c)], 8))
+    def lote(grupo: list[dict]) -> list[dict]:
+        linhas = [f"[{c['n']}] fala: \"{c.get('fala', '')}\" | anotado: {(c.get('insert') or '')[:700]} | mídia: "
+                  f"{', '.join(x['nome'] or x['codigo'] for x in usado(c)) or '—'} | ideia: {c.get('aparece_antigo') or c.get('aparece') or '—'}" for c in grupo]
+        return perguntar(PROMPT_DESCREVER, '\n'.join(linhas), ESQUEMA_DESCREVER, 1000 + 130 * len(grupo), 120).get('cenas') or []
+    novas = {r['n']: r for l in _paralelo(lote, [cenas[k:k + 25] for k in range(0, len(cenas), 25)], 3) for r in l}
     e = ler_json(arq)
     for c in e['cenas']:
-        r = feitas.get(c['n']) or {}
-        if r.get('paragrafo') or (c['disposicao'] == 'full-ator' and fazer(c)):
-            for k in ('insert', 'entrada', 'sons', 'destaque', 'texto_na_tela'):
-                c.pop(k, None)
-            c |= {k: v for k, v in (('insert', (r.get('paragrafo') or '').strip()), ('entrada', (r.get('entrada') or '').strip()),
-                                    ('sons', r.get('sons'))) if v}
-    e['ritmo'] = ritmo(e)
+        if r := novas.get(c['n']):
+            c['mostra'] = r['mostra']
+            if r['insert'].strip() and not c.get('editado'):
+                c['insert'] = r['insert'].strip()
     gravar_json(arq, e)
     roteiro(id)
+    return len(novas)
 
 
-# ---------------------------------------------------------------- as cenas da Calibragem em que um vídeo novo se baseia
-
-PROMPT_MODELOS = """Você ajuda um editor a montar um vídeo novo no estilo de vídeos já aprovados. Ele tem as cenas do vídeo novo (o que é
-dito e o que deve aparecer) e uma biblioteca de cenas prontas. Para cada cena nova, escolha até 3 cenas da biblioteca que servem
-de MODELO VISUAL: o que se copia é como mostrar, encaixar e animar, não o assunto.
-
-Escolha pela mesma situação, nesta ordem: o mesmo papel da frase (abrir com uma promessa, dizer o nome de uma ferramenta, provar,
-listar, comparar, dar um preço, dar uma opinião, chamar para a ação) com o mesmo tipo de material (gravação de tela, print de
-página, b-roll filmado, motion, lettering); depois a mesma disposição da tela; depois uma duração parecida. Prefira modelos de
-vídeos diferentes, e não repita o mesmo modelo em cenas vizinhas. Menos é melhor: um modelo certo vale mais que três mais ou menos.
-Se nada se parece de verdade, devolva a lista vazia para aquela cena.
-
-Em cada modelo, `copiar` diz em uma ou duas frases, em português simples, o que o editor deve repetir dele na cena nova: o tipo de
-material, o que nele acontece, como encaixa e entra, e se tem zoom. Só o que está escrito na biblioteca; não invente."""
-
-ESQUEMA_MODELOS = {'title': 'modelos', 'type': 'object', 'additionalProperties': False, 'required': ['cenas'], 'properties': {
-    'cenas': {'type': 'array', 'items': {'type': 'object', 'additionalProperties': False, 'required': ['n', 'modelos'], 'properties': {
-        'n': {'type': 'integer'}, 'modelos': {'type': 'array', 'items': {
-            'type': 'object', 'additionalProperties': False, 'required': ['codigo', 'copiar'],
-            'properties': {'codigo': {'type': 'string'}, 'copiar': {'type': 'string'}}}}}}}}}
-
-
-def _folha(modelos: list[dict], destino: Path) -> None:
-    """As fotos dos modelos de uma cena numa imagem só: uma linha por modelo, o código em cima, a entrada e o resto da cena."""
-    import cv2
-    import numpy as np
-    linhas = []
-    for m in modelos:
-        fs = m['fotos'] if len(m['fotos']) <= 7 else m['fotos'][:3] + [m['fotos'][3 + round(k * (len(m['fotos']) - 4) / 3)] for k in range(4)]
-        imgs = [cv2.imread(str(f)) for f in fs]
-        alt = 420 if imgs[0].shape[0] > imgs[0].shape[1] else 200
-        imgs = [cv2.copyMakeBorder(cv2.resize(i, (round(i.shape[1] * alt / i.shape[0]), alt)), 0, 0, 0, 6, cv2.BORDER_CONSTANT, value=(255, 255, 255)) for i in imgs]
-        titulo = np.full((34, sum(i.shape[1] for i in imgs), 3), 255, np.uint8)
-        cv2.putText(titulo, m['codigo'].replace('·', ' '), (4, 25), cv2.FONT_HERSHEY_SIMPLEX, 0.8, (0, 0, 0), 2)
-        linhas.append(np.vstack([titulo, np.hstack(imgs)]))
-    larg = max(x.shape[1] for x in linhas)
-    cv2.imwrite(str(destino), np.vstack([cv2.copyMakeBorder(x, 0, 0, 0, larg - x.shape[1], cv2.BORDER_CONSTANT, value=(255, 255, 255)) for x in linhas]))
-
-
-def modelos(slug: str, so: list[int] | None = None) -> str:
-    """Para cada cena de um projeto com insert, até 3 cenas da Calibragem para se basear: o que copiar de cada uma (no texto
-    devolvido e em `modelos/modelos.md`) e as fotos delas (`modelos/c<N>.jpg`). Uma chamada ao modelo por lote de cenas, em paralelo."""
-    from motor.projeto import Projeto, efetiva
-    p = Projeto(BIBLIOTECA.parent / 'projetos' / slug)
-    ws, cenas = p['palavras']['palavras'], p['cenas']['cenas']
-    pos, tempo = {w['id']: i for i, w in enumerate(ws)}, p.tempo()
-    novas = []
-    for n, (c, (ini, fim)) in enumerate(zip(cenas, tempo.das_cenas(cenas)), 1):
-        ef = efetiva(c)
-        if ini is None or ef['disposicao'] == 'full-ator' or (so and n not in so):
-            continue
-        a, b = (pos[x] for x in c['palavras'])
-        fala = ' '.join(w['texto'] for w in ws[a:b + 1] if tempo.da_palavra(w['id']) is not None)
-        novas.append((n, f"cena {n} | {ef['disposicao']} | {fim - ini:.1f} s | \"{fala}\" | deve aparecer: {ef.get('aparece') or '—'}", fala, ef.get('aparece') or ''))
-    vsl = (p['projeto'].get('categoria') or '').lower() == 'vsl'
+def favoritas(tipo: str | None = None, categoria: str | None = None) -> str:
+    """O que o agente lê antes dos inserts: por tipo, as cenas que o criador favoritou e, depois, as que aprovou."""
     por_id = {v['id']: k for k, v in codigos().items() if v.get('tipo') in ('exemplo', 'referencia')}
-    acervo, linhas = {}, []
+    grupos: dict[str, list] = {t: [] for t in TIPOS if tipo in (None, t)}
     for col in COLECOES:
         for f in sorted((BIBLIOTECA / col).glob('*.json')):
             e = ler_json(f)
-            if ((e.get('categoria') == 'VSL') != vsl) or (e.get('analise') or {}).get('estado', 'pronto') != 'pronto' or f.stem not in por_id:
-                continue
-            for c in e['cenas']:
-                fs = [f.with_suffix('') / x for x in c.get('fotos') or []]
-                if c['disposicao'] == 'full-ator' or not fs:
-                    continue
-                cod = f"{por_id[f.stem]}·p{c['n']}"
-                extra = ' | '.join(f'{r}: {c[k]}' for r, k in (('entrada', 'entrada'), ('destaque', 'destaque'), ('preset', 'preset')) if c.get(k))
-                acervo[cod] = {'codigo': cod, 'fotos': [x for x in fs if x.exists()], 'disposicao': c['disposicao'], 'preset': c.get('preset')}
-                linhas.append(f"{cod} | {c['disposicao']} | {c.get('duracao') or 0:.1f} s | \"{c['fala']}\" | {c.get('aparece') or ''} | {(c.get('insert') or '')[:200 if vsl else 420]} | {extra}")
-    if not novas or not linhas:
-        return 'Nenhuma cena com insert no projeto, ou nenhuma cena na Calibragem desta categoria.'
+            for c in e.get('cenas') or []:
+                if c.get('mostra') in grupos and (c.get('favorito') or c.get('estado') == 'aprovado') and categoria in (None, e.get('categoria')):
+                    grupos[c['mostra']].append((not c.get('favorito'), f"{'✓' if not c.get('favorito') else '★'} {por_id.get(f.stem)}·p{c['n']} "
+                        f"[{e.get('categoria')} · {c['disposicao']} · {c.get('duracao') or 0:.1f} s{' · ' + c['preset'] if c.get('preset') else ''}] {c.get('insert') or ''} — \"{c.get('fala', '')}\""))
+    return '\n\n'.join(f'## {TIPOS[t]} ({t})\n' + ('\n'.join(x for _, x in sorted(l)) or 'nenhuma favorita nem aprovada ainda') for t, l in grupos.items())
 
-    def lote(grupo: list) -> list[dict]:
-        return perguntar(PROMPT_MODELOS, 'BIBLIOTECA\n' + '\n'.join(linhas) + '\n\nCENAS NOVAS\n' + '\n'.join(x[1] for x in grupo),
-                         ESQUEMA_MODELOS, 2500 + 400 * len(grupo), 180).get('cenas') or []
-    # a biblioteca vai inteira em cada chamada (numa VSL, é quase todo o custo): o 1º lote sozinho, para os outros a lerem do
-    # cache do modelo, que custa um décimo
-    tam = 30 if vsl else 10
-    lotes = [novas[k:k + tam] for k in range(0, len(novas), tam)]
-    achados = {r['n']: r['modelos'] for l in [lote(lotes[0]), *_paralelo(lote, lotes[1:], 6)] for r in l}
-    pasta = p.pasta / 'modelos'
-    pasta.mkdir(exist_ok=True)
-    blocos = {int(m[1]): m[0].strip() for m in re.finditer(r'^## Cena (\d+)\n.*?(?=^## Cena |\Z)', (pasta / 'modelos.md').read_text(), re.S | re.M)} if so and (pasta / 'modelos.md').exists() else {}
-    for n, _, fala, aparece in novas:
-        ms = [{**acervo[m['codigo']], 'copiar': m['copiar']} for m in achados.get(n, []) if acervo.get(m['codigo'], {}).get('fotos')][:3]
-        (pasta / f'c{n}.jpg').unlink(missing_ok=True)
-        if ms:
-            _folha(ms, pasta / f'c{n}.jpg')
-        blocos[n] = '\n'.join([f'## Cena {n}', f'"{fala}" → {aparece or "—"}',
-                               *(f"- {m['codigo']} ({m['disposicao']}{', ' + m['preset'] if m['preset'] else ''}): {m['copiar']}" for m in ms),
-                               f'Fotos: projetos/{slug}/modelos/c{n}.jpg' if ms else '- nada parecido na Calibragem'])
-    texto = '\n\n'.join(blocos[n] for n in sorted(blocos)) + '\n'
-    (pasta / 'modelos.md').write_text(texto, encoding='utf-8')
-    return '\n\n'.join(blocos[x[0]] for x in novas)
+
+def ver(cods: list[str], destino: Path) -> list[Path]:
+    """Cada cena citada (REF-65·p9) numa tira de quadros, para o agente assistir: a entrada de perto e depois o resto."""
+    feitas = []
+    for cod in cods:
+        ref, _, n = cod.replace('.p', '·p').partition('·p')
+        id = (codigos().get(ref) or {}).get('id')
+        c = next((c for c in (ler_json(colecao_de(id) / f'{id}.json') or {}).get('cenas', []) if str(c['n']) == n), None) if id else None
+        if not c:
+            raise SystemExit(f'{cod} não existe (ex.: REF-65·p9).')
+        a, d = c['ini'] + 0.04, c['fim'] - c['ini'] - 0.12
+        tempos = [a + min(x, d * k / 3) for k, x in enumerate((0, 0.2, 0.45))] + [a + d * k / 4 for k in range(2, 5)]
+        feitas.append(_tira(colecao_de(id) / id / 'proxy.mp4', tempos, destino / f'{ref}-p{n}'))
+    return feitas
 
 
 def main_decupar(args: list[str]) -> None:
@@ -889,21 +690,20 @@ def main() -> None:
     args = sys.argv[1:]
     if args[:1] == ['decupar']:
         return main_decupar(args[1:])
-    if args[:1] == ['edicao'] and len(args) > 1:
-        edicao(args[1], [int(n) for n in args[2:]])
-        return print(f'{args[1]}: a edição das cenas gravada')
-    if args[:1] == ['fotos'] and len(args) == 2:
-        for i in sorted(f.stem for c in COLECOES for f in (BIBLIOTECA / c).glob('*.json')) if args[1] == 'todos' else [args[1]]:
-            print(f'{i}: {fotos(i)} fotos', flush=True)
-        return None
-    if args[:1] == ['modelos'] and len(args) > 1:
-        return print(modelos(args[1], [int(n) for n in args[2:]]))
+    if args[:1] == ['favoritas']:
+        cat = next((a for a in args[1:] if a in CATEGORIAS), None)
+        tipo = next((a for a in args[1:] if a not in CATEGORIAS), None)
+        if tipo and tipo not in TIPOS:
+            raise SystemExit(f'Tipos: {", ".join(TIPOS)}')
+        return print(favoritas(tipo, cat))
+    if args[:1] == ['ver'] and len(args) > 1:
+        return print('\n'.join(map(str, ver(args[1:], Path(tempfile.mkdtemp(prefix='ref-'))))))
     if args[:1] == ['transicoes']:
         transicoes_md(args[1] if len(args) > 1 else None)
         return print('transicoes-<categoria>.md gravados em biblioteca/exemplos/')
     forcar = '--forcar' in args
     args = [a for a in args if a != '--forcar']
-    if len(args) != 2 or args[0] not in ('inserir', 'roteiro'):
+    if len(args) != 2 or args[0] not in ('inserir', 'descrever', 'roteiro'):
         raise SystemExit(__doc__)
     ids = sorted(f.stem for c in COLECOES for f in (BIBLIOTECA / c).glob('*.json')) if args[1] == 'todos' else [args[1]]
     for i in ids:
@@ -911,6 +711,8 @@ def main() -> None:
             raise SystemExit(f'{i} não existe em biblioteca/exemplos/ nem em biblioteca/referencias/.')
         if args[0] == 'inserir':
             print(f'{i}: {inserir(i, forcar)} cena(s) reescrita(s)')
+        elif args[0] == 'descrever':
+            print(f'{i}: {descrever(i)} cena(s) descrita(s)', flush=True)
         else:
             roteiro(i)
             print(f'{i}: roteiro.md gravado')

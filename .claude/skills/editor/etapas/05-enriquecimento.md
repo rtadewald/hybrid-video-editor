@@ -5,9 +5,7 @@ Only after **every insert is placed** (phase 1 complete: `ed <slug> validar` wit
 
 ## Read the examples — now the whole block
 
-Open again the image of the scene you modeled on (`projetos/<slug>/modelos/c<N>.jpg`, `04-inserts.md`): the entrance, the
-size and the zoom you choose here should give the same result on screen. Then, for the scenes you modeled on (the REF and
-VID codes in each option's `nota`) and the similar moments of the category:
+For the scenes you modeled on (the REF and VID codes in each option's `nota`; `calibragem.py ver` shows them again) and the similar moments of the category:
 
 ```bash
 uv run ferramentas/ed.py codigo REF-47·p3 REF-47·p18 REF-05·p7     # the whole scene: preset, texto_na_tela, camera, zoom_ator…

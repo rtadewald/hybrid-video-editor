@@ -6,29 +6,25 @@ until it is "that's it", not the first one that will do. **The three routes** (`
 media as it is with a ready preset, a Personalizado piece, or a new preset proposed first. Choose the media for what it
 shows; the preset (phase 2) adapts to its format, never the media to the preset.
 
-## First: the scenes to model on
+## First: watch the creator's favorites
 
-Before choosing any media, find which scenes of the Calibragem each new scene should be based on, and **look at them**:
+In the app's Referências page the creator marks, by what the insert shows, the best ways to show it: ★ favorite or
+✓ approved. **Before choosing any media, see them**: for each type this video needs (its scenes show Claude, an app, a
+site…), list the marked scenes and watch the ones closest to yours.
 
 ```bash
-uv run ferramentas/calibragem.py modelos <slug>          # every scene with an insert; `modelos <slug> 7 12` redoes only those
+uv run ferramentas/calibragem.py favoritas               # every type; or one: `favoritas claude`, `favoritas site VSL`
+uv run ferramentas/calibragem.py ver REF-65·p9 VID-02·p7  # each scene as one strip of frames (the entrance, then the rest): Read it
 ```
 
-It compares each scene's speech and `aparece` with every scene of the Calibragem of the same kind (VSL with VSL, Reels and
-Ads together) and gives up to 3 models: the code, what to copy from it, and one image with its photos
-(`projetos/<slug>/modelos/c<N>.jpg`: one row per model, the entrance first, then the rest). The texts stay in
-`projetos/<slug>/modelos/modelos.md`. For each scene, before searching the bank:
+Types: claude, ia (other AIs), app, site, github, codigo, posts, pessoas, texto, motion, curso, outro.
 
-1. **Open the image** (Read) and see how it was solved: the kind of material, its size in the frame, where it sits, what
-   is behind it, how it enters, whether it zooms or the page scrolls.
-   The text beside the code only points the way and can be wrong: **what the photos show wins**.
-2. **Choose one model** and copy the way of showing, never the subject: if it is a page in a floating card that rises and
-   scrolls, look in the bank for *this* subject's page, to be shown that way. Discard a model that doesn't fit the sentence.
-3. **Cite it** in the option's `nota` (`VID-02·p7: the repo in a card, scrolling`). Phase 2 returns to the same image for
-   the entrance, the preset and the zoom.
-
-No model for a scene? Read the similar moments of `03-direcao.md`; if nothing is similar, say so at delivery.
-All the photos of a scene: `biblioteca/<exemplos|referencias>/<id>/fotos/c<N>-<second>.jpg` (the Quadros tab of the app).
+- Model the scene on a favorite of its type: the kind of material, its size and place in the frame, the background, how
+  it moves. Copy the way of showing, never the subject. ★ before ✓; don't repeat the same model in neighboring scenes.
+- Cite it in the option's `nota` (`REF-65·p9: the app in a card, the cursor working`); phase 2 returns to it for the
+  preset and the zoom.
+- A type with nothing marked: use the similar moments of `03-direcao.md` and say at delivery which types have no
+  favorites yet. A scene marked `recusado` is never a model. Only the creator marks; never mark for him.
 
 ## Rules for every insert
 

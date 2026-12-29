@@ -156,20 +156,16 @@ motion). Onde a mídia é óbvia (uma gravação do criador, o vídeo oficial), 
 - ✅ **Projetos e legenda por cena** (24/12): os cards levam o estado e a categoria em cores; o botão direito abre,
   aprova ou volta a entregue, arquiva (estado `arquivado`, fora de "Todos"), muda o estado e manda para a lixeira. Na
   cena, um check desliga a legenda só nela (`cena N legenda nao|sim`).
-- ✅ **Uma Calibragem só** (28/12): a página Referências acabou; os projetos do app (REF) e os vídeos externos (VID)
+- ✅ **Uma Calibragem só** (28/12): os projetos do app (REF) e os vídeos externos (VID)
   ficam juntos na Calibragem, com um chip de origem em cada um e um filtro. Os dois ensinam; se discordam, vale o projeto.
-- ⏳ **O insert de cada cena, explicado para refazer** (28/12): `calibragem.py edicao` grava em `insert` **um parágrafo** só
-  sobre o insert (o que é, de que site ou app veio, o que acontece e em que palavra, como se liga à fala, como recriar), e ao
-  lado só `entrada` (como a mídia entra) e `sons`. Nada sobre o ator; **Full ator fica sem texto**. Nas divididas, o modelo só
-  vê a parte de cima. O zoom é **medido em código** (`_medida`: quanto o conteúdo cresceu) e vai pronto no pedido. Antes foram
-  testados campos separados (preenchia o que não existe) e um parágrafo da cena toda (gastava com o ator). Só no grill-me
-  (VID-02), sem correção à mão, à espera da aprovação; depois entra no `decupar` e os outros vídeos são recalibrados. O
-  `ritmo` fica só no roteiro.md.
-- **As fotos de cada cena** (29/12): `calibragem.py fotos` tira 4 por segundo no 1º segundo (a entrada) e 2 no resto, em
-  `<id>/fotos/`; a decupagem de um vídeo novo já as tira. No app, a aba **Quadros** da Calibragem (clicar numa foto leva o vídeo a ela).
-- ⏳ **As cenas em que se basear** (29/12): antes de escolher os inserts, `calibragem.py modelos <slug>` acha, para cada cena
-  nova, até 3 cenas parecidas da Calibragem (pelo papel da frase e o tipo de material, não pelo assunto), diz o que copiar e
-  monta uma imagem com as fotos delas em `projetos/<slug>/modelos/`; o editor olha a imagem, escolhe uma e a cita na `nota`.
+- **O insert de cada cena, em uma ou duas frases** (29/12): que tipo de insert é, de que site ou app, o que se vê; e o que ele
+  **mostra** (um tipo: Claude, Outras IAs, Apps, Sites, GitHub, Código e terminal, Posts e notícias, Pessoas e filmagens, Textos e
+  números, Motions, Curso e aulas, Outros). Sem som, entrada, nem como refazer; Full ator fica sem texto. A decupagem de um vídeo novo já escreve os
+  dois; `calibragem.py descrever` os tira do que estava anotado (o de antes fica em `<id>/antes-referencias.json`). Foram testados
+  e saíram: a edição explicada num parágrafo grande e as fotos de cada cena.
+- **Referências** (29/12, como no 18): a página com cada cena com insert dos vídeos da Calibragem, sozinha, separada pelo que
+  mostra. O criador favorita (★) e aprova; `calibragem.py favoritas` lista as marcadas por tipo e `ver` mostra a cena numa tira de
+  quadros: o agente assiste às do tipo antes de escolher os inserts (`04-inserts.md`). `mostra`, `favorito` e `estado` moram na cena.
 - ✅ **Botão direito na Calibragem e nas Referências** (27/12): o mesmo menu dos Projetos nos cartões — abrir (ou em
   outra aba), renomear, mover para outra categoria, tentar decupar de novo (quando deu erro), copiar o código, abrir no
   Finder e mandar para a lixeira (o JSON e a pasta de mídia juntos; a página Lixeira restaura os dois).

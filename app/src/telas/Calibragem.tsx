@@ -14,16 +14,17 @@ import { CartaoPreset, type Preset } from './Presets'
 // texto corrido à direita (o roteiro.md, com o trecho atual marcado) e, embaixo, a linha do tempo com as cenas na cor
 // da disposição, os elementos e a fala. Só leitura: o exemplo é o que foi aprovado. Cada exemplo tem o seu código
 // (REF-47) e cada cena também (REF-47·p3), copiáveis para citar no chat.
-type CenaEx = {
+export type CenaEx = {
   n: number; fala?: string; disposicao?: string; tipo?: string | null; aparece?: string; insert?: string; midias?: string[]
-  motion?: string; preset?: string | null; ini?: number; fim?: number; duracao?: number; quadro?: string; fotos?: string[]; texto_na_tela?: string[]
+  motion?: string; preset?: string | null; ini?: number; fim?: number; duracao?: number; quadro?: string; texto_na_tela?: string[]
   zoom_ator?: string; camera?: string; usado?: { codigo: string; nome: string }[]; destaque?: string; entrada?: string; sons?: string[] | string
+  mostra?: string; favorito?: boolean; estado?: string  // a página Referências: o que o insert mostra, a estrela e o estado
   transicao?: Transicao  // a transição especial que entra nesta cena (a aba Transições); sem ela, corte seco
 }
 type Transicao = { codigo: string; motivo: string | null }
 type Motivo = { id: string; nome: string }
 type Elemento = { ini: number; fim: number; texto: string }
-type Exemplo = {
+export type Exemplo = {
   id: string; codigo?: string; nome: string; categoria?: string; formato?: string; origem?: string; duracao?: number; miniatura?: string
   video?: string; palavras?: string; roteiro?: string | null; externo?: boolean; cenas: CenaEx[]; elementos?: Elemento[]
   analise?: { estado: 'na_fila' | 'analisando' | 'pronto' | 'erro'; passo?: string | null; feitos?: number; total?: number; erro?: string | null }
@@ -40,22 +41,23 @@ export const lerExemplos = () => Promise.all([ler<Exemplo[]>('calibragem'), ler<
 const decupando = (e: Exemplo) => e.analise?.estado === 'na_fila' || e.analise?.estado === 'analisando'
 type Palavra = { id: string; texto: string; inicio: number; fim: number }
 
-const DISP: Record<string, string> = {
+export const DISP: Record<string, string> = {
   'full-ator': 'Full ator', 'dividida-50-50': 'Dividida 50/50', 'dividida-70-30': 'Dividida 70/30', caixa: 'Caixa', canto: 'Canto',
   'insert-tela-cheia': 'Insert tela cheia', comentario: 'Caixinha', peca: 'Peça pronta',
 }
 
-// o modo Completo de uma cena, como na Direção do Editor: o que de fato entrou (o nome e o código), o preset, a entrada,
-// os sons, o texto na tela e a ref para citar
+// o que o insert de uma cena mostra: os grupos da página Referências (os TIPOS de ferramentas/calibragem.py)
+export const MOSTRA: Record<string, string> = {
+  claude: 'Claude', ia: 'Outras IAs', app: 'Apps', site: 'Sites', github: 'GitHub', codigo: 'Código e terminal', posts: 'Posts e notícias',
+  pessoas: 'Pessoas e filmagens', texto: 'Textos e números', motion: 'Motions', curso: 'Curso e aulas', outro: 'Outros',
+}
+
+// os dados de uma cena ao lado do texto do insert: o que de fato entrou (o nome e o código), o preset, o que mostra e a ref
 function extras(c: CenaEx, ref?: string): [string, string][] {
   const out: [string, string][] = []
   if (c.usado?.length) out.push([c.motion && !c.midias?.length ? 'Motion usado' : 'Mídia usada', c.usado.map((x) => (x.nome ? `${x.nome} (${x.codigo})` : x.codigo)).join(', ')])
   if (c.preset) out.push(['Preset', c.preset])
-  if (c.entrada) out.push(['Entrada', c.entrada])
-  if (c.destaque) out.push(['Destaque', c.destaque])
-  const sons = Array.isArray(c.sons) ? c.sons.join(', ') : c.sons
-  if (sons) out.push(['Som', sons])
-  if (c.texto_na_tela?.length) out.push(['Texto na tela', c.texto_na_tela.join(' · ')])
+  if (c.mostra) out.push(['Mostra', MOSTRA[c.mostra] ?? c.mostra])
   if (ref) out.push(['Ref', ref])
   return out
 }
@@ -193,7 +195,7 @@ function ModalExemplo({ ex, onFechar, pagina, onMudou }: { ex: Exemplo; onFechar
   // editar uma cena: a direção (duplo clique no bloco) ou o enriquecimento (Editar); grava no exemplo e refaz o roteiro
   const [editando, setEditando] = useState<{ n: number; parte: 'direcao' | 'enriquecimento' } | null>(null)
   // a seção da direção mostra a direção (o roteiro) ou as transições (a fala corrida com os cortes); lembrada
-  const [aba, setAba] = useState<'direcao' | 'transicoes' | 'quadros'>(() => { const a = localStorage.getItem('calibragem.aba'); return a === 'transicoes' || a === 'quadros' ? a : 'direcao' })
+  const [aba, setAba] = useState<'direcao' | 'transicoes'>(() => (localStorage.getItem('calibragem.aba') === 'transicoes' ? 'transicoes' : 'direcao'))
   useEffect(() => { localStorage.setItem('calibragem.aba', aba) }, [aba])
   const [corte, setCorte] = useState<number | null>(null)  // o corte aberto no popover (o n da cena que entra)
   const [erroEd, setErroEd] = useState('')
@@ -288,7 +290,6 @@ function ModalExemplo({ ex, onFechar, pagina, onMudou }: { ex: Exemplo; onFechar
               <div className="pilulas abas-secao">
                 <button className={aba === 'direcao' ? 'ativa' : ''} onClick={() => setAba('direcao')}>Direção</button>
                 <button className={aba === 'transicoes' ? 'ativa' : ''} onClick={() => setAba('transicoes')}>Transições</button>
-                <button className={aba === 'quadros' ? 'ativa' : ''} onClick={() => setAba('quadros')}>Quadros</button>
               </div>
             </header>
             {aba === 'transicoes' ? <AbaTransicoes ex={ex} t={t} atual={atual} aberto={corte} onAbrir={(n) => {
@@ -296,14 +297,6 @@ function ModalExemplo({ ex, onFechar, pagina, onMudou }: { ex: Exemplo; onFechar
               if (n != null && c?.ini != null) { video.current?.pause(); ir(Math.max(0, c.ini - 1)) }
               setCorte(n); setErroEd('')
             }} onIr={ir} erro={erroEd} onSalvar={(n, tr) => salvar(n, { transicao: tr ?? {} })} /> :
-            aba === 'quadros' ? <div className="ex-fotos">
-              {atual && <p className="ex-fotos-titulo">Trecho {atual.n} · {DISP[atual.disposicao ?? ''] ?? atual.disposicao} · “{atual.fala}”</p>}
-              {atual?.fotos?.length ? <div className={`ex-fotos-grade${deitado ? ' deitado' : ''}`}>{atual.fotos.map((f) => {
-                const s = Number(f.match(/-([\d.]+)\.jpg/)?.[1] ?? 0)
-                return <button key={f} className={t >= s - 0.02 && !atual.fotos!.some((g) => { const u = Number(g.match(/-([\d.]+)\.jpg/)?.[1] ?? 0); return u > s && t >= u - 0.02 }) ? 'ativa' : ''}
-                  title="Ir para este instante" onClick={() => { video.current?.pause(); ir(s) }}><img src={(ex.video ?? '').replace(/proxy\.mp4.*$/, f)} loading="lazy" alt="" /><span>+{(s - (atual.ini ?? 0)).toFixed(1)}s</span></button>
-              })}</div> : <p className="ex-vazio">Este trecho ainda não tem fotos.</p>}
-            </div> :
             <div className="md" ref={roteiroRef}>
               {ex.cenas.map((c) => editando?.n === c.n && editando.parte === 'direcao' ? (
                 <EditarDirecao key={c.n} c={c} erro={erroEd} onSalvar={(campos) => salvar(c.n, campos)} onCancelar={() => { setEditando(null); setErroEd('') }} />
@@ -552,12 +545,11 @@ function EditarDirecao({ c, erro, onSalvar, onCancelar }: { c: CenaEx; erro: str
 function EditarEnriquecimento({ c, erro, onSalvar, onCancelar }: { c: CenaEx; erro: string; onSalvar: (campos: Record<string, unknown>) => void; onCancelar: () => void }) {
   const [v, setV] = useState({
     midia: [...(c.midias ?? []), ...(c.motion ? [c.motion] : [])].join(', '), insert: c.insert ?? '', preset: c.preset ?? '',
-    entrada: c.entrada ?? '', destaque: c.destaque ?? '', sons: Array.isArray(c.sons) ? c.sons.join(', ') : c.sons ?? '',
-    texto: (c.texto_na_tela ?? []).join('\n'),
+    mostra: c.mostra ?? '',
   })
   const campo = (k: keyof typeof v, rotulo: string, longo?: boolean, dica?: string) => (
     <label className="ed-campo"><span>{rotulo}</span>
-      {longo ? <textarea className="campo" rows={k === 'insert' ? 14 : 3} value={v[k]} placeholder={dica} onChange={(e) => setV({ ...v, [k]: e.target.value })} />
+      {longo ? <textarea className="campo" rows={k === 'insert' ? 6 : 3} value={v[k]} placeholder={dica} onChange={(e) => setV({ ...v, [k]: e.target.value })} />
         : <input className="campo" value={v[k]} placeholder={dica} onChange={(e) => setV({ ...v, [k]: e.target.value })} />}
     </label>
   )
@@ -567,7 +559,7 @@ function EditarEnriquecimento({ c, erro, onSalvar, onCancelar }: { c: CenaEx; er
     const cods = v.midia.split(/[,\s]+/).map((x) => x.trim().toUpperCase()).filter(Boolean)
     const motion = cods.find((x) => x.startsWith('MOT-'))
     onSalvar({ midias: cods.filter((x) => !x.startsWith('MOT-')), motion: motion ?? '', insert: v.insert, preset: v.preset.trim().toUpperCase(),
-      entrada: v.entrada, destaque: v.destaque, sons: v.sons, texto_na_tela: v.texto.split('\n') })
+      ...(v.mostra !== (c.mostra ?? '') ? { mostra: v.mostra } : {}) })
   }
   const ref = useForaSalva(mandar, onCancelar)
   return (
@@ -575,10 +567,8 @@ function EditarEnriquecimento({ c, erro, onSalvar, onCancelar }: { c: CenaEx; er
       {campo('midia', 'Mídia usada', false, 'BAN-733, MOT-01…')}
       {campo('insert', 'O insert', true)}
       {campo('preset', 'Preset', false, 'PRE-11')}
-      {campo('entrada', 'Entrada')}
-      {c.destaque && campo('destaque', 'Destaque')}
-      {campo('sons', 'Som')}
-      {!!c.texto_na_tela?.length && campo('texto', 'Texto na tela (um por linha)', true)}
+      <label className="ed-campo"><span>Mostra</span><select className="campo" value={v.mostra} onChange={(e) => setV({ ...v, mostra: e.target.value })}>
+        <option value="">—</option>{Object.entries(MOSTRA).map(([k, n]) => <option key={k} value={k}>{n}</option>)}</select></label>
       {erro && <p className="ed-erro">{erro}</p>}
       <div className="ed-botoes"><button className="btn-claro" onClick={onCancelar}>Cancelar</button>
         <button className="btn-preto" onClick={mandar}>Salvar</button></div>

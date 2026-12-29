@@ -193,13 +193,14 @@ export function Selo({ estado }: { estado?: string | null }) {
 }
 
 // a estrela de favorito no card (o card é um botão: um span que não abre o card)
-export function Estrela({ m, onMudar }: { m: MidiaBanco; onMudar: (p: { favorito: boolean }) => void }) {
+export type Marcavel = Pick<MidiaBanco, 'favorito' | 'estado'>  // uma mídia, um motion ou uma cena das Referências
+export function Estrela({ m, onMudar }: { m: Marcavel; onMudar: (p: { favorito: boolean }) => void }) {
   return <span role="button" className={`estrela${m.favorito ? ' ligada' : ''}`} title={m.favorito ? 'Favorito (clique para tirar)' : 'Favoritar'}
     onClick={(e) => { e.stopPropagation(); onMudar({ favorito: !m.favorito }) }}>{m.favorito ? '★' : '☆'}</span>
 }
 
 // favoritar e, num menu, aprovar, revisar ou recusar (no detalhe da mídia e do motion)
-export function EstadoMidia({ m, onMudar }: { m: MidiaBanco; onMudar: (p: { estado?: string; favorito?: boolean }) => void }) {
+export function EstadoMidia({ m, onMudar }: { m: Marcavel; onMudar: (p: { estado?: string; favorito?: boolean }) => void }) {
   const k = estadoDe(m.estado)
   const [aberto, setAberto] = useState(false)
   const raiz = useRef<HTMLDivElement>(null)

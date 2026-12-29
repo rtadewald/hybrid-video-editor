@@ -796,7 +796,8 @@ def enviar_para_calibragem(h, colecao: str = 'exemplos') -> dict:
 
 
 _CAMPOS_CENA = {'disposicao': str, 'aparece': str, 'insert': str, 'midias': list, 'motion': str, 'preset': str,
-                'entrada': str, 'destaque': str, 'sons': str, 'texto_na_tela': list, 'transicao': dict}
+                'entrada': str, 'destaque': str, 'sons': str, 'texto_na_tela': list, 'transicao': dict,
+                'mostra': str, 'favorito': bool, 'estado': str}
 
 
 def _transicao_do_exemplo(v: dict) -> dict:
@@ -826,20 +827,27 @@ def editar_cena_exemplo(id: str, n: str, corpo: dict) -> dict:
     for k, v in corpo.items():
         if k not in _CAMPOS_CENA:
             raise Recusa(f'O campo {k} não se edita aqui.')
-        if v in (None, '', [], {}):
+        if v in (None, '', [], {}, False):
             cena.pop(k, None)
             continue
         if not isinstance(v, _CAMPOS_CENA[k]):
             raise Recusa(f'{k}: formato errado.')
         if k == 'disposicao' and v not in disps:
             raise Recusa(f'Disposição desconhecida: {v}.')
+        if k == 'estado' and v not in ('aprovado', 'revisar', 'recusado'):
+            raise Recusa('O estado é aprovado, revisar ou recusado.')
+        if k == 'favorito':
+            cena[k] = True
+            continue
         if k == 'transicao':
             cena[k] = _transicao_do_exemplo(v)
             continue
         cena[k] = [str(x).strip() for x in v if str(x).strip()] if isinstance(v, list) else v.strip()
-    if set(corpo) - {'transicao'}:  # marcar o corte não é corrigir a direção da cena
+    if set(corpo) - {'transicao', 'mostra', 'favorito', 'estado'}:  # marcar o corte ou a referência não é corrigir a direção da cena
         cena['editado'] = True
     gravar_json(arq, e)
+    if set(corpo) <= {'favorito', 'estado'}:  # a estrela da página Referências não muda o roteiro.md
+        return {'ok': True}
     import importlib.util
     spec = importlib.util.spec_from_file_location('calibragem_ferramenta', CALIBRAGEM)
     mod = importlib.util.module_from_spec(spec)

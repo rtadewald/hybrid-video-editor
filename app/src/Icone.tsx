@@ -8,6 +8,7 @@ const CAMINHOS: Record<string, string> = {
   "transicoes": "<rect x=\"3.5\" y=\"4.5\" width=\"17\" height=\"15\" rx=\"3\"/><path d=\"M12 4.5v15M15 10l2 2-2 2\"/>",
   "sons": "<path d=\"M5 9v6M9 5v14M13 8v8M17 10.5v3\"/>",
   "calibragem": "<path d=\"M4 7h10M18 7h2M4 12h3M11 12h9M4 17h8M16 17h4\"/><circle cx=\"16\" cy=\"7\" r=\"2\"/><circle cx=\"9\" cy=\"12\" r=\"2\"/><circle cx=\"14\" cy=\"17\" r=\"2\"/>",
+  "referencias": "<path d=\"M12 4l2.4 5 5.4.7-4 3.800 1 5.400-4.800-2.600-4.800 2.600 1-5.400-4-3.800 5.400-.7z\"/>",
   "lixeira": "<path d=\"M4 7h16M9 7V4.5h6V7M6.5 7l1 12.5h9l1-12.5M10 11v5M14 11v5\"/>",
   "desfazer": "<path d=\"M8 6L4 10l4 4\"/><path d=\"M4 10h10a5 5 0 0 1 0 10h-3\"/>",
   "exportar": "<path d=\"M12 15V4M8 8l4-4 4 4M5 13v5.5A1.5 1.5 0 0 0 6.5 20h11a1.5 1.5 0 0 0 1.5-1.5V13\"/>",
