@@ -46,7 +46,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from motor.base import BIBLIOTECA, env, ffmpeg, gravar_json, inspecionar, ler_json  # noqa: E402
-from motor.biblioteca import ESTILO_PADRAO, codigos, estilo_de, estilos, motivos  # noqa: E402
+from motor.biblioteca import ESTILO_ADS, ESTILO_PADRAO, codigos, estilo_da, estilo_de, estilos, motivos  # noqa: E402
 from motor.projeto import catalogo  # noqa: E402
 from motor.transcricao import extrair_audio, transcrever  # noqa: E402
 
@@ -220,8 +220,8 @@ def transicoes_md(categoria: str | None = None, estilo: str = ESTILO_PADRAO) -> 
     """`exemplos/transicoes-<categoria>.md`: os cortes especiais marcados na aba Transições da Calibragem (o campo
     `transicao: {codigo, motivo}` de uma cena = a entrada dela), nos exemplos (REF) e nas referências (VID, marcadas pelo
     criador: o gosto dele), agrupados por motivo. Cada caso: a frase que sai ‖ a frase que entra, a transição e a cena.
-    No topo, a densidade (quantos cortes, quantos especiais). Sem categoria, as três. Outro estilo que não o
-    facecam tem o seu arquivo: `transicoes-<categoria>-<estilo>.md`."""
+    No topo, a densidade (quantos cortes, quantos especiais). Sem categoria, as três. Um estilo que não é o da
+    categoria (Ad: ads; o resto: facecam) tem o seu arquivo: `transicoes-<categoria>-<estilo>.md`."""
     for cat in [categoria] if categoria else CATEGORIAS:
         regs = codigos()
         cod_de = {(v['tipo'], v['id']): k for k, v in regs.items()}
@@ -258,7 +258,7 @@ def transicoes_md(categoria: str | None = None, estilo: str = ESTILO_PADRAO) -> 
             linhas += [f'## {nomes_mot.get(m, m) if m else "Sem motivo"}' + (f' ({m})' if m else ''), '', *grupos[m], '']
         if not grupos:
             linhas += ['Nenhum corte especial marcado ainda.', '']
-        (EXEMPLOS / f'transicoes-{cat}{"" if estilo == ESTILO_PADRAO else "-" + estilo}.md').write_text('\n'.join(linhas), encoding='utf-8')
+        (EXEMPLOS / f'transicoes-{cat}{"" if estilo == estilo_da(cat) else "-" + estilo}.md').write_text('\n'.join(linhas), encoding='utf-8')
 
 
 # ---------------------------------------------------------------- decupar um vídeo (do 19: calibragem.py analisar)
@@ -322,9 +322,9 @@ def _prompt_trecho(estilo: dict) -> str:
         elif c['o_que_e'] and c['o_que_e'] != padrao.get(c['id']):  # o criador descreveu a cena deste estilo
             como += f" Neste estilo: {c['o_que_e']}"
         linhas.append(f"- {c['id']}: {como}")
-    sobre = f"O ESTILO deste vídeo é {estilo['nome']}. {estilo['descricao']}\n\n" if estilo['id'] != ESTILO_PADRAO else ''
+    sobre = f"O ESTILO deste vídeo é {estilo['nome']}. {estilo['descricao']}\n\n" if estilo['id'] not in (ESTILO_PADRAO, ESTILO_ADS) else ''
     p = PROMPT_TRECHO.replace('DISPOSIÇÕES (', sobre + 'DISPOSIÇÕES (', 1).replace('@@CENAS@@', '\n'.join(linhas))
-    if estilo['id'] == ESTILO_PADRAO:
+    if estilo['id'] in (ESTILO_PADRAO, ESTILO_ADS):
         return p
     # num estilo de cena fixa a disposição não muda: o que separa um plano do outro é o que aparece
     return p.replace('devolva mais quando a disposição muda dentro dele.', 'devolva um plano novo cada vez que a disposição muda OU que o material '
@@ -387,7 +387,7 @@ def _slug(nome: str) -> str:
     return re.sub(r'[^a-z0-9]+', '-', s).strip('-')[:60] or 'video'
 
 
-def novo_exemplo(video: Path, nome: str, categoria: str, colecao: str = 'exemplos', estilo: str = ESTILO_PADRAO) -> str:
+def novo_exemplo(video: Path, nome: str, categoria: str | None, colecao: str = 'exemplos', estilo: str = ESTILO_PADRAO) -> str:
     """Cria o exemplo ou a referência (o JSON com `analise`, a pasta com o original e o código) e devolve o id."""
     base, (prefixo, tipo) = BIBLIOTECA / colecao, COLECOES[colecao]
     base_id = _slug(nome)
@@ -405,7 +405,7 @@ def novo_exemplo(video: Path, nome: str, categoria: str, colecao: str = 'exemplo
             destino.write_bytes(video.read_bytes())
     info = inspecionar(destino)
     gravar_json(base / f'{id}.json', {
-        'nome': nome, 'categoria': categoria, 'estilo': estilo, 'formato': '9:16' if info['altura'] >= info['largura'] else '16:9',
+        'nome': nome, 'categoria': categoria or ('VSL' if info['largura'] > info['altura'] else 'Reels'), 'estilo': estilo, 'formato': '9:16' if info['altura'] >= info['largura'] else '16:9',
         'origem': f'decupado · {video.name}', 'aprovado': None, 'duracao': round(info['duracao'], 3),
         'analise': {'estado': 'na_fila', 'passo': None, 'feitos': 0, 'total': 0, 'erro': None, 'pid': os.getpid()}, 'elementos': [], 'cenas': []})
     from motor.base import TRAVA_CODIGOS, trava  # aqui dentro: o servidor importa este arquivo com o `motor` que já tinha na memória
@@ -485,7 +485,7 @@ def _paralelo(fazer, lista: list, n: int) -> list:
 def _analisar_trecho(pasta: Path, palavras: list[dict], n: int, a: float, b: float, dur: float, estilo: dict) -> list[dict]:
     cache = pasta / 'trechos' / f'{n:03d}.json'
     chave = {'inicio': a, 'fim': b, 'modelo': env('OPENROUTER_MODEL'), 'versao': VERSAO}
-    if estilo['id'] != ESTILO_PADRAO:  # mudou o estilo ou as cenas dele: o trecho é outro
+    if estilo['id'] not in (ESTILO_PADRAO, ESTILO_ADS):  # mudou o estilo ou as cenas dele: o trecho é outro
         chave['estilo'] = estilo
     salvo = ler_json(cache)
     if salvo and salvo.get('chave') == chave:
@@ -745,8 +745,8 @@ def main_decupar(args: list[str]) -> None:
         return padrao
     id = opcao('--id')
     nome = opcao('--nome')
-    categoria = opcao('--categoria', 'Reels')
-    estilo = do_estilo(opcao('--estilo', ESTILO_PADRAO))['id']
+    categoria = opcao('--categoria')  # sem ela: deitado é VSL, em pé é Reels
+    estilo = do_estilo(opcao('--estilo', estilo_da(categoria)))['id']
     colecao = 'referencias' if '--referencia' in args else 'exemplos'
     args = [a for a in args if a != '--referencia']
     if not id:

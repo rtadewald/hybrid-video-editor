@@ -635,7 +635,7 @@ def gravar_estilos(corpo: dict) -> dict:
         novo = {'id': str(e.get('id') or ''), 'nome': str(e.get('nome') or '').strip(), 'descricao': str(e.get('descricao') or '').strip(),
                 'cenas': [{k: str(c.get(k) or '').strip() for k in ('id', 'nome', 'o_que_e')} for c in e['cenas'] if isinstance(c, dict)]}
         if not vale.fullmatch(novo['id']) or not novo['nome']:
-            raise Recusa('Cada estilo tem um nome.')
+            raise Recusa('Cada categoria tem um nome.')
         if not novo['cenas']:
             raise Recusa(f'{novo["nome"]}: escolha pelo menos uma cena.')
         if any(not vale.fullmatch(c['id']) or not c['nome'] for c in novo['cenas']):
@@ -645,12 +645,12 @@ def gravar_estilos(corpo: dict) -> dict:
         out.append(novo)
     ids = {e['id'] for e in out}
     if len(ids) != len(out):
-        raise Recusa('Dois estilos com o mesmo nome.')
-    if biblioteca.ESTILO_PADRAO not in ids:
-        raise Recusa('O facecam é o estilo padrão e não sai da lista.')
+        raise Recusa('Duas categorias com o mesmo nome.')
+    if not {biblioteca.ESTILO_PADRAO, biblioteca.ESTILO_ADS} <= ids:
+        raise Recusa('Facecam e Ads não saem da lista.')
     usados = {biblioteca.estilo_de(ler_json(f, {}) or {}) for c in COLECOES for f in (BIBLIOTECA / c).glob('*.json')}
     if fora := usados - ids:
-        raise Recusa(f'Há vídeos da Calibragem no estilo {", ".join(sorted(fora))}: mude o estilo deles antes de apagar.')
+        raise Recusa(f'Há vídeos da Calibragem em {", ".join(sorted(fora))}: mude a categoria deles antes de apagar.')
     gravar_json(BIBLIOTECA / 'estilos.json', out)
     return {'estilos': biblioteca.estilos()}
 
@@ -808,13 +808,15 @@ def _disparar_decupagem(args: list[str], chave: str) -> None:
 def enviar_para_calibragem(h, colecao: str = 'exemplos') -> dict:
     """O vídeo vem cru no corpo (?nome=…&categoria=…&arquivo=…), é gravado aos pedaços e a decupagem começa."""
     q = {k: v[0] for k, v in parse_qs(urlparse(h.path).query).items()}
-    nome, categoria, arquivo = (q.get('nome') or '').strip(), q.get('categoria') or 'Reels', q.get('arquivo') or 'video.mp4'
+    nome, categoria, arquivo = (q.get('nome') or '').strip(), q.get('categoria'), q.get('arquivo') or 'video.mp4'
     ext = Path(arquivo).suffix.lower()
     if ext not in ('.mp4', '.mov', '.m4v', '.webm', '.mkv'):
         raise Recusa('Mande um vídeo (MP4, MOV, WebM).')
-    if categoria not in ('Reels', 'Ad', 'VSL'):
+    if categoria not in (None, 'Reels', 'Ad', 'VSL'):
         raise Recusa('A categoria é Reels, Ad ou VSL.')
-    estilo = _estilo_valido(q.get('estilo') or biblioteca.ESTILO_PADRAO)
+    estilo = _estilo_valido(q.get('estilo') or biblioteca.estilo_da(categoria))
+    if estilo == biblioteca.ESTILO_ADS:
+        categoria = 'Ad'
     n = int(h.headers.get('Content-Length') or 0)
     if not n:
         raise Recusa('O vídeo veio vazio.')
@@ -828,7 +830,7 @@ def enviar_para_calibragem(h, colecao: str = 'exemplos') -> dict:
                 break
             f.write(pedaco)
             n -= len(pedaco)
-    _disparar_decupagem([str(destino), '--nome', nome or Path(arquivo).stem, '--categoria', categoria, '--estilo', estilo,
+    _disparar_decupagem([str(destino), '--nome', nome or Path(arquivo).stem, *(['--categoria', categoria] if categoria else []), '--estilo', estilo,
                          *(['--referencia'] if colecao == 'referencias' else [])], destino.stem)
     return {'ok': True}
 
@@ -926,6 +928,11 @@ def mudar_exemplo(id: str, corpo: dict) -> dict:
         e['categoria'] = corpo['categoria']
     if 'estilo' in corpo:
         e['estilo'] = _estilo_valido(corpo['estilo'])
+        # Reels, Ad ou VSL é o tipo que a direção lê: segue a ida e a volta dos Ads
+        if e['estilo'] == biblioteca.ESTILO_ADS:
+            e['categoria'] = 'Ad'
+        elif e.get('categoria') == 'Ad':
+            e['categoria'] = 'Reels'
     if 'favorito' in corpo:
         e.pop('favorito', None)
         if corpo['favorito']:

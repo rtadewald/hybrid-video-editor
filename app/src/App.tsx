@@ -7,8 +7,7 @@ import Presets from './telas/Presets'
 import Motions from './telas/Motions'
 import Transicoes from './telas/Transicoes'
 import Sons from './telas/Sons'
-import Calibragem, { TODOS, rotaVista, useVista } from './telas/Calibragem'
-import { useEstilos } from './telas/Estilos'
+import Calibragem from './telas/Calibragem'
 import Referencias from './telas/Referencias'
 import Lixeira from './telas/Lixeira'
 import { aquecer, useApi } from './api'
@@ -49,9 +48,6 @@ export default function App() {
   const [tela, setTela] = useState(rota)
   const [slug, setSlug] = useState(() => slugDaRota() ?? lerAbertos()[0])
   const [abertos, setAbertos] = useState(() => lerAbertos())
-  // a Calibragem se navega pela lateral, por estilo (o vídeo abre num modal, não fica aberto aqui)
-  const vista = useVista()
-  const [estilos] = useEstilos()
   const [recolhida, setRecolhida] = useState(() => localStorage.getItem('nav.recolhida') === '1')
   // o tema: os que já fizemos, num seletor na lateral (guardado no navegador); o escuro é o padrão
   const [tema, setTema] = useState<Tema>(lerTema)
@@ -129,19 +125,9 @@ export default function App() {
           const [id, rotulo, ic] = x
           return (
           <div key={id} className="nav-grupo">
-            <a href={`#${id}`} className={`nav-item${tela === id && !(id === 'calibragem' && vista !== TODOS) ? ' ativo' : ''}`} title={recolhida ? rotulo : undefined}>
+            <a href={`#${id}`} className={`nav-item${tela === id ? ' ativo' : ''}`} title={recolhida ? rotulo : undefined}>
               <Icone nome={ic} /><span>{rotulo}</span>
             </a>
-            {id === 'calibragem' && tela === id && (
-              // dentro da Calibragem: um item por estilo de edição
-              <div className={recolhida ? 'nav-mini' : 'nav-abertos'}>
-                {estilos.map(({ id: v, nome: rot }) => (
-                  <a key={v} href={rotaVista(v)} title={recolhida ? rot : undefined} className={`${recolhida ? '' : 'nav-projeto'}${vista === v ? ' ativo' : ''}`}>
-                    {recolhida ? iniciais(rot) : <span>{rot}</span>}
-                  </a>
-                ))}
-              </div>
-            )}
             {id === 'projetos' && recolhida && abertos.length > 0 && (
               // recolhida: cada projeto aberto numa bolinha com as iniciais (o nome no title), como abas
               <div className="nav-mini">

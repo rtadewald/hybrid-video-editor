@@ -5,12 +5,13 @@ import { cache, ler } from '../api'
 import { DISP } from './Calibragem'
 
 // Os estilos de edição (facecam, Rourke Heath…): cada um é uma calibragem à parte, com as cenas que se decidem nele, os
-// vídeos que o ensinam e as referências. O cadastro abre pelo botão "Estilos" da Calibragem; a skill pergunta o estilo
+// vídeos que o ensinam e as referências. O cadastro abre pelo botão "Categorias" da Calibragem (na tela, o estilo se chama categoria); a skill pergunta o estilo
 // antes de editar e lê só os vídeos dele.
 export type CenaEstilo = { id: string; nome: string; o_que_e?: string; no_editor?: boolean }
 export type Estilo = { id: string; nome: string; descricao?: string; cenas: CenaEstilo[] }
 export const PADRAO = 'facecam'
-export const estiloDe = (e: { estilo?: string }) => e.estilo || PADRAO
+const FIXOS = [PADRAO, 'ads']  // os que não se apagam: é neles que cai um vídeo sem estilo
+export const estiloDe = (e: { estilo?: string; categoria?: string }) => e.estilo || (e.categoria === 'Ad' ? 'ads' : PADRAO)
 
 /** Os estilos cadastrados e o recarregar. */
 export function useEstilos(): [Estilo[], (l: Estilo[]) => void] {
@@ -40,7 +41,7 @@ export function ModalEstilos({ estilos, conta, inicial, onMudou, onFechar }: {
   const [salvo, setSalvo] = useState(false)
   const original = estilos.find((x) => x.id === ativo)
   const mudou = JSON.stringify(original ?? { id: '', nome: '', cenas: [] }) !== JSON.stringify(e)
-  const podeSair = () => !mudou || confirm('Descartar o que você mudou neste estilo?')
+  const podeSair = () => !mudou || confirm('Descartar o que você mudou nesta categoria?')
   const abrir = (id: string) => {
     if (!podeSair()) return
     setAtivo(id); setErro(''); setSalvo(false); setNova('')
@@ -55,7 +56,7 @@ export function ModalEstilos({ estilos, conta, inicial, onMudou, onFechar }: {
     const l = await gravar(original ? estilos.map((x) => (x.id === id ? novo : x)) : [...estilos, novo], () => { setAtivo(id); setSalvo(true) })
     if (l) setE(l.find((x) => x.id === id)!)
   }
-  const apagar = () => { if (confirm(`Apagar o estilo "${e.nome}"?`)) gravar(estilos.filter((x) => x.id !== e.id), () => { setAtivo(PADRAO); setE(estilos.find((x) => x.id === PADRAO)!) }) }
+  const apagar = () => { if (confirm(`Apagar a categoria "${e.nome}"?`)) gravar(estilos.filter((x) => x.id !== e.id), () => { setAtivo(PADRAO); setE(estilos.find((x) => x.id === PADRAO)!) }) }
   const tem = (id: string) => e.cenas.find((c) => c.id === id)
   const mudarCena = (id: string, p: Partial<CenaEstilo>) => campo({ cenas: e.cenas.map((c) => (c.id === id ? { ...c, ...p } : c)) })
   const criarCena = () => {
@@ -69,18 +70,18 @@ export function ModalEstilos({ estilos, conta, inicial, onMudou, onFechar }: {
     <div className="modal-fundo" onMouseDown={(ev) => ev.target === ev.currentTarget && fechar()}>
       <div className="painel modal-exemplo modal-estilos">
         <nav className="es-lista">
-          <small className="rotulo-tags">Estilos</small>
+          <small className="rotulo-tags">Categorias</small>
           {estilos.map((x) => <button key={x.id} className={`filtro-tag${ativo === x.id ? ' ativo' : ''}`} onClick={() => abrir(x.id)}><span>{x.nome}</span><i className="conta">{conta(x.id)}</i></button>)}
-          <button className={`filtro-tag${ativo === '' ? ' ativo' : ''}`} onClick={() => abrir('')}><span>+ Novo estilo</span></button>
+          <button className={`filtro-tag${ativo === '' ? ' ativo' : ''}`} onClick={() => abrir('')}><span>+ Nova categoria</span></button>
         </nav>
         <section className="es-form">
-          <header><h2>{original ? original.nome : 'Novo estilo'}</h2>
+          <header><h2>{original ? original.nome : 'Nova categoria'}</h2>
             <button className="icone-btn" title="Fechar" onClick={fechar}><Icone nome="fechar" /></button></header>
           <div className="es-campos">
             <label className="ed-campo"><span>Nome</span><input className="campo" value={e.nome} placeholder="Nativo, Voiceover…" onChange={(ev) => campo({ nome: ev.target.value })} /></label>
-            <label className="ed-campo"><span>Como é este estilo</span>
+            <label className="ed-campo"><span>Como é a edição</span>
               <textarea className="campo" rows={4} value={e.descricao ?? ''} placeholder="Onde você fica, o que muda na tela, o ritmo, o fundo, os textos fixos…" onChange={(ev) => campo({ descricao: ev.target.value })} /></label>
-            <span className="es-rotulo">Cenas que se decidem neste estilo</span>
+            <span className="es-rotulo">Cenas que se decidem nesta categoria</span>
             {linhas.map((d) => { const c = tem(d.id), propria = !catalogo.some((x) => x.id === d.id); return (
               <div key={d.id} className={`es-cena${c ? ' ligada' : ''}`}>
                 <label><input type="checkbox" checked={!!c} onChange={() => campo({ cenas: c ? e.cenas.filter((x) => x.id !== d.id) : [...e.cenas, { id: d.id, nome: d.nome, o_que_e: d.o_que_e, no_editor: true }] })} />
@@ -91,7 +92,7 @@ export function ModalEstilos({ estilos, conta, inicial, onMudou, onFechar }: {
               <button className="btn-claro" disabled={!nova.trim()} onClick={criarCena}>Adicionar</button></div>
           </div>
           <footer>
-            {original && e.id !== PADRAO && <button className="btn-claro" onClick={apagar}>Apagar estilo</button>}
+            {original && !FIXOS.includes(e.id) && <button className="btn-claro" onClick={apagar}>Apagar categoria</button>}
             {erro && <p className="ed-erro">{erro}</p>}{salvo && !mudou && <p className="es-salvo">Salvo</p>}
             <button className="btn-preto" disabled={!mudou || !e.nome.trim() || !e.cenas.length} onClick={salvar}>Salvar</button>
           </footer>

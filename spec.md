@@ -171,10 +171,11 @@ motion). Onde a mídia é óbvia (uma gravação do criador, o vídeo oficial), 
   primeiro outro é o **Rourke Heath** (ele fixo numa caixa embaixo, tudo muda em cima). Todo vídeo da Calibragem tem um estilo, e
   a decupagem só usa as cenas dele; as cenas da página Referências herdam o do vídeo. Uma cena que não existe no editor pode ser
   cadastrada (serve à Calibragem) e aparece como "Falta no editor". O projeto também leva o `estilo`: a skill pergunta antes de
-  editar um vídeo novo, sugerindo facecam, e lê só a ficha (`calibragem.py estilo`), os exemplos e as favoritas dele. Estilo e
-  categoria (Reels, Ad, VSL) são independentes. Um estilo sem vídeos não se edita com os exemplos de outro.
-- ✅ **Navegar na Calibragem** (29/12): dentro dela, a lateral mostra um item por estilo (o item Calibragem é tudo); os
-  **★ Favoritos** são um filtro no topo da página, dentro do estilo escolhido. O vídeo abre num **modal** por cima da lista (fecha no clique fora ou no Esc; no meio de uma edição, os dois só saem
+  editar um vídeo novo, sugerindo facecam, e lê só a ficha (`calibragem.py estilo`), os exemplos e as favoritas dele. Um
+  anúncio é do estilo **Ads** (as cenas do facecam); Reels e VSLs, facecam, salvo escolha. Um estilo sem vídeos não se edita com os exemplos de outro.
+- ✅ **Navegar na Calibragem** (29/12): dois filtros no topo: **Mostrar** (Todos · ★ Favoritos) e **Categoria**, uma por vez
+  (Facecam · Rourke Heath · Ads; na tela, o estilo se chama categoria). As VSLs ficam em Facecam. A origem (projeto ou externo)
+  e o Reels/Ad/VSL saíram da tela; o segundo segue nos dados (`categoria`), para a direção não misturar os ritmos. O vídeo abre num **modal** por cima da lista (fecha no clique fora ou no Esc; no meio de uma edição, os dois só saem
   dela) e não fica mais aberto na lateral, como um projeto. Cada cartão tem a estrela no canto; a ficha do estilo lista os
   favoritos primeiro.
 - **Referências** (29/12, como no 18): a página com cada cena com insert dos vídeos da Calibragem, sozinha, separada pelo que

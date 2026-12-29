@@ -31,7 +31,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from motor import enquadramento, rosto, voz  # noqa: E402
-from motor.biblioteca import estilos  # noqa: E402
+from motor.biblioteca import estilo_da, estilos  # noqa: E402
 from motor.base import PROJETOS, RAIZ, clonar, env, gravar_json, inspecionar  # noqa: E402
 from motor.projeto import VAZIO, VERSAO_FORMATO, Projeto, catalogo  # noqa: E402
 from motor.transcricao import extrair_audio, silencios, transcrever  # noqa: E402
@@ -274,9 +274,10 @@ def main() -> None:
     ap.add_argument('--nome', help='o nome do projeto (padrão: o nome do arquivo)')
     ap.add_argument('--slug', help='a pasta em projetos/ (padrão: do nome)')
     ap.add_argument('--categoria', default='facecam', help='a categoria do vídeo (facecam, vsl, ad, cta…); padrão: facecam')
-    ap.add_argument('--estilo', default='facecam', help='o estilo de edição, um dos cadastrados na Calibragem (calibragem.py estilos); padrão: facecam')
+    ap.add_argument('--estilo', help='o estilo de edição, um dos cadastrados na Calibragem (calibragem.py estilos); padrão: ads num anúncio, facecam no resto')
     ap.add_argument('--briefing', help='o briefing: o texto ou o caminho de um arquivo')
     a = ap.parse_args()
+    a.estilo = a.estilo or estilo_da(a.categoria)
     if a.estilo not in (ids := [e['id'] for e in estilos()]):
         raise SystemExit(f'O estilo {a.estilo} não existe. Cadastrados: {", ".join(ids)}.')
     video = Path(a.video).expanduser().resolve()

@@ -31,7 +31,8 @@ are about to do that step.
 ## The editing style (ask it before a new video)
 
 Each **style** is its own calibragem: the scenes that exist in it, their proportions, the videos that teach it (the *what*:
-Calibragem) and the marked scenes (the *how*: Referências). The creator registers them in the app (Calibragem → Estilos).
+Calibragem) and the marked scenes (the *how*: Referências). The creator registers them in the app (Calibragem →
+Categorias; on screen a style is called "categoria").
 `facecam` is the default; others (`rourke-heath`…) follow another logic, so never edit one with the facecam's.
 
 ```bash
@@ -46,6 +47,8 @@ uv run ferramentas/calibragem.py estilo <id> [Reels|Ad|VSL]   # what it is, its 
   shared body, keep the project's style; don't ask again.
 - **A style with no video that teaches it is not calibrated**: say so and ask for 2–3 reference videos (or his ok to try
   from the description only). Never fill the gap with another style's examples.
+- **Ads are their own style, `ads`** (an `ad` project gets it by default: don't ask); VSLs and Reels are `facecam`. Its scenes
+  are the facecam's, so while it has fewer than 3 videos, read the facecam's sheet and examples too, the ads first.
 - A scene marked "ainda não existe no editor" has no layout in the app: say it before the direction and propose how to do it
   (a Peça pronta, or creating the scene); don't swap it for another one in silence.
 
