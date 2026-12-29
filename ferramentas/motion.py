@@ -26,7 +26,7 @@ import urllib.request
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from motor.base import BIBLIOTECA, RAIZ, Recusa, gravar_json, ler_json, pasta  # noqa: E402
+from motor.base import BIBLIOTECA, RAIZ, TRAVA_CODIGOS, Recusa, gravar_json, ler_json, pasta, trava  # noqa: E402
 
 APP = 'http://localhost:5240'
 PRESETS = BIBLIOTECA / 'motions' / 'presets'
@@ -200,12 +200,13 @@ def registrar(preset: str, tags: list[str]) -> str:
     if not 1 <= len(tags) <= 2 or not all(re.fullmatch(r'[a-z0-9-]+/[a-z0-9-]+', t) for t in tags):
         raise Recusa('Dê 1 ou 2 tags grupo/subgrupo (ex.: motion/3d ferramentas/claude), das que já estão em biblioteca/motions/_tags.json.')
     arq = BIBLIOTECA / 'codigos.json'
-    cod = ler_json(arq, {}) or {}
-    ja = next((k for k, v in cod.items() if v.get('tipo') == 'motion' and v.get('id') == preset), None)
-    if not ja:
-        ja = f"MOT-{max([int(k[4:]) for k in cod if re.fullmatch(r'MOT-\d+', k)] or [0]) + 1:02d}"
-        cod[ja] = {'tipo': 'motion', 'id': preset}
-        gravar_json(arq, cod)
+    with trava(TRAVA_CODIGOS):
+        cod = ler_json(arq, {}) or {}
+        ja = next((k for k, v in cod.items() if v.get('tipo') == 'motion' and v.get('id') == preset), None)
+        if not ja:
+            ja = f"MOT-{max([int(k[4:]) for k in cod if re.fullmatch(r'MOT-\d+', k)] or [0]) + 1:02d}"
+            cod[ja] = {'tipo': 'motion', 'id': preset}
+            gravar_json(arq, cod)
     tarq = BIBLIOTECA / 'motions' / '_tags.json'
     todas = ler_json(tarq, {}) or {}
     todas[preset] = tags

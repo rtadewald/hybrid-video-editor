@@ -11,7 +11,7 @@ from datetime import datetime
 from pathlib import Path
 
 from . import banco as banco_m, biblioteca, cortes as cortes_m, encaixe
-from .base import BIBLIOTECA, Recusa, gravar_json, ler_json
+from .base import BIBLIOTECA, Recusa, gravar_json, ler_json, trava
 from .projeto import (Projeto, cena_nova, catalogo, desfazer, disposicoes, efetiva, historico, salvar_versao,
                       versoes, voltar_versao)
 
@@ -913,7 +913,13 @@ def _do_projeto(p: Projeto, cmd: str, resto: list[str]) -> str:
 
 
 def executar(pasta: Path, args: list[str], autor: str = 'claude', a_pedido: bool = False, registro: dict | None = None) -> str:
-    """Roda um comando do `ed` no projeto de `pasta` e devolve a resposta."""
+    """Roda um comando do `ed` no projeto de `pasta` e devolve a resposta. Um comando por vez em cada projeto (os
+    subagentes dos inserts trabalham em paralelo): sem a trava, dois que leem antes de gravar perdem a mudança um do outro."""
+    with trava(pasta / '.ed.trava'):
+        return _executar(pasta, args, autor, a_pedido, registro)
+
+
+def _executar(pasta: Path, args: list[str], autor: str, a_pedido: bool, registro: dict | None) -> str:
     p = Projeto(pasta, registro)
     comando = ' '.join(args)
     if not args:

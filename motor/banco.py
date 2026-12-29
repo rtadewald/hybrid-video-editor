@@ -17,7 +17,7 @@ from datetime import datetime
 from pathlib import Path
 
 from . import biblioteca
-from .base import BIBLIOTECA, PROJETOS, RAIZ, Recusa, ffmpeg, gravar_json, inspecionar, ler_json
+from .base import BIBLIOTECA, PROJETOS, RAIZ, TRAVA_CODIGOS, Recusa, ffmpeg, gravar_json, inspecionar, ler_json, trava
 
 BANCO = BIBLIOTECA / 'banco'
 LIXEIRA = RAIZ / 'lixeira'
@@ -256,11 +256,13 @@ def adicionar(arquivo: Path, nome: str, tags: list[str] | None = None) -> dict:
             'origem': {'tipo': 'upload', 'nome_original': nome}, 'fonte': 'upload', 'projeto': None,
             'criado_em': datetime.now().isoformat(timespec='seconds'), 'ia': {'status': 'pendente', 'erro': None}}
     gravar_json(pasta / 'item.json', item)
-    reg = dict(biblioteca.codigos())
-    n = max([int(k[4:]) for k in reg if re.fullmatch(r'BAN-\d+', k)] or [0]) + 1
-    reg[f'BAN-{n}'] = {'tipo': 'midia', 'id': bid}
-    gravar_json(BIBLIOTECA / 'codigos.json', reg)
-    biblioteca.codigos.cache_clear()
+    with trava(TRAVA_CODIGOS):
+        biblioteca.codigos.cache_clear()
+        reg = dict(biblioteca.codigos())
+        n = max([int(k[4:]) for k in reg if re.fullmatch(r'BAN-\d+', k)] or [0]) + 1
+        reg[f'BAN-{n}'] = {'tipo': 'midia', 'id': bid}
+        gravar_json(BIBLIOTECA / 'codigos.json', reg)
+        biblioteca.codigos.cache_clear()
     return {'codigo': f'BAN-{n}', 'id': bid, 'nome': item['nome'], 'tipo': tipo}
 
 
@@ -281,6 +283,12 @@ def criar_trecho(codigo: str, corpo: dict) -> dict:
         m['inicio'], m['fim'] = _intervalo(pai, corpo)
     elif not r:
         raise Recusa('Uma imagem só dá saída recortada: diga o recorte (ex.: 1:1 ou 1:1@0.5,0.3).')
+    with trava(TRAVA_CODIGOS):
+        return _gravar_trecho(codigo, pai, pid, tid, m, r, prop, corpo)
+
+
+def _gravar_trecho(codigo: str, pai: dict, pid: str, tid: str, m: dict, r: dict | None, prop: str | None, corpo: dict) -> dict:
+    biblioteca.codigos.cache_clear()
     reg = dict(biblioteca.codigos())
     sub = max([int(k.rsplit('.', 1)[1]) for k in reg if k.startswith(codigo + '.') and k.rsplit('.', 1)[1].isdigit()] or [0]) + 1
     tipo = ' · '.join(x for x in ('trecho' if pai['tipo'] == 'video' else None, f'recorte {prop}' if r else None) if x)

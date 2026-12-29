@@ -13,7 +13,7 @@ from datetime import datetime
 from pathlib import Path
 
 from . import biblioteca, encaixe
-from .base import BIBLIOTECA, Recusa, gravar_json, ler_json
+from .base import BIBLIOTECA, TRAVA_CODIGOS, Recusa, gravar_json, ler_json, trava
 
 PASTA = BIBLIOTECA / 'presets'
 _ESTADO = {'dx', 'dy', 'escala', 'rot', 'rx', 'ry', 'opacidade', 'desfoque'}
@@ -78,12 +78,14 @@ def propor(nome: str, receita: dict, descricao: str, fontes: list | None = None)
          'receita': {'sons': [], **receita}, 'fontes': fontes or [], 'aprovado': False, 'proposto_por': 'claude',
          'criado_em': datetime.now().isoformat(timespec='seconds'), 'recortes': []}
     gravar_json(PASTA / f'{pid}.json', d)
-    reg = dict(biblioteca.codigos())
-    n = max([int(k[4:]) for k in reg if re.fullmatch(r'PRE-\d+', k)] or [0]) + 1
-    codigo = f'PRE-{n:02d}'
-    reg[codigo] = {'tipo': 'preset', 'id': pid}
-    gravar_json(BIBLIOTECA / 'codigos.json', reg)
-    biblioteca.codigos.cache_clear()
+    with trava(TRAVA_CODIGOS):
+        biblioteca.codigos.cache_clear()
+        reg = dict(biblioteca.codigos())
+        n = max([int(k[4:]) for k in reg if re.fullmatch(r'PRE-\d+', k)] or [0]) + 1
+        codigo = f'PRE-{n:02d}'
+        reg[codigo] = {'tipo': 'preset', 'id': pid}
+        gravar_json(BIBLIOTECA / 'codigos.json', reg)
+        biblioteca.codigos.cache_clear()
     return codigo
 
 

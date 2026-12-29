@@ -2,10 +2,12 @@
 
 Só biblioteca padrão. Os scripts de `ferramentas/` põem a raiz no `sys.path` e importam `motor.*`.
 """
+import fcntl
 import json
 import os
 import subprocess
 import tempfile
+from contextlib import contextmanager
 from pathlib import Path
 
 RAIZ = Path(__file__).resolve().parents[1]
@@ -24,6 +26,23 @@ def pasta(slug: str) -> Path:
     if not (p / 'projeto.json').is_file():
         raise Recusa(f'Projeto não encontrado: {slug} (em {PROJETOS}). Rode ferramentas/preparar.py.')
     return p
+
+
+@contextmanager
+def trava(arquivo: Path):
+    """Um processo por vez no que se lê, muda e grava (os subagentes rodam `ed` em paralelo no mesmo projeto e criam
+    códigos ao mesmo tempo): um lock exclusivo no arquivo, solto ao sair, mesmo com erro."""
+    arquivo = Path(arquivo)
+    arquivo.parent.mkdir(parents=True, exist_ok=True)
+    with open(arquivo, 'a') as f:
+        fcntl.flock(f, fcntl.LOCK_EX)
+        try:
+            yield
+        finally:
+            fcntl.flock(f, fcntl.LOCK_UN)
+
+
+TRAVA_CODIGOS = BIBLIOTECA / '.codigos.trava'  # quem dá um código novo (BAN, BAN-N.k, PRE, MOT, REF/VID) passa por aqui
 
 
 def ler_json(caminho: Path, padrao=None):

@@ -1,7 +1,7 @@
-# 03 · Direction (phase 1: the inserts layer)
+# 03 · Direction (the inserts layer)
 
 You write **what appears on screen at each moment of the cut speech**: the inserts layer of spec §3. No preset, sound,
-entrance or decoration here: that is phase 2 (`05-enriquecimento.md`). There are no per-category direction guides: the
+entrance or decoration here: that is the next step (`04-inserts.md`). There are no per-category direction guides: the
 direction comes from the **approved examples of the video's category** in the Calibragem.
 
 ```bash
@@ -101,7 +101,7 @@ uv run ferramentas/ed.py <slug> cenas          # check: every word covered, time
   It is the whole direction of the scene: the creator reads only this line and the speech.
   Vague (`uma notícia sobre…`) becomes a search in the dark.
 - **Lettering and elements that carry content** (the tool's name, the follower's question) belong to this layer (a
-  lettering scene, MOT-118 `lettering-palavras`, the default). Tarja and decorative highlight belong to phase 2.
+  lettering scene, MOT-118 `lettering-palavras`, the default). Tarja and decorative highlight belong to the next step.
 - Fixing one scene afterwards: `cena N disposicao|aparece|palavras|inicio|dividir|juntar` (`ed ajuda`).
 
 ## The disposições
@@ -138,4 +138,4 @@ using it. The tabela de encaixe decides which media fit each one (a portrait med
   frame with the blurred sides (VSL 19: the Aline b-rolls).
 - Truthful: no generated image pretending to be a product, no invented numbers.
 
-Then update the lock (`trava ligar "inserts 0/N"`) and go to `04-inserts.md`.
+Then update the lock (`trava ligar "inserts"`) and go to `04-inserts.md`.

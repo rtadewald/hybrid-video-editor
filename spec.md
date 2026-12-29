@@ -39,13 +39,16 @@ meio; ajuste pequeno custando um render; o projeto pesado em vídeo longo.
 
 ### 2.2 O fluxo de uma edição
 
-✅ O mesmo do 19, usando o app. O Claude vai **até o fim sem parar**, em duas fases:
+✅ O mesmo do 19, usando o app. O Claude vai **até o fim sem parar**:
 
 1. **Preparar:** proxy, transcrição, rosto, voz limpa.
 2. **Cortes:** as palavras que ficam (o corpo e, se houver, os finais).
-3. **Fase 1 · Inserts:** a direção de inserts (§3) e a mídia de cada cena, com alternativas. A mídia entra **parada,
-   encaixada, em corte seco**. É a fase que importa: mídia certa no lugar certo.
-4. **Fase 2 · Enriquecimento:** preset (como a mídia se mexe), sons de apoio, transições, áudio e legenda.
+3. **Direção:** o que aparece em cada cena (§3), pelos exemplos aprovados.
+4. **Inserts:** a mídia e o enriquecimento (preset, zoom, sons) são uma etapa só (28/12; antes, duas fases). Vários
+   subagentes ao mesmo tempo, cada um com um lote de 4 a 6 cenas, deixam cada cena pronta e olham os próprios quadros
+   (`ferramentas/quadros.py`). O agente principal revisa os quadros de todas (qualidade, encaixe, zoom, regras já
+   aprendidas, bugs, quadro perdido) e devolve as ruins a quem fez, até 2 rodadas; depois cuida do vídeo inteiro
+   (repetição, transições, áudio e legenda).
 5. **Entrega:** a versão fica no app, **sem renderizar**. O criador assiste na prévia.
 6. **Revisão:** comentários no tempo + ajustes à mão → o Claude aplica → nova versão.
 7. **Exportar:** o MP4 4K sai quando o criador pedir, com o mesmo desenho da prévia.
@@ -273,8 +276,8 @@ Calibragem · Lixeira.**
 "Basta você falar o que quer, que ela já sai usando o seu computador."
 ```
 
-- ✅ **Duas vistas do mesmo exemplo.** Na direção de inserts, o Claude lê só a fala, a disposição e o insert. No
-  enriquecimento, lê o bloco inteiro. Assim a direção não recebe sujeira.
+- ✅ **Duas vistas do mesmo exemplo.** Na direção, o Claude lê só a fala, a disposição e o insert. Nos
+  inserts, lê o bloco inteiro. Assim a direção não recebe sujeira.
 - ✅ **A tabela de encaixe é a trava; a heurística é o gosto**: ela diz qual dos presets permitidos escolher. Quando
   nenhum dos permitidos serve, a saída é a rota 2 ou 3 das três rotas (§2.3), nunca recortar a mídia nem ficar no
   Corte seco por falta de opção.

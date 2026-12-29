@@ -40,7 +40,7 @@ import urllib.request
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from motor.base import BIBLIOTECA, env, ffmpeg, gravar_json, inspecionar, ler_json  # noqa: E402
+from motor.base import BIBLIOTECA, TRAVA_CODIGOS, env, ffmpeg, gravar_json, inspecionar, ler_json, trava  # noqa: E402
 from motor.biblioteca import codigos, motivos  # noqa: E402
 from motor.projeto import catalogo  # noqa: E402
 from motor.transcricao import extrair_audio, transcrever  # noqa: E402
@@ -341,10 +341,11 @@ def novo_exemplo(video: Path, nome: str, categoria: str, colecao: str = 'exemplo
         'nome': nome, 'categoria': categoria, 'formato': '9:16' if info['altura'] >= info['largura'] else '16:9',
         'origem': f'decupado · {video.name}', 'aprovado': None, 'duracao': round(info['duracao'], 3),
         'analise': {'estado': 'na_fila', 'passo': None, 'feitos': 0, 'total': 0, 'erro': None, 'pid': os.getpid()}, 'elementos': [], 'cenas': []})
-    cods = ler_json(BIBLIOTECA / 'codigos.json', {}) or {}
-    n = max([int(c.split('-')[1]) for c in cods if re.fullmatch(prefixo + r'-\d+', c)] or [0]) + 1
-    cods[f'{prefixo}-{n:02d}'] = {'tipo': tipo, 'id': id}
-    gravar_json(BIBLIOTECA / 'codigos.json', cods)
+    with trava(TRAVA_CODIGOS):
+        cods = ler_json(BIBLIOTECA / 'codigos.json', {}) or {}
+        n = max([int(c.split('-')[1]) for c in cods if re.fullmatch(prefixo + r'-\d+', c)] or [0]) + 1
+        cods[f'{prefixo}-{n:02d}'] = {'tipo': tipo, 'id': id}
+        gravar_json(BIBLIOTECA / 'codigos.json', cods)
     codigos.cache_clear()
     return id
 

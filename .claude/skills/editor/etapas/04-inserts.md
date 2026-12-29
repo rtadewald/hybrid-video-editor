@@ -1,99 +1,84 @@
-# 04 · Inserts (phase 1: the media of each scene)
+# 04 · Inserts (media, preset, zoom and sounds, in parallel)
 
-Each scene whose disposição takes an insert gets its media: a bank item (BAN) or a motion (MOT). It enters **parada, encaixada, em corte
-seco**: the encaixe comes from the default preset of the tabela de encaixe; you never set zoom or position. Work on each
-until it is "that's it", not the first one that will do. **The three routes** (`SKILL.md`) decide how it enters: the
-media as it is with a ready preset, a Personalizado piece, or a new preset proposed first. Choose the media for what it
-shows; the preset (phase 2) adapts to its format, never the media to the preset.
+The media of each scene and its enrichment are **one job**, done by several subagents at once, each on its own scenes.
+You (the main agent) split, brief, **review everything they make** and send back what is bad. This is where the edit is
+won or lost: the creator's complaint was media badly chosen, preset badly applied, zoom and encaixe wrong.
 
-## Rules for every insert
+## 1. Split and launch
 
-1. **Real speed.** A screen recording plays as if a person were using the page: record at the correct fps and never
-   speed it up. An accelerated recording is the worst error you can make here.
-2. **Shorter than the scene? Add a second media.** If the insert is good but shorter than the scene, pick one more and
-   use a preset made for two media. Never stretch, slow down or speed up a video to fill the time.
-3. **In a 9:16 video, prefer 9:16 media.** Choose or record vertical media, and clean: little text, one thing to look
-   at. If the screen has clutter, blur the distracting parts and highlight what matters. No visually polluted inserts.
-4. **It moves.** A screen that sits still reads as "travou". Use a stretch where something is happening.
-5. **The platform's classes, not its landing pages.** When the speech is about what the course teaches, show trechos of
-   the real classes from the platform (the teacher teaching, the lesson's screen). A landing page is cluttered (rule 3).
+With the direction applied (`03-direcao.md`), fix first anything that changes scene numbers (split, join, move): the
+numbers are frozen while the subagents work. Then cut the video into lots of 4 to 6 consecutive scenes, at a change of
+subject, at most 5 at a time. A short video (up to ~8 scenes) takes 1 or 2 lots.
 
-```bash
-uv run ferramentas/ed.py <slug> cena N                         # the scene: speech, direction, options, encaixe
-uv run ferramentas/ed.py <slug> cena N midia BAN-… [BAN-…]      # the recommended (creates option 1)
-uv run ferramentas/ed.py <slug> cena N motion MOT-… campo=valor # or a motion (fields: /api/motions → campos)
-uv run ferramentas/ed.py <slug> cena N opcao +BAN-… nota="…"    # an alternative
-uv run ferramentas/ed.py <slug> cena N opcao +MOT-… disposicao=insert-tela-cheia aparece="…" campo=valor
-uv run ferramentas/ed.py <slug> trava ligar "inserts 7/18"      # the progress, after each few scenes
-```
+`ed <slug> trava ligar "inserts"`, then launch all of them **in one message**, in the background, on your own model
+(choosing the media is the hard part, not a job for a smaller one). The prompt of each:
 
-## Alternatives
+> Leia `.claude/skills/editor/etapas/04-subagente.md` (na raiz do app 24: <raiz>) e siga. Projeto `<slug>`, cenas
+> `a-b`. O vídeo: <uma linha: assunto, categoria, público>. As REFs mais parecidas: <REF-…>. O que os vizinhos usam:
+> <mídias e presets já decididos que não devem se repetir>. Atenção: <o que o criador pediu, se houver>.
 
-Every scene whose media came from a search has **the recommended (applied) + 1 or 2 alternatives**, a click away in the
-preview. An alternative can be **another concept** (the recommended is a screen recording, the alternative a motion;
-then give it its own `aparece` and, if needed, `disposicao`). Where the media is obvious (his own recording, the
-official video of the thing named), only one. `opcao K` chooses, `opcao -K` removes.
+## 2. The review (yours, never skipped)
 
-## Finding codes
-
-When the creator cites a code, resolve it first: `uv run ferramentas/ed.py codigo <COD> [<COD> …]` (BAN, MOT, PRE, TRA,
-SOM, TRI, REF, and an example's scene `REF-47·p3`, which also shows the media it used). To search the bank yourself:
+As each lot comes back, don't trust the report: look.
 
 ```bash
-uv run ferramentas/ed.py banco busca skydive oficial    # every term in name, description or tags (of the video or of a trecho of it)
+uv run ferramentas/quadros.py <slug> a-b      # projetos/<slug>/quadros/c<N>.jpg: 1st frame · ⅓ · ⅔ · last frame
 ```
 
-It returns each **original** (video or image) that matches, approved and used first, **with the trechos and recortes it
-already has** under it (`└ BAN-3265.4 · 104–110 s · recorte 1:1 (1080×1080) …`, and where each was used). One media in
-the bank gives many outputs without a new file: a **trecho** (a time interval) and/or a **recorte** (a region of the
-frame, in a proportion), each with its own code, played from the parent's file by the preview and the export.
+Read every strip and judge each scene against the speech:
 
-- Prefer items with `estado: aprovado` and those `usado_em` approved videos (validated material); never a `recusado`.
-  Try synonyms and the product's name in English and Portuguese.
-- `/api/motions` (`codigo, id, nome, descricao, campos`), `/api/presets`, `/api/transicoes`, `/api/sons`, `/api/trilhas`,
-  `/api/calibragem`: filter over `nome`/`descricao` (the raw bank list is `/api/banco`, with `pai`, `recorte`, `usado_em`).
-  `biblioteca/codigos.json` maps code → `{tipo, id}`; the item lives in `biblioteca/banco/<id>/` (`item.json`,
-  `original.*`, `proxy.mp4`, `miniatura.jpg`).
-- The example scene you modeled on (`ed codigo REF-…·pN`) tells which media it used: reuse it when it fits this sentence.
+- **Quality**: does it prove this sentence, at that moment? The real material, the best the bank has, or just the
+  first that would do? Readable on a phone?
+- **Encaixe**: nothing cut off or outside the frame, no empty band, the content not under the actor or the caption, the
+  screen used in 9:16, the media in its own proportion.
+- **Preset and zoom**: the movement fits the moment; the zoom lands on the detail the sentence names, or there is none.
+- **Rules already learned**: `03-direcao.md` ("General principles"), `04-subagente.md`, `projetos/<slug>/aprendizados.md`.
+- **Bugs**: black, white or loading 1st frame; a frame of another shot at the end; a motion that didn't draw; two
+  backgrounds; caption together with lettering.
 
-## Reuse before new media: a trecho or a recorte of what exists
+A scene that fails goes **back to the subagent that made it** (SendMessage: it has the context), with the scene, what is
+wrong and what you expect, never just "melhore". It fixes, photographs and reports again; you look again. After 2 rounds, fix
+it yourself or say it at delivery. Never deliver a scene you know is bad without saying so.
 
-**Before downloading, recording or capturing anything, look at what the bank already has** (`ed banco busca`) and
-decide whether an existing video serves this sentence **cut** (another interval of the same b-roll: 4–7 s here, a longer
-piece elsewhere) or **cropped for focus** (only the screen without the browser bar, a close on the button). A crop is
-chosen by what it shows, **never to change the media's proportion so it fits a preset or fills the screen**: a
-landscape video stays landscape and gets a preset made for landscape media. Never take a piece of another finished
-edit (a VSL render with its zoom and transitions baked in) as media: get the original file, or extract the still as an
-image. If it serves, make the output, never a copy of the file:
+## 3. The whole video (only you see it)
 
-```bash
-uv run ferramentas/ed.py banco trecho BAN-3265 104 110 nome="Vídeo do Skydive: código e esferas 3D"      # a time interval
-uv run ferramentas/ed.py banco trecho BAN-3265 104 110 recorte=1:1@0.55,0.4 nome="…"                     # interval + 1:1 region
-uv run ferramentas/ed.py banco trecho BAN-2963 recorte=4:5                                                # the whole video, cropped
-uv run ferramentas/ed.py banco recorte BAN-3265.16 9:16@0.3,0.5 | -                                       # change / remove the crop
-```
+When every lot has passed:
 
-`recorte=`: a proportion (`9:16`, `4:5`, `1:1`, `16:9` or `a:b`), the largest that fits, centered on `@cx,cy` (fractions
-of the frame, default the center) and optionally smaller (`@cx,cy,0.8`); or `x,y,w,h` (fractions). Look at the
-`miniatura.jpg` it made (already cropped) before linking. The new item gets the parent's tags: give it a name and tags
-for what it shows (below). The `largura/altura/formato` of a cropped item are the crop's, so the encaixe and the split
-screen use the crop's proportion. A motion's proportion is per use, not in the bank:
-`ed <slug> cena N motion MOT-… recorte=vertical@0.5,0.4` draws it in the vertical stage and shows, in the scene's area,
-the window centered there (only when its layout in the disposition's own stage is worse).
+- **Repetition**: the same media twice, neighbouring scenes on the same preset, the same zoom again and again.
+- **Splits and moves** the subagents asked for: now you may renumber.
+- **Entrances**, below, over the whole video.
+- `ed <slug> validar` with nothing missing, then `trava ligar "áudio e legenda"` and `07-audio-e-legenda.md`.
 
-## Where the material comes from (in order)
+## Entrances (transitions)
 
-1. What the creator sent (`projetos/<slug>/apoio/`, his b-rolls, his recordings) and the bank.
-2. A real recording of the thing (his app operated, the page browsed, the tool running): the strongest proof.
-3. The official video and community videos (X, Instagram, TikTok, YouTube); the URL goes in the description.
-4. A capture of the site.
+The **corte seco is the default of every cut** (since 2026-12-21; the pair of dispositions no longer decides). A special
+transition (an effect or a sound: `/api/transicoes`) goes only where the **text** asks for it, with a reason from
+`biblioteca/transicoes/motivos.json` (fecha-ponto: a point closes and another opens · virada: the turn, the "mas" ·
+revelacao: the reveal, the result · lista: a list item · cta: the CTA comes in). The creator's marked cuts of the examples
+are the taste: before choosing, read `biblioteca/exemplos/transicoes-<categoria>.md` (Reels, Ad or VSL): the density at
+the top (how many cuts, how many specials) and the marked cases grouped by reason, each with the sentence that leaves ‖
+the one that comes in, the transition and the scene code (REF: the examples; VID: the references, marked by the creator).
+Match the new video's cuts against those sentences, not against the dispositions. Keep the density close to theirs; never
+two specials in a row. The file is rewritten at every mark in the Calibragem (tab Transições) and by
+`uv run ferramentas/calibragem.py transicoes`.
 
-⏳ not in the 24 yet: adding a file to the bank (with a code), recording
-(`gravar.py`), capturing a site (`captura.py`), the Claude desktop redrawn (`claude-desktop.html`) — the 19's
-`banco.py`, `gravar.py`, `captura.py` and `render/claude-desktop.html` are the model. **Never run the 19's scripts**: they
-write into the 19's library. Until they exist, use only what is already in the 24's bank and motions; when a sentence
-needs new material, choose the best existing alternative (or a motion), and list at delivery what you would record,
-capture or download, with the URL.
+`ed <slug> cena N entrada TRA-… <motivo>` (a special, with its reason) · `entrada -` (corte seco) · `entrada auto` (no
+choice: also the corte seco). `ed <slug> transicoes` lists every cut. The sound of the transition: `cena N som transicao
+SOM-…|-|padrao`. The creator does the same in the Editor's stage **04 Transições** (R plays the cut). The preview and the
+export draw the effects and play the sounds.
+
+## Decoration
+
+Tarja (the post's text at the top in the first seconds), decorative highlight, ManyChat word, question box, overlaid
+print. ⏳ not in the 24 yet: these elements (the 19's `render/src/elementos.ts` is the model). If the examples use one
+at a similar moment, say at delivery where it would go.
+
+## The actor
+
+⏳ not in the 24 yet: the zoom on the actor in Full ator (`zoom_ator`/`camera` in the examples). Don't emulate it; the
+actor's position and size in the disposições are the creator's (by hand in the app).
+
+Then `trava ligar "áudio e legenda"` and `07-audio-e-legenda.md`.
 
 ## The name and tags of a bank item
 
@@ -140,27 +125,3 @@ voice): it goes between two of his sentences, `ed <slug> cortes intercalar <last
 nome=… cargo=… traducao='[{"ini": s, "texto": "…"}]'`. Cut a trecho of the speech itself (no half sentence at the ends);
 foreign speech gets the PT-BR translation over the original caption (MOT-156; times in s from the clip start, one short
 line each); the scene after it is usually him, full ator, commenting. Don't show the same person again right after.
-
-## Media that doesn't fit
-
-The `ed` refuses media with no line in the tabela de encaixe (disposição + formato + how many) and says where it fits.
-Change the disposição (`cena N disposicao …`) — e.g. a portrait media goes to `caixa`, `canto` or `insert-tela-cheia`,
-never `dividida-50-50` — or choose another media. Never force a fit, and never crop the media to make it fit.
-
-## Before linking: look at it
-
-The rules above first. Then:
-
-Look at the frames at the moment of the speech, large, not the bank description (`ffmpeg -ss <s> -i
-biblioteca/banco/<id>/original.mp4 -frames:v 1 <scratch>.jpg`, then read the image). Check:
-- **it proves this sentence**, at the instant the thing happens, readable on a phone at the size it will appear;
-- **computer screen at real usage size**, the whole interface, zoom ≤ ~1.15×; a chat already mid-conversation. An
-  enlarged screen is the insert that comes back most in review;
-- **1st frame with content** (no white, loader or black);
-- **logged in**: anything with an account (the hub, an app) is shown logged in, with real content, never padlocks;
-- **smoothness**: `ffmpeg -v debug -i <arq> -vf "mpdecimate=hi=64*4:lo=64*2:frac=0.1" -f null - 2>&1 | grep -c " drop pts"`
-  (0 is right); never stretched slow motion;
-- **clean**: no browser bar, cookie banner, watermark, captions from the original; private data blurred;
-- a clip of an already-edited film starts and ends inside one shot of it (crossing a scene cut leaves a stray frame).
-
-In the option's `nota` (PT-BR, short): what the media proves and the REF it was modeled on.
