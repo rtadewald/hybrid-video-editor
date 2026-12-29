@@ -18,12 +18,8 @@ type CenaEx = {
   n: number; fala?: string; disposicao?: string; tipo?: string | null; aparece?: string; insert?: string; midias?: string[]
   motion?: string; preset?: string | null; ini?: number; fim?: number; duracao?: number; quadro?: string; texto_na_tela?: string[]
   zoom_ator?: string; camera?: string; usado?: { codigo: string; nome: string }[]; destaque?: string; entrada?: string; sons?: string[] | string
-  edicao?: Edicao  // como a cena foi montada (ferramentas/calibragem.py edicao)
+  edicao?: string  // um parágrafo: como a cena foi editada (ferramentas/calibragem.py edicao)
   transicao?: Transicao  // a transição especial que entra nesta cena (a aba Transições); sem ela, corte seco
-}
-type Edicao = {
-  tipo: string; camadas?: string[]; midia?: string; encaixe?: string; acabamento?: string; zoom?: string; saida?: string; refazer?: string
-  momentos?: { em: number; palavra: string; acontece: string }[]
 }
 type Transicao = { codigo: string; motivo: string | null }
 type Motivo = { id: string; nome: string }
@@ -50,21 +46,6 @@ const DISP: Record<string, string> = {
   'insert-tela-cheia': 'Insert tela cheia', comentario: 'Caixinha', peca: 'Peça pronta',
 }
 
-// a montagem da cena: o tipo, o passo a passo (o clique leva ao momento), as camadas, o encaixe, o zoom e a regra para refazer
-function BlocoEdicao({ e, onIr }: { e: Edicao; onIr: (t: number) => void }) {
-  const campos: [string, string | undefined][] = [['Camadas', e.camadas?.join(' → ')], ['Mídia', e.midia], ['Encaixe', e.encaixe],
-    ['Acabamento', e.acabamento], ['Zoom', e.zoom], ['Saída', e.saida], ['Para refazer', e.refazer]]
-  return (
-    <dl className="ex-campos">
-      <dt>Tipo</dt><dd>{e.tipo[0].toUpperCase() + e.tipo.slice(1)}</dd>
-      {!!e.momentos?.length && <><dt>Passo a passo</dt><dd>{e.momentos.map((m, i) => (
-        <p key={i} style={{ margin: '0 0 6px', cursor: 'pointer' }} title="Ir para este momento" onClick={() => onIr(m.em)}>
-          <b>{m.em.toFixed(1)}s{m.palavra && ` «${m.palavra}»`}</b> {m.acontece}</p>))}</dd></>}
-      {campos.map(([k, v]) => v && <Fragment key={k}><dt>{k}</dt><dd>{v}</dd></Fragment>)}
-    </dl>
-  )
-}
-
 // o modo Completo de uma cena, como na Direção do Editor: o que de fato entrou (o nome e o código), o preset, a entrada,
 // os sons, o texto na tela e a ref para citar
 function extras(c: CenaEx, ref?: string): [string, string][] {
@@ -72,6 +53,7 @@ function extras(c: CenaEx, ref?: string): [string, string][] {
   if (c.usado?.length) out.push([c.motion && !c.midias?.length ? 'Motion usado' : 'Mídia usada', c.usado.map((x) => (x.nome ? `${x.nome} (${x.codigo})` : x.codigo)).join(', ')])
   else if (c.insert && c.disposicao !== 'full-ator') out.push(['O que aparece', c.insert])
   if (c.preset) out.push(['Preset', c.preset])
+  if (c.edicao) return ref ? [...out.filter(([k]) => k !== 'O que aparece'), ['Ref', ref]] : out  // o parágrafo já conta o resto
   if (c.entrada) out.push(['Transição de entrada', c.entrada])
   if (c.destaque) out.push(['Destaque', c.destaque])
   const sons = Array.isArray(c.sons) ? c.sons.join(', ') : c.sons
@@ -339,7 +321,7 @@ function ModalExemplo({ ex, onFechar, pagina, onMudou }: { ex: Exemplo; onFechar
               {editando?.n === atual.n && editando.parte === 'enriquecimento' ? (
                 <EditarEnriquecimento c={atual} erro={erroEd} onSalvar={(campos) => salvar(atual.n, campos)} onCancelar={() => { setEditando(null); setErroEd('') }} />
               ) : <>
-              {atual.edicao && <BlocoEdicao e={atual.edicao} onIr={ir} />}
+              {atual.edicao && <p className="ex-edicao">{atual.edicao}</p>}
               {!!atual.usado?.length && <div className="ex-usados">{atual.usado.map((u) => { const m = midia.get(u.codigo); return (
                 <figure key={u.codigo} className={(m?.proporcao ?? 16 / 9) < 1 ? 'em-pe' : ''} style={{ ['--prop' as string]: m?.proporcao ?? 16 / 9 }}><Previa className="ex-midia" imagem={m?.imagem} video={m?.video} />
                   <figcaption>{m?.nome ?? u.nome ?? u.codigo} <Cod c={u.codigo} nome={m?.nome ?? u.nome} /></figcaption></figure>) })}</div>}

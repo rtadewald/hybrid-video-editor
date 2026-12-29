@@ -12,7 +12,7 @@
     uv run ferramentas/calibragem.py decupar <vídeo> [--nome N] [--categoria Reels|Ad|VSL] [--referencia]   um vídeo vira exemplo (ou referência)
     uv run ferramentas/calibragem.py decupar --id <id>             retoma (o app dispara assim; o feito é reaproveitado)
     uv run ferramentas/calibragem.py inserir <id>|todos [--forcar]   reescreve o "o que inserir" de cada cena (o modelo do .env)
-    uv run ferramentas/calibragem.py edicao <id> [N …]              a montagem de cada cena (`edicao`), olhada quadro a quadro
+    uv run ferramentas/calibragem.py edicao <id> [N …]              um parágrafo por cena (`edicao`): como foi editada
     uv run ferramentas/calibragem.py roteiro <id>|todos              grava o `usado` (nome + código) e o roteiro.md
     uv run ferramentas/calibragem.py transicoes                      grava exemplos/transicoes-<categoria>.md (Reels, Ad, VSL)
 
@@ -108,9 +108,9 @@ def usado(c: dict) -> list[dict]:
     return [{'codigo': k, 'nome': nome_curto(k)} for k in cods]
 
 
-def perguntar(sistema: str, conteudo, esquema: dict, max_tokens: int = 12000, timeout: float = 300) -> dict:
+def perguntar(sistema: str, conteudo, esquema: dict, max_tokens: int = 12000, timeout: float = 300, esforco: str = 'low') -> dict:
     """Uma chamada ao modelo do .env (OpenRouter) com saída estruturada; `conteudo` é texto ou a lista de blocos."""
-    corpo = {'model': env('OPENROUTER_MODEL'), 'temperature': 0, 'max_tokens': max_tokens, 'reasoning': {'effort': 'low'},
+    corpo = {'model': env('OPENROUTER_MODEL'), 'temperature': 0, 'max_tokens': max_tokens, 'reasoning': {'effort': esforco},
              'messages': [{'role': 'system', 'content': sistema}, {'role': 'user', 'content': conteudo}],
              'response_format': {'type': 'json_schema', 'json_schema': {'name': esquema['title'], 'schema': esquema}}}
     pedido = urllib.request.Request(URL, data=json.dumps(corpo).encode(), method='POST', headers={
@@ -167,6 +167,9 @@ def bloco(c: dict, ref: str | None, nomes: dict[str, str]) -> str:
     """Uma cena no formato do criador (o modo Completo)."""
     disp = nomes.get(c.get('disposicao'), c.get('disposicao') or '?')
     linhas = [f"{disp}: {c['aparece']}" if c.get('aparece') else disp]
+    if c.get('edicao'):  # o parágrafo já conta o que aparece, a entrada, o destaque e os sons
+        linhas.append(f"Como foi editado: {c['edicao']}")
+        c = {k: v for k, v in c.items() if k not in ('insert', 'entrada', 'destaque', 'sons', 'texto_na_tela')}
     if c.get('usado'):
         rot = 'Motion usado' if c.get('motion') and not c.get('midias') else 'Mídia usada'
         linhas.append(f"{rot}: " + ', '.join(f"{x['nome']} ({x['codigo']})" if x['nome'] else x['codigo'] for x in c['usado']))
@@ -177,7 +180,6 @@ def bloco(c: dict, ref: str | None, nomes: dict[str, str]) -> str:
                    ('Texto na tela', ' · '.join(c.get('texto_na_tela') or [])), ('Ref', ref)):
         if v:
             linhas.append(f'{rot}: {v}')
-    linhas[-1:-1] = linhas_edicao(c)
     return '[' + '\n'.join(linhas) + ']\n' + f"{(c.get('ini') or 0):.1f}s: “{c.get('fala', '')}”"
 
 
@@ -369,6 +371,18 @@ def _bloco_imagem(arq: Path) -> dict:
 
 def _quadro(video: Path, t: float, destino: Path, altura: int = ALTURA_QUADRO) -> Path:
     ffmpeg('-ss', f'{max(t, 0):.3f}', '-i', str(video), '-frames:v', '1', '-vf', f'scale=-2:{altura}', '-q:v', '4', str(destino))
+    return destino
+
+
+def _tira(video: Path, tempos: list[float], base: Path) -> Path:
+    """Os quadros lado a lado, numa imagem só: é assim que se vê um movimento rápido."""
+    qs = [_quadro(video, t, base.with_name(f'{base.name}-{k}.jpg'), 560) for k, t in enumerate(tempos)]
+    destino = base.with_name(f'{base.name}.jpg')
+    if len(qs) == 1:
+        return qs[0]
+    ffmpeg(*(x for q in qs for x in ('-i', str(q))), '-filter_complex',
+           ''.join(f'[{k}]pad=iw+8:ih:0:0:white[p{k}];' for k in range(len(qs))) + ''.join(f'[p{k}]' for k in range(len(qs)))
+           + f'hstack=inputs={len(qs)}', '-frames:v', '1', '-q:v', '3', str(destino))
     return destino
 
 
@@ -566,53 +580,48 @@ def decupar(id: str) -> None:
 
 # ---------------------------------------------------------------- a edição de cada cena (como foi montada)
 
-TIPOS_EDICAO = ['ator', 'insert', 'motion', 'motion + insert', 'caixinha voando']
-CAMPOS_EDICAO = {'camadas': 'Camadas', 'midia': 'Mídia', 'encaixe': 'Encaixe', 'acabamento': 'Acabamento', 'zoom': 'Zoom',
-                 'momentos': 'Passo a passo', 'saida': 'Saída', 'refazer': 'Para refazer'}
-QUADROS_POR_S, QUADROS_NA_ENTRADA, MAX_QUADROS = 4, 12, 28  # a entrada dura ~0,5 s: 12 por segundo no começo e no fim
+PROMPT_EDICAO = """Você é editor de vídeo e está contando a outro editor, que não viu o vídeo, como UMA cena foi montada, para ele
+conseguir fazer uma parecida. Você recebe a fala, a cena em vídeo com áudio e duas tiras de quadros, lidas da esquerda para a
+direita: a ENTRADA (o primeiro quadro é o fim da cena anterior; os outros são o primeiro meio segundo, bem de perto) e a CENA
+INTEIRA (do começo ao fim). O vídeo é visto devagar e perde os movimentos rápidos: para a entrada e a saída, confie nas tiras.
 
-PROMPT_EDICAO = """Você decupa a MONTAGEM de uma cena de um vídeo vertical já editado, para outro editor conseguir refazer uma cena igual
-com outro conteúdo sem ter visto esta. O QUE aparece já se sabe; interessa COMO foi editado.
+Responda com UM parágrafo corrido, natural, como quem descreve em voz alta. Para escrever, pense nestas perguntas:
+- O que você vê na cena? O que acontece nela, do começo ao fim?
+- O material ocupa a tela cheia, a parte de cima com o apresentador embaixo, ou está numa caixa flutuando? Sobre que fundo
+  (diga as cores do degradê, se for um)?
+- Como ele entra e como ele sai? E a cena: entra e sai em corte seco ou com alguma transição?
+- Tem algum zoom ou movimento especial? Em quê, para onde?
+- Surge algum elemento por cima em algum momento (comentário, título, print, seta)? Como é, como entra, como sai?
+- O que chama a atenção, o que faz a cena funcionar com esta fala?
+- Que sons você ouve além da voz e da trilha (teclado, clique, pop, whoosh)? Em que momento?
+- Com o que isto parece feito: gravação de tela, print, filmagem, motion?
 
-Você recebe os quadros da cena em ordem, cada um com o tempo do vídeo inteiro (o primeiro, marcado ANTES, é da cena
-anterior, só para ver a entrada), as palavras da fala com o tempo e o que já foi anotado (ajuda a dar nome às coisas, mas
-pode estar errado: no movimento, valem os quadros).
+As perguntas são um guia, não um formulário: responda só as que têm resposta nesta cena, na ordem em que as coisas acontecem.
+Não invente para preencher e não liste o que não existe; vale dizer que não há zoom ou transição quando isso ajuda a refazer a
+cena. O tamanho é o que a cena pede: uma cena simples (só o apresentador falando) cabe em uma frase; uma com muita coisa
+pode ter um parágrafo grande.
 
-- tipo: ator (só ele, com ou sem texto por cima) · insert (material real: gravação de tela, site, print, foto, filmagem) ·
-  motion (peça animada produzida: lettering, diagrama, ícones, logo) · motion + insert (os dois juntos) · caixinha voando
-  (um card pequeno que voa por cima do ator EM TELA CHEIA: comentário, print, notificação). A janela ou card que é o
-  próprio material (na metade de cima da dividida ou no meio da tela cheia) é insert ou motion, nunca caixinha. Título ou
-  comentário por cima de uma gravação continua insert, com a camada anotada; motion + insert só com uma peça animada de verdade.
-- camadas: do fundo para a frente, cada coisa na tela e onde está (o fundo, o card, o que está por cima, o ator).
-- midia: o material exato e QUE PEDAÇO dele se vê (a tela inteira, só uma coluna, só a linha do comando), o que se lê e o
-  tamanho disso num celular, se é escura ou clara, se a gravação se mexe sozinha.
-- encaixe: posição e tamanho em % da tela (largura, altura, distância do topo), o que fica cortado de propósito, quanto do
-  ator se vê e onde, o que o material deixa livre para a legenda.
-- acabamento: o fundo atrás do card, cantos, sombra, borda, inclinação, desfoque. Vazio se não há card.
-- zoom: de quanto para quanto (compare o tamanho de um mesmo elemento no primeiro e no último quadro), em que ponto mira e
-  por que esse ponto; diga se quem se mexe é o card inteiro ou só o conteúdo. "nenhum" se a largura do card e o tamanho da
-  letra não mudam entre o meio e o fim da cena (subir, rolar ou assentar na entrada não é zoom).
-- momentos: a cena em passos, na ordem: em (segundos do vídeo), palavra (a dita nessa hora) e acontece (o movimento concreto:
-  de onde vem, para onde vai, em quanto tempo, o que muda). O primeiro é sempre a entrada do material: compare os
-  primeiros quadros um a um (posição, tamanho, opacidade, desfoque), pois ela costuma durar menos de 0,5 s; só diga que
-  algo entra parado se ele está igual em todos. Diga como entra: sobe de trás da linha da dividida, surge desfocado, abre
-  na vertical a partir do meio, cresce… Depois, cada troca, clique, digitação, destaque. Gestos do ator não entram.
-- saida: como a cena acaba (corte seco com o card parado, saindo pela esquerda, no meio do movimento).
-- refazer: 1 ou 2 frases: a regra que serve para outro vídeo (em que tipo de fala usar, o que não pode faltar) e o que
-  estragaria.
+Escreva simples e concreto, no presente. Diga o que é a coisa (o terminal do Claude Code, a página do GitHub) e o que ela faz,
+ligando à palavra da fala quando algo acontece junto dela. Sem porcentagens, sem segundos, sem termos técnicos de
+animação; "um pouco menor que a largura da tela" é melhor que "82%". Não fale da legenda palavra a palavra nem dos gestos do
+apresentador.
 
-Só o que os quadros mostram: na dúvida, não escreva; medidas aproximadas com "~". A legenda palavra a palavra (texto branco pequeno, sempre na mesma altura, igual à palavra falada) não é título,
-camada nem momento (só diga onde ela fica, no encaixe). Num ator sem nada na tela, midia, acabamento e refazer curtos ou vazios e o
-encaixe é o enquadramento dele. Português simples, frases curtas."""
+Antes de escrever, compare os quadros da tira um a um. Os enganos mais comuns:
+- Dizer que o card já entra parado. Veja onde está a borda de cima dele em cada quadro da ENTRADA: se muda, ele sobe, desce ou
+  cresce. Com o apresentador embaixo, o card quase sempre sobe de trás da linha que divide a tela.
+- Dizer que ele vem de um lado. Só se ele aparece cortado na borda da tela; se surge no lugar, ganhando nitidez, ele surge.
+- Dizer que há zoom quando é o texto que rola. No zoom, a moldura do card e as letras crescem; na rolagem, a moldura fica do
+  mesmo tamanho e só o conteúdo anda.
+- Dizer que tem whoosh porque algo se mexeu. Só cite um som que você ouve com clareza no áudio; se não ouve, não fale de som.
 
-_TXT = {'type': 'string'}
-ESQUEMA_EDICAO = {'title': 'edicao', 'type': 'object', 'additionalProperties': False,
-                  'required': ['tipo', *CAMPOS_EDICAO], 'properties': {
-                      'tipo': {'type': 'string', 'enum': TIPOS_EDICAO}, **{k: _TXT for k in CAMPOS_EDICAO},
-                      'camadas': {'type': 'array', 'items': _TXT},
-                      'momentos': {'type': 'array', 'items': {'type': 'object', 'additionalProperties': False,
-                                   'required': ['em', 'palavra', 'acontece'],
-                                   'properties': {'em': {'type': 'number'}, 'palavra': _TXT, 'acontece': _TXT}}}}}
+Exemplo do tom (de outro vídeo): "Uma janela do Gmail surge flutuando na parte de cima, sobre um degradê escuro que vai do
+verde ao preto, com o apresentador embaixo. Ela sobe de trás da linha que divide a tela e para. Quando ele fala «responde
+sozinho», o cursor clica em Responder e o texto vai sendo escrito, com som de teclado. A janela em si não tem zoom: o que
+prende é ver o e-mail se escrevendo. Parece uma gravação de tela dentro de um card, e a cena acaba em corte seco."
+"""
+
+ESQUEMA_EDICAO = {'title': 'edicao', 'type': 'object', 'additionalProperties': False, 'required': ['paragrafo'],
+                  'properties': {'paragrafo': {'type': 'string'}}}
 
 
 def ritmo(e: dict) -> str:
@@ -634,53 +643,31 @@ def edicao(id: str, so: list[int] | None = None) -> None:
     arq, pasta = colecao_de(id) / f'{id}.json', colecao_de(id) / id
     e = ler_json(arq)
     palavras = ler_json(pasta / 'palavras.json')['palavras']
-    video, nomes = pasta / 'proxy.mp4', disposicoes()
+    video = pasta / 'proxy.mp4'
 
     def uma(c: dict):
         a, b = c['ini'], c['fim']
-        ini, fim = a + 0.034, b - 0.05
-        densos = [ini + k / QUADROS_NA_ENTRADA for k in range(8)] + [fim - k / QUADROS_NA_ENTRADA for k in range(3)]
-        n = max(3, min(MAX_QUADROS - len(densos), round((b - a) * QUADROS_POR_S)))
-        tempos = []
-        for t in sorted([*densos, *(ini + (fim - ini) * k / (n - 1) for k in range(n))]):
-            if ini <= t <= fim and (not tempos or t - tempos[-1] > 0.04):
-                tempos.append(t)
-        pre = ler_json(BIBLIOTECA / 'presets' / f"{(codigos().get(c.get('preset')) or {}).get('id')}.json", {}) or {}
-        dita = ' '.join(f"{w['texto']}[{w['inicio']:.2f}]" for w in palavras if a - 0.05 <= w['inicio'] < b)
-        notas = {'disposição': nomes.get(c['disposicao'], c['disposicao']), 'o que aparece': c.get('insert'), 'intenção': c.get('aparece'),
-                 'preset (o movimento do card)': pre and f"{c['preset']} {pre.get('nome')}: {pre.get('descricao') or ''}",
-                 'entrada': c.get('entrada'), 'destaque': c.get('destaque'), 'sons': c.get('sons'), 'zoom no ator': c.get('zoom_ator'),
-                 'texto na tela': c.get('texto_na_tela')}
+        dita = ' '.join(w['texto'] for w in palavras if a - 0.05 <= w['inicio'] < b)
         with tempfile.TemporaryDirectory() as tmp:
-            blocos = [{'type': 'text', 'text': f'CENA {c["n"]}: de {a:.2f} a {b:.2f} s.\nFala: {dita or "—"}\nJá anotado:\n'
-                       + '\n'.join(f'- {k}: {v}' for k, v in notas.items() if v)}]
-            for rotulo, t in ([('ANTES', a - 0.06)] if a > 0.1 else []) + [(None, t) for t in tempos]:
-                blocos += [{'type': 'text', 'text': rotulo or f't={t:.2f}'}, _bloco_imagem(_quadro(video, t, Path(tmp) / f'{t:.3f}.jpg', 800))]
-            return c['n'], perguntar(PROMPT_EDICAO, blocos, ESQUEMA_EDICAO, 6000, 180)
+            blocos = [{'type': 'text', 'text': f'Cena {c["n"]}: de {a:.2f} a {b:.2f} s do vídeo.\nFala: {dita or "—"}'}]
+            if b - a >= MIN_VIDEO:
+                blocos += [{'type': 'text', 'text': 'A cena em vídeo, com o áudio:'}, _bloco_video(_clipe(video, a, b, Path(tmp) / 'cena.mp4'))]
+            n = max(4, min(16, round((b - a) * 4)))
+            for rotulo, tempos in (('ENTRADA', [max(a - 0.06, 0), *(a + 0.03 + k * 0.07 for k in range(8))]),
+                                   ('CENA INTEIRA', [a + 0.03 + (b - a - 0.08) * k / (n - 1) for k in range(n)])):
+                for k in range(0, len(tempos), 9):
+                    blocos += [{'type': 'text', 'text': rotulo + (' (continua)' if k else '')},
+                               _bloco_imagem(_tira(video, [t for t in tempos[k:k + 9] if t < b], Path(tmp) / f'{rotulo[:4]}{k}'))]
+            return c['n'], (perguntar(PROMPT_EDICAO, blocos, ESQUEMA_EDICAO, 6000, 180, 'medium').get('paragrafo') or '').strip()
 
     feitas = dict(_paralelo(uma, [c for c in e['cenas'] if not so or c['n'] in so], 8))
     e = ler_json(arq)
     for c in e['cenas']:
         if feitas.get(c['n']):
-            c['edicao'] = {k: v for k, v in feitas[c['n']].items() if v}
+            c['edicao'] = feitas[c['n']]
     e['ritmo'] = ritmo(e)
     gravar_json(arq, e)
     roteiro(id)
-
-
-def linhas_edicao(c: dict) -> list[str]:
-    """A `edicao` de uma cena em texto, para o roteiro.md."""
-    ed = c.get('edicao') or {}
-    out = [f"Tipo: {ed['tipo']} · {c.get('duracao', 0):.1f} s"] if ed.get('tipo') else []
-    for k, rot in CAMPOS_EDICAO.items():
-        v = ed.get(k)
-        if not v:
-            continue
-        if k == 'momentos':
-            out.append(f'{rot}:\n' + '\n'.join(f"  {m['em']:.1f}s" + (f" «{m['palavra']}»" if m.get('palavra') else '') + f": {m['acontece']}" for m in v))
-        else:
-            out.append(f"{rot}: " + (' → '.join(v) if isinstance(v, list) else v))
-    return out
 
 
 def main_decupar(args: list[str]) -> None:

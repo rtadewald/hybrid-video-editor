@@ -159,10 +159,11 @@ motion). Onde a mídia é óbvia (uma gravação do criador, o vídeo oficial), 
   cena, um check desliga a legenda só nela (`cena N legenda nao|sim`).
 - ✅ **Uma Calibragem só** (28/12): a página Referências acabou; os projetos do app (REF) e os vídeos externos (VID)
   ficam juntos na Calibragem, com um chip de origem em cada um e um filtro. Os dois ensinam; se discordam, vale o projeto.
-- ⏳ **A edição de cada cena** (28/12): `calibragem.py edicao` olha a cena quadro a quadro (12 por segundo na entrada) e
-  grava `edicao`: tipo (ator, insert, motion, motion + insert, caixinha voando), camadas, mídia, encaixe em % da tela,
-  acabamento, zoom, passo a passo, saída e a regra para refazer; e o `ritmo` do vídeo (só para o agente, no roteiro.md: o criador tirou da tela). Só no grill-me (VID-02), à espera da
-  aprovação do criador; depois entra no `decupar` e os outros vídeos são recalibrados.
+- ⏳ **A edição de cada cena** (28/12): `calibragem.py edicao` pergunta ao modelo como a cena foi montada e grava **um
+  parágrafo** (`edicao`), não campos: os campos separados o faziam preencher o que não existe (o criador trocou no mesmo
+  dia). Ele recebe a cena em vídeo com áudio e duas tiras de quadros (a entrada, de perto, e a cena inteira); o parágrafo
+  substitui "o que aparece", a entrada, o destaque e os sons. Só no grill-me (VID-02), sem correção à mão, à espera da
+  aprovação; depois entra no `decupar` e os outros vídeos são recalibrados. O `ritmo` fica só no roteiro.md.
 - ✅ **Botão direito na Calibragem e nas Referências** (27/12): o mesmo menu dos Projetos nos cartões — abrir (ou em
   outra aba), renomear, mover para outra categoria, tentar decupar de novo (quando deu erro), copiar o código, abrir no
   Finder e mandar para a lixeira (o JSON e a pasta de mídia juntos; a página Lixeira restaura os dois).

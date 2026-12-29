@@ -24,8 +24,7 @@ names); your report to the main agent too.
    material that exists, change the `aparece`/disposição of your scene and say why in the report.
 2. **How a similar moment was edited** in the approved examples, the whole scene, not only what appeared:
    `ed codigo REF-…·pN` for the REF cited in the option's `nota`, and the examples of the category for your kind of
-   moment (`03-direcao.md` §1 has the query). When the scene has `edicao` (type, layers, encaixe in % of the screen,
-   zoom from–to and where it aims, step by step, what would spoil it), that is the recipe. Copy the solution: the kind of material, the preset, the zoom, the sounds.
+   moment (`03-direcao.md` §1 has the query). When the scene has `edicao` (a paragraph telling how it was edited), that is the recipe. Copy the solution: the kind of material, the preset, the zoom, the sounds.
 3. The project's own learnings, `projetos/<slug>/aprendizados.md` (if it exists): the creator's corrections in this video.
 
 ## 2. The media
