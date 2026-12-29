@@ -182,9 +182,8 @@ motion). Onde a mídia é óbvia (uma gravação do criador, o vídeo oficial), 
 - **Referências** (29/12, como no 18): a página com cada cena com insert dos vídeos da Calibragem, sozinha, separada pelo que
   mostra. O criador favorita (★) e aprova; `calibragem.py favoritas` lista as marcadas por tipo e `ver` mostra a cena numa tira de
   quadros: o agente assiste às do tipo antes de escolher os inserts (`04-inserts.md`). `mostra`, `favorito` e `estado` moram na cena.
-- ✅ **Botão direito na Calibragem e nas Referências** (27/12): o mesmo menu dos Projetos nos cartões — abrir (ou em
-  outra aba), renomear, mover para outra categoria, tentar decupar de novo (quando deu erro), copiar o código, abrir no
-  Finder e mandar para a lixeira (o JSON e a pasta de mídia juntos; a página Lixeira restaura os dois).
+- ✅ **Botão direito na Calibragem** (27/12; enxuto em 29/12): renomear, **Mover** (abre as outras categorias embaixo), decupar
+  de novo, arquivar, abrir no Finder e mandar para a lixeira (o JSON e a pasta de mídia juntos; a página Lixeira restaura os dois).
 - ✅ **Cortar no roteiro da Direção** (24/12): selecionar palavras com o mouse (mesmo de uma cena para outra) mostra
   o botão Cortar em cima da seleção; ele, ou Delete, tira o trecho do vídeo (`cortes tirar`; o ↶ desfaz).
   Na cena, o botão Cortar a cena tira todas as palavras dela (a cena sai; o ↶ a traz de volta inteira).
