@@ -1,4 +1,4 @@
-import { memo, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { memo, useMemo, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import Icone from './Icone'
 import EditorTela from './telas/Editor'
 import Projetos from './telas/Projetos'
@@ -7,7 +7,7 @@ import Presets from './telas/Presets'
 import Motions from './telas/Motions'
 import Transicoes from './telas/Transicoes'
 import Sons from './telas/Sons'
-import Calibragem, { Referencias, exemploDaRota } from './telas/Calibragem'
+import Calibragem, { exemploDaRota } from './telas/Calibragem'
 import Lixeira from './telas/Lixeira'
 import { aquecer, useApi } from './api'
 import { entrada } from './entrada'
@@ -22,7 +22,7 @@ const NAV = [
   ['projetos', 'Projetos', 'projetos'], ['|'],
   ['banco', 'Banco', 'banco'], ['motions', 'Motions', 'onda'], ['presets', 'Presets', 'ajuste'],
   ['transicoes', 'Transições', 'transicoes'], ['sons', 'Áudios', 'musica'], ['|'],
-  ['calibragem', 'Calibragem', 'barras'], ['referencias', 'Referências', 'filme'], ['lixeira', 'Lixeira', 'lixeira'],
+  ['calibragem', 'Calibragem', 'barras'], ['lixeira', 'Lixeira', 'lixeira'],
 ] as const
 const ITENS = NAV.filter((x): x is Extract<(typeof NAV)[number], readonly [string, string, string]> => x.length === 3)
 const TELAS: string[] = [...ITENS.map(([id]) => id), 'editor']
@@ -35,10 +35,11 @@ const lerAbertos = (chave = 'abertos'): string[] => { try { return [...new Set<s
 
 // o Editor só se redesenha pelo que é dele (o projeto, o tempo): a lateral mudando não o arrasta junto
 const Editor = memo(EditorTela)
-const BIBLIOTECAS: Record<string, () => React.JSX.Element> = { projetos: Projetos, banco: Banco, presets: Presets, motions: Motions, transicoes: Transicoes, sons: Sons, calibragem: Calibragem, referencias: Referencias, lixeira: Lixeira }
+const BIBLIOTECAS: Record<string, () => React.JSX.Element> = { projetos: Projetos, banco: Banco, presets: Presets, motions: Motions, transicoes: Transicoes, sons: Sons, calibragem: Calibragem, lixeira: Lixeira }
 
 // A rota: #<tela>, ou #editor/<slug> para abrir um projeto.
-const rota = () => { const r = location.hash.slice(1).split('/')[0]; return TELAS.includes(r) ? r : 'projetos' }
+// as Referências viraram parte da Calibragem: o link antigo segue valendo
+const rota = () => { if (location.hash.startsWith('#referencias')) location.replace(location.hash.replace('referencias', 'calibragem')); const r = location.hash.slice(1).split('/')[0]; return TELAS.includes(r) ? r : 'projetos' }
 const slugDaRota = () => { const [r, s] = location.hash.slice(1).split('/'); return r === 'editor' && s ? decodeURIComponent(s) : undefined }
 
 aquecer(['projetos', 'banco', 'catalogo', 'encaixe', 'presets', 'motions', 'transicoes', 'sons', 'trilhas', 'luts', 'lixeira'])
@@ -47,11 +48,9 @@ export default function App() {
   const [tela, setTela] = useState(rota)
   const [slug, setSlug] = useState(() => slugDaRota() ?? lerAbertos()[0])
   const [abertos, setAbertos] = useState(() => lerAbertos())
-  // os vídeos abertos da Calibragem (#calibragem/<id>) e das Referências (#referencias/<id>) ficam embaixo do item
-  // de cada uma, como os projetos
-  const cal = useAbertos('calibragem', 'exemplos.abertos')
-  const ref = useAbertos('referencias', 'referencias.abertos')
-  const colecoes = { calibragem: cal, referencias: ref } as const
+  // os vídeos abertos da Calibragem (#calibragem/<id>) ficam embaixo do item dela, como os projetos
+  const cal = useAbertos('exemplos.abertos')
+  const colecoes = { calibragem: cal } as const
   const [recolhida, setRecolhida] = useState(() => localStorage.getItem('nav.recolhida') === '1')
   // o tema: os que já fizemos, num seletor na lateral (guardado no navegador); o escuro é o padrão
   const [tema, setTema] = useState<Tema>(lerTema)
@@ -179,19 +178,20 @@ export default function App() {
   )
 }
 
-// os vídeos abertos de uma coleção (Calibragem ou Referências), guardados no navegador
-function useAbertos(colecao: 'calibragem' | 'referencias', chave: string) {
+// os vídeos abertos da Calibragem (os projetos e os externos), guardados no navegador
+function useAbertos(chave: string) {
   const [abertos, setAbertos] = useState(() => lerAbertos(chave))
-  const [atual, setAtual] = useState(() => exemploDaRota(colecao))
-  const lista = useApi<{ id: string; nome: string }[]>(colecao).dados
-  useEffect(() => { const ouvir = () => setAtual(exemploDaRota(colecao)); addEventListener('hashchange', ouvir); return () => removeEventListener('hashchange', ouvir) }, [colecao])
+  const [atual, setAtual] = useState(exemploDaRota)
+  const projetos = useApi<{ id: string; nome: string }[]>('calibragem').dados, externos = useApi<{ id: string; nome: string }[]>('referencias').dados
+  const lista = useMemo(() => projetos && externos && [...projetos, ...externos], [projetos, externos])
+  useEffect(() => { const ouvir = () => setAtual(exemploDaRota()); addEventListener('hashchange', ouvir); return () => removeEventListener('hashchange', ouvir) }, [])
   useEffect(() => { if (atual) setAbertos((a) => (a.includes(atual) ? a : [...a, atual])) }, [atual])
   useEffect(() => { if (lista) setAbertos((a) => a.filter((x) => lista.some((e) => e.id === x))) }, [lista])
   useEffect(() => { localStorage.setItem(chave, JSON.stringify(abertos)) }, [abertos, chave])
   return {
     abertos, atual,
     nome: (id: string) => lista?.find((e) => e.id === id)?.nome ?? id,
-    fechar: (id: string) => { setAbertos((a) => a.filter((x) => x !== id)); if (id === atual) location.hash = colecao },
+    fechar: (id: string) => { setAbertos((a) => a.filter((x) => x !== id)); if (id === atual) location.hash = 'calibragem' },
   }
 }
 

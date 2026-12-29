@@ -82,7 +82,7 @@ and the video becomes an example.
 ## Library
 
 `biblioteca/`: `banco/` (BAN), `motions/presets/` (MOT), `presets/` (PRE), `transicoes/` (TRA), `sons/` (SOM),
-`trilhas/` (TRI), `luts/`, `exemplos/` (REF, the Calibragem: the approved videos), `referencias/` (VID, videos from outside he cites), `encaixe.json`, `codigos.json` (code → `{tipo, id}`).
+`trilhas/` (TRI), `luts/`, `exemplos/` (REF, the approved projects) and `referencias/` (VID, external videos), together in the Calibragem, `encaixe.json`, `codigos.json` (code → `{tipo, id}`).
 The app's screens show each one; every code is copyable there. Nothing is approved until the creator says so.
 
 ## Always
