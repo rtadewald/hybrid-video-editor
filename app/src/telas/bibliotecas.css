@@ -138,8 +138,8 @@ button.item{text-align:left}
 .ex-topo .estrela{font-size:18px}
 /* o Mover do menu da Calibragem: abre as categorias embaixo dele, recuadas */
 .menu-midia .mover{display:flex;align-items:center;justify-content:space-between}
-.menu-midia .mover .ic{width:12px;height:12px;opacity:.6;transition:transform .15s}
-.menu-midia .mover.aberto .ic{transform:rotate(90deg)}
+.menu-midia .mover .ic{width:12px;height:12px;opacity:.6;transform:rotate(-90deg);transition:transform .15s}
+.menu-midia .mover.aberto .ic{transform:none}
 .menu-midia .mover~.sub{padding-left:26px}
 .ex-topo .sub{margin:0;color:var(--cinza);font-size:12px}
 .ex-topo .icone-btn{margin-left:auto}
