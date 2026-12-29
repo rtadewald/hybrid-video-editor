@@ -163,6 +163,9 @@ motion). Onde a mídia é óbvia (uma gravação do criador, o vídeo oficial), 
   números, Motions, Curso e aulas, Outros). Sem som, entrada, nem como refazer; Full ator fica sem texto. A decupagem de um vídeo novo já escreve os
   dois; `calibragem.py descrever` os tira do que estava anotado (o de antes fica em `<id>/antes-referencias.json`). Foram testados
   e saíram: a edição explicada num parágrafo grande e as fotos de cada cena.
+- **O quê e como** (29/12): a **Calibragem (o quê)** responde o que vai em cada corte (a fala e, para ela, o que inserir e
+  onde); as **Referências (como)** respondem como fazer. A ordem: a direção decide o quê; depois, para cada cena, busca-se
+  nas Referências o que é parecido, para ver como foi feito.
 - **Referências** (29/12, como no 18): a página com cada cena com insert dos vídeos da Calibragem, sozinha, separada pelo que
   mostra. O criador favorita (★) e aprova; `calibragem.py favoritas` lista as marcadas por tipo e `ver` mostra a cena numa tira de
   quadros: o agente assiste às do tipo antes de escolher os inserts (`04-inserts.md`). `mostra`, `favorito` e `estado` moram na cena.

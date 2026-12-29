@@ -23,7 +23,7 @@ const NAV = [
   ['projetos', 'Projetos', 'projetos'], ['|'],
   ['banco', 'Banco', 'banco'], ['motions', 'Motions', 'onda'], ['presets', 'Presets', 'ajuste'],
   ['transicoes', 'Transições', 'transicoes'], ['sons', 'Áudios', 'musica'], ['|'],
-  ['calibragem', 'Calibragem', 'barras'], ['referencias', 'Referências', 'referencias'], ['lixeira', 'Lixeira', 'lixeira'],
+  ['calibragem', 'Calibragem (o quê)', 'barras'], ['referencias', 'Referências (como)', 'referencias'], ['lixeira', 'Lixeira', 'lixeira'],
 ] as const
 const ITENS = NAV.filter((x): x is Extract<(typeof NAV)[number], readonly [string, string, string]> => x.length === 3)
 const TELAS: string[] = [...ITENS.map(([id]) => id), 'editor']
