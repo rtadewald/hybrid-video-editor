@@ -9,11 +9,13 @@
     Preset: PRE-11]
     0.0s: "Isso aí está horrível."
 
-    uv run ferramentas/calibragem.py decupar <vídeo> [--nome N] [--categoria Reels|Ad|VSL] [--referencia]   um vídeo vira exemplo (ou referência)
+    uv run ferramentas/calibragem.py decupar <vídeo> [--nome N] [--categoria Reels|Ad|VSL] [--estilo E] [--referencia]   um vídeo vira exemplo (ou referência)
     uv run ferramentas/calibragem.py decupar --id <id>             retoma (o app dispara assim; o feito é reaproveitado)
     uv run ferramentas/calibragem.py inserir <id>|todos [--forcar]   reescreve o "o que inserir" de cada cena (o modelo do .env)
     uv run ferramentas/calibragem.py descrever <id>|todos            o insert em uma ou duas frases e o tipo (`mostra`), do que já está anotado
-    uv run ferramentas/calibragem.py favoritas [tipo] [Reels|Ad|VSL]  as cenas favoritas e aprovadas, por tipo (o que a edição lê)
+    uv run ferramentas/calibragem.py estilos                         os estilos de edição cadastrados e quantos vídeos ensinam cada um
+    uv run ferramentas/calibragem.py estilo <id> [Reels|Ad|VSL]      um estilo: o que é, as cenas dele e as proporções medidas nos vídeos
+    uv run ferramentas/calibragem.py favoritas [tipo] [Reels|Ad|VSL] [--estilo E]  as cenas favoritas e aprovadas, por tipo (o que a edição lê)
     uv run ferramentas/calibragem.py ver REF-65·p9 …                 a cena numa tira de quadros, para assistir
     uv run ferramentas/calibragem.py roteiro <id>|todos              grava o `usado` (nome + código) e o roteiro.md
     uv run ferramentas/calibragem.py transicoes                      grava exemplos/transicoes-<categoria>.md (Reels, Ad, VSL)
@@ -44,7 +46,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from motor.base import BIBLIOTECA, env, ffmpeg, gravar_json, inspecionar, ler_json  # noqa: E402
-from motor.biblioteca import codigos, motivos  # noqa: E402
+from motor.biblioteca import ESTILO_PADRAO, codigos, estilo_de, estilos, motivos  # noqa: E402
 from motor.projeto import catalogo  # noqa: E402
 from motor.transcricao import extrair_audio, transcrever  # noqa: E402
 
@@ -87,7 +89,16 @@ ESQUEMA = {'title': 'inserir', 'type': 'object', 'additionalProperties': False, 
 
 
 def disposicoes() -> dict[str, str]:
-    return {d['id']: d['nome'] for d in catalogo()['formatos']['9:16']['disposicoes']}
+    """O nome de cada cena: as disposições do catálogo e as que os estilos criaram."""
+    return {c['id']: c['nome'] for e in estilos() for c in e['cenas']} | {
+        d['id']: d['nome'] for d in catalogo()['formatos']['9:16']['disposicoes']}
+
+
+def do_estilo(id: str) -> dict:
+    e = next((x for x in estilos() if x['id'] == id), None)
+    if not e:
+        raise SystemExit(f'O estilo {id} não existe. Cadastrados: {", ".join(x["id"] for x in estilos())}.')
+    return e
 
 
 def nome_curto(codigo: str) -> str:
@@ -205,11 +216,12 @@ def _palavras(texto: str, n: int, fim: bool = False) -> str:
     return '… ' + ' '.join(ws[-n:]) if fim else ' '.join(ws[:n]) + ' …'
 
 
-def transicoes_md(categoria: str | None = None) -> None:
+def transicoes_md(categoria: str | None = None, estilo: str = ESTILO_PADRAO) -> None:
     """`exemplos/transicoes-<categoria>.md`: os cortes especiais marcados na aba Transições da Calibragem (o campo
     `transicao: {codigo, motivo}` de uma cena = a entrada dela), nos exemplos (REF) e nas referências (VID, marcadas pelo
     criador: o gosto dele), agrupados por motivo. Cada caso: a frase que sai ‖ a frase que entra, a transição e a cena.
-    No topo, a densidade (quantos cortes, quantos especiais). Sem categoria, as três."""
+    No topo, a densidade (quantos cortes, quantos especiais). Sem categoria, as três. Outro estilo que não o
+    facecam tem o seu arquivo: `transicoes-<categoria>-<estilo>.md`."""
     for cat in [categoria] if categoria else CATEGORIAS:
         regs = codigos()
         cod_de = {(v['tipo'], v['id']): k for k, v in regs.items()}
@@ -219,7 +231,7 @@ def transicoes_md(categoria: str | None = None) -> None:
         for pasta, (_, tipo) in COLECOES.items():
             for f in sorted((BIBLIOTECA / pasta).glob('*.json')):
                 e = ler_json(f, {}) or {}
-                if (e.get('categoria') or 'Reels') != cat or not e.get('cenas'):
+                if (e.get('categoria') or 'Reels') != cat or estilo_de(e) != estilo or not e.get('cenas'):
                     continue
                 videos += 1
                 ref = cod_de.get((tipo, f.stem))
@@ -246,7 +258,7 @@ def transicoes_md(categoria: str | None = None) -> None:
             linhas += [f'## {nomes_mot.get(m, m) if m else "Sem motivo"}' + (f' ({m})' if m else ''), '', *grupos[m], '']
         if not grupos:
             linhas += ['Nenhum corte especial marcado ainda.', '']
-        (EXEMPLOS / f'transicoes-{cat}.md').write_text('\n'.join(linhas), encoding='utf-8')
+        (EXEMPLOS / f'transicoes-{cat}{"" if estilo == ESTILO_PADRAO else "-" + estilo}.md').write_text('\n'.join(linhas), encoding='utf-8')
 
 
 # ---------------------------------------------------------------- decupar um vídeo (do 19: calibragem.py analisar)
@@ -260,6 +272,17 @@ MIN_VIDEO = 1.0  # abaixo disso o modelo recusa o vídeo: vai o quadro do meio
 ALTURA_QUADRO = 384
 FIM_DE_FRASE = ('.', '?', '!', '…')
 
+# como o modelo reconhece cada disposição do catálogo (uma cena criada num estilo vale pelo `o_que_e` escrito no cadastro)
+COMO_RECONHECER = {
+    'full-ator': 'o apresentador ocupa a tela, com ou sem texto por cima. Zoom ou reenquadramento nele continua full-ator.',
+    'dividida-50-50': 'o material em cima e o apresentador embaixo, meio a meio.',
+    'dividida-70-30': 'o material nos ~70% de cima e o apresentador numa faixa embaixo.',
+    'caixa': 'o material na tela toda e o apresentador numa caixa/janela por cima.',
+    'canto': 'o material na tela toda e o apresentador recortado (sem o fundo) num canto.',
+    'insert-tela-cheia': 'o material na tela toda, sem o apresentador: material REAL (gravação de tela, site, app, print, foto, filmagem) ou uma peça gráfica ANIMADA produzida para o vídeo (logo animado, mockup estilizado, texto e formas animadas, infográfico, um nome escrito sozinho); o "aparece" diz qual.',
+    'comentario': 'o card de comentário de um seguidor (foto, nome, curtidas) sobre o material, com o apresentador respondendo.',
+}
+
 PROMPT_TRECHO = """Você analisa um vídeo JÁ EDITADO de um criador de conteúdo (Reels vertical, anúncio ou VSL) para descobrir
 como ele foi dirigido visualmente: o que aparece na tela em cada momento da fala.
 
@@ -268,15 +291,7 @@ durante o trecho vem entre <momento_analisado>, com o tempo de cada palavra), um
 trecho em VÍDEO com áudio (o tempo 0 dele é o início do trecho).
 
 DISPOSIÇÕES (uma por plano; os planos cobrem o trecho inteiro, sem buracos):
-- full-ator: o apresentador ocupa a tela, com ou sem texto por cima. Zoom ou reenquadramento nele continua full-ator.
-- dividida-50-50: o material em cima e o apresentador embaixo, meio a meio.
-- dividida-70-30: o material nos ~70% de cima e o apresentador numa faixa embaixo.
-- caixa: o material na tela toda e o apresentador numa caixa/janela por cima.
-- canto: o material na tela toda e o apresentador recortado (sem o fundo) num canto.
-- insert-tela-cheia: o material na tela toda, sem o apresentador: material REAL (gravação de tela, site, app, print,
-  foto, filmagem) ou uma peça gráfica ANIMADA produzida para o vídeo (logo animado, mockup estilizado, texto e formas
-  animadas, infográfico, um nome escrito sozinho); o "aparece" diz qual.
-- comentario: o card de comentário de um seguidor (foto, nome, curtidas) sobre o material, com o apresentador respondendo.
+@@CENAS@@
 Material real × motion: real é a captura de algo que existe (tela, site, print, filmagem), mesmo com zoom; motion é peça
 gráfica animada produzida.
 
@@ -296,15 +311,37 @@ Para cada plano:
 Regras: normalmente o trecho tem UM plano; devolva mais quando a disposição muda dentro dele. Tempos SEMPRE em
 segundos do vídeo inteiro (some o início do trecho). Em português."""
 
-ESQUEMA_TRECHO = {'title': 'trecho', 'type': 'object', 'additionalProperties': False, 'required': ['planos'], 'properties': {
+
+def _prompt_trecho(estilo: dict) -> str:
+    padrao = {d['id']: d['o_que_e'] for d in catalogo()['formatos']['9:16']['disposicoes']}
+    linhas = []
+    for c in estilo['cenas']:
+        como = COMO_RECONHECER.get(c['id'])
+        if not como:
+            como = f"{c['nome']}. {c['o_que_e']}"
+        elif c['o_que_e'] and c['o_que_e'] != padrao.get(c['id']):  # o criador descreveu a cena deste estilo
+            como += f" Neste estilo: {c['o_que_e']}"
+        linhas.append(f"- {c['id']}: {como}")
+    sobre = f"O ESTILO deste vídeo é {estilo['nome']}. {estilo['descricao']}\n\n" if estilo['id'] != ESTILO_PADRAO else ''
+    p = PROMPT_TRECHO.replace('DISPOSIÇÕES (', sobre + 'DISPOSIÇÕES (', 1).replace('@@CENAS@@', '\n'.join(linhas))
+    if estilo['id'] == ESTILO_PADRAO:
+        return p
+    # num estilo de cena fixa a disposição não muda: o que separa um plano do outro é o que aparece
+    return p.replace('devolva mais quando a disposição muda dentro dele.', 'devolva um plano novo cada vez que a disposição muda OU que o material '
+                     'na tela é trocado por outro (outra tela, outro vídeo, outro título), mesmo sem corte e com o apresentador no mesmo lugar.')
+
+
+def _esquema_trecho(estilo: dict) -> dict:
+    cenas = [c['id'] for c in estilo['cenas']]
+    return {'title': 'trecho', 'type': 'object', 'additionalProperties': False, 'required': ['planos'], 'properties': {
     'planos': {'type': 'array', 'minItems': 1, 'items': {
         'type': 'object', 'additionalProperties': False,
         'required': ['disposicao', 'inicio', 'fim', 'aparece', 'texto_na_tela', 'entrada', 'destaque', 'sons'],
-        'properties': {'disposicao': {'type': 'string', 'enum': ['full-ator', 'dividida-50-50', 'dividida-70-30', 'caixa', 'canto',
-                                                                 'insert-tela-cheia', 'comentario']},
+        'properties': {'disposicao': {'type': 'string', 'enum': cenas},
                        'inicio': {'type': 'number'}, 'fim': {'type': 'number'}, 'aparece': {'type': 'string'},
                        'texto_na_tela': {'type': 'string'}, 'entrada': {'type': 'string'}, 'destaque': {'type': 'string'},
                        'sons': {'type': 'string'}}}}}}
+
 
 # o que uma cena mostra: os grupos da página Referências ("as melhores formas de mostrar o Claude, um app, um site…")
 TIPOS = {'claude': 'Claude', 'ia': 'Outras IAs', 'app': 'Apps', 'site': 'Sites', 'github': 'GitHub', 'codigo': 'Código e terminal',
@@ -350,7 +387,7 @@ def _slug(nome: str) -> str:
     return re.sub(r'[^a-z0-9]+', '-', s).strip('-')[:60] or 'video'
 
 
-def novo_exemplo(video: Path, nome: str, categoria: str, colecao: str = 'exemplos') -> str:
+def novo_exemplo(video: Path, nome: str, categoria: str, colecao: str = 'exemplos', estilo: str = ESTILO_PADRAO) -> str:
     """Cria o exemplo ou a referência (o JSON com `analise`, a pasta com o original e o código) e devolve o id."""
     base, (prefixo, tipo) = BIBLIOTECA / colecao, COLECOES[colecao]
     base_id = _slug(nome)
@@ -368,7 +405,7 @@ def novo_exemplo(video: Path, nome: str, categoria: str, colecao: str = 'exemplo
             destino.write_bytes(video.read_bytes())
     info = inspecionar(destino)
     gravar_json(base / f'{id}.json', {
-        'nome': nome, 'categoria': categoria, 'formato': '9:16' if info['altura'] >= info['largura'] else '16:9',
+        'nome': nome, 'categoria': categoria, 'estilo': estilo, 'formato': '9:16' if info['altura'] >= info['largura'] else '16:9',
         'origem': f'decupado · {video.name}', 'aprovado': None, 'duracao': round(info['duracao'], 3),
         'analise': {'estado': 'na_fila', 'passo': None, 'feitos': 0, 'total': 0, 'erro': None, 'pid': os.getpid()}, 'elementos': [], 'cenas': []})
     from motor.base import TRAVA_CODIGOS, trava  # aqui dentro: o servidor importa este arquivo com o `motor` que já tinha na memória
@@ -445,9 +482,11 @@ def _paralelo(fazer, lista: list, n: int) -> list:
         return list(ex.map(fazer, lista))
 
 
-def _analisar_trecho(pasta: Path, palavras: list[dict], n: int, a: float, b: float, dur: float) -> list[dict]:
+def _analisar_trecho(pasta: Path, palavras: list[dict], n: int, a: float, b: float, dur: float, estilo: dict) -> list[dict]:
     cache = pasta / 'trechos' / f'{n:03d}.json'
     chave = {'inicio': a, 'fim': b, 'modelo': env('OPENROUTER_MODEL'), 'versao': VERSAO}
+    if estilo['id'] != ESTILO_PADRAO:  # mudou o estilo ou as cenas dele: o trecho é outro
+        chave['estilo'] = estilo
     salvo = ler_json(cache)
     if salvo and salvo.get('chave') == chave:
         return salvo['planos']
@@ -461,7 +500,7 @@ def _analisar_trecho(pasta: Path, palavras: list[dict], n: int, a: float, b: flo
                          _bloco_imagem(_quadro(video, a - 0.15, tmp / 'antes.jpg'))]
         conteudo += [{'type': 'text', 'text': f'O TRECHO (o tempo 0 dele é {a:.2f} s do vídeo inteiro; responda em segundos do vídeo inteiro):'},
                      _visto(video, a, b, tmp)]
-        r = perguntar(PROMPT_TRECHO, conteudo, ESQUEMA_TRECHO, 4096, 120)
+        r = perguntar(_prompt_trecho(estilo), conteudo, _esquema_trecho(estilo), 4096, 120)
     planos = [p for p in r.get('planos') or [] if isinstance(p, dict)]
     if not planos:
         raise RuntimeError(f'o trecho {n + 1} voltou sem planos')
@@ -510,8 +549,10 @@ def decupar(id: str) -> None:
     arq = colecao_de(id) / f'{id}.json'
     pasta = colecao_de(id) / id
     e = ler_json(arq)
-    original = next(pasta.glob('original.*'))
-    dur = e['duracao']
+    original = next(pasta.glob('original.*'), pasta / 'proxy.mp4')
+    dur, estilo = e['duracao'], do_estilo(estilo_de(e))
+    if e['cenas'] and (e.get('analise') or {}).get('estado') != 'erro':  # refazer um pronto: as cenas de antes ficam guardadas
+        gravar_json(pasta / 'antes-de-redecupar.json', e)
     passo = None
     try:
         _estado(id, estado='analisando', erro=None, pid=os.getpid())
@@ -546,7 +587,7 @@ def decupar(id: str) -> None:
                     n, (a, b) = n_ab
                     for tentativa in (1, 2):
                         try:
-                            r = _analisar_trecho(pasta, palavras, n, a, b, dur)
+                            r = _analisar_trecho(pasta, palavras, n, a, b, dur, estilo)
                             break
                         except RuntimeError as x:
                             if tentativa == 2 or 'crédito' in str(x):
@@ -634,13 +675,41 @@ def descrever(id: str) -> int:
     return len(novas)
 
 
-def favoritas(tipo: str | None = None, categoria: str | None = None) -> str:
+def _videos(estilo: str) -> list[tuple[str, dict]]:
+    return [(f.stem, e) for col in COLECOES for f in sorted((BIBLIOTECA / col).glob('*.json'))
+            if estilo_de(e := ler_json(f, {}) or {}) == estilo and e.get('cenas')]
+
+
+def ficha(id: str, categoria: str | None = None) -> str:
+    """Um estilo para o agente ler antes da direção: o que é, as cenas que se decidem nele e quanto cada uma ocupa nos vídeos."""
+    x, vs = do_estilo(id), _videos(id)
+    vs = [v for v in vs if v[1].get('categoria') == categoria] or vs  # as proporções de um Reels não são as de uma VSL
+    cods = {v['id']: k for k, v in codigos().items() if v.get('tipo') in ('exemplo', 'referencia')}
+    todas = [c for _, e in vs for c in e['cenas']]
+    total = sum(c.get('duracao') or 0 for c in todas) or 1
+    out = [f'# {x["nome"]} ({id})', x.get('descricao') or '(sem descrição)', '', 'Cenas:']
+    nomes = {c['id']: c for c in x['cenas']}
+    for i in [*nomes, *sorted({c['disposicao'] for c in todas} - set(nomes))]:
+        t = [c.get('duracao') or 0 for c in todas if c['disposicao'] == i]
+        c = nomes.get(i) or {'nome': i, 'o_que_e': 'aparece nos vídeos, mas não está no estilo', 'no_editor': True}
+        out.append(f'- {i} · {c["nome"]}: {c["o_que_e"] or "—"}' + (f' [{sum(t) / total:.0%} do tempo, {len(t)} cenas, média {sum(t) / len(t):.1f} s]' if t else ' [nenhum exemplo]')
+                   + ('' if c['no_editor'] else ' (ainda não existe no editor)'))
+    out += ['', f'Vídeos que ensinam: {len(vs)}' + (f' · uma cena a cada {total / len(todas):.1f} s' if todas else '')]
+    out += [f'- {cods.get(i)} {e["nome"]} ({e.get("categoria")}, {e.get("duracao") or 0:.0f} s, {len(e["cenas"])} cenas)' for i, e in vs]
+    if not vs:
+        out.append('NENHUM: este estilo ainda não está calibrado. Peça ao criador vídeos de referência; não use os de outro estilo no lugar.')
+    return '\n'.join(out)
+
+
+def favoritas(tipo: str | None = None, categoria: str | None = None, estilo: str = ESTILO_PADRAO) -> str:
     """O que o agente lê antes dos inserts: por tipo, as cenas que o criador favoritou e, depois, as que aprovou."""
     por_id = {v['id']: k for k, v in codigos().items() if v.get('tipo') in ('exemplo', 'referencia')}
     grupos: dict[str, list] = {t: [] for t in TIPOS if tipo in (None, t)}
     for col in COLECOES:
         for f in sorted((BIBLIOTECA / col).glob('*.json')):
             e = ler_json(f)
+            if estilo_de(e) != estilo:
+                continue
             for c in e.get('cenas') or []:
                 if c.get('mostra') in grupos and (c.get('favorito') or c.get('estado') == 'aprovado') and categoria in (None, e.get('categoria')):
                     grupos[c['mostra']].append((not c.get('favorito'), f"{'✓' if not c.get('favorito') else '★'} {por_id.get(f.stem)}·p{c['n']} "
@@ -674,13 +743,14 @@ def main_decupar(args: list[str]) -> None:
     id = opcao('--id')
     nome = opcao('--nome')
     categoria = opcao('--categoria', 'Reels')
+    estilo = do_estilo(opcao('--estilo', ESTILO_PADRAO))['id']
     colecao = 'referencias' if '--referencia' in args else 'exemplos'
     args = [a for a in args if a != '--referencia']
     if not id:
         if len(args) != 1 or not Path(args[0]).is_file():
-            raise SystemExit('Uso: calibragem.py decupar <vídeo> [--nome N] [--categoria Reels|Ad|VSL] [--referencia]')
+            raise SystemExit('Uso: calibragem.py decupar <vídeo> [--nome N] [--categoria Reels|Ad|VSL] [--estilo E] [--referencia]')
         video = Path(args[0])
-        id = novo_exemplo(video, nome or video.stem, categoria, colecao)
+        id = novo_exemplo(video, nome or video.stem, categoria, colecao, estilo)
         print(f'{id}: criado', flush=True)
     decupar(id)
     print(f'{id}: pronto', flush=True)
@@ -690,16 +760,27 @@ def main() -> None:
     args = sys.argv[1:]
     if args[:1] == ['decupar']:
         return main_decupar(args[1:])
+    if args == ['estilos']:
+        return print('\n'.join(f'{e["id"]} · {e["nome"]} · {len(_videos(e["id"]))} vídeo(s)' + (' · padrão' if e['id'] == ESTILO_PADRAO else '')
+                               + (f' · {e["descricao"]}' if e.get('descricao') else '') for e in estilos()))
+    if args[:1] == ['estilo'] and len(args) in (2, 3):
+        return print(ficha(*args[1:]))
     if args[:1] == ['favoritas']:
+        estilo = ESTILO_PADRAO
+        if '--estilo' in args[:-1]:
+            k = args.index('--estilo')
+            estilo = do_estilo(args[k + 1])['id']
+            del args[k:k + 2]
         cat = next((a for a in args[1:] if a in CATEGORIAS), None)
         tipo = next((a for a in args[1:] if a not in CATEGORIAS), None)
         if tipo and tipo not in TIPOS:
             raise SystemExit(f'Tipos: {", ".join(TIPOS)}')
-        return print(favoritas(tipo, cat))
+        return print(favoritas(tipo, cat, estilo))
     if args[:1] == ['ver'] and len(args) > 1:
         return print('\n'.join(map(str, ver(args[1:], Path(tempfile.mkdtemp(prefix='ref-'))))))
     if args[:1] == ['transicoes']:
-        transicoes_md(args[1] if len(args) > 1 else None)
+        for e in estilos():
+            transicoes_md(args[1] if len(args) > 1 else None, e['id'])
         return print('transicoes-<categoria>.md gravados em biblioteca/exemplos/')
     forcar = '--forcar' in args
     args = [a for a in args if a != '--forcar']

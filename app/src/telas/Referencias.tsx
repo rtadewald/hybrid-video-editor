@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import Icone from '../Icone'
 import { cache, useApi } from '../api'
 import Biblioteca, { Aviso, Cod, EstadoMidia, Estrela, Grupo, Modal, Previa, Selo, casa, segundos, useLote } from './Biblioteca'
+import { estiloDe, useEstilos } from './Estilos'
 import { DISP, MOSTRA, lerExemplos, type CenaEx, type Exemplo } from './Calibragem'
 
 // Referências (como no 18): cada cena com insert dos vídeos da Calibragem, sozinha, separada pelo que ela mostra (o Claude,
@@ -22,17 +23,19 @@ export default function Referencias() {
   const [estado, setEstado] = useState(() => lembrado('estado', 'tudo') as Estado)
   const [mostra, setMostra] = useState(() => lembrado('mostra', 'todas'))
   const [categoria, setCategoria] = useState(() => lembrado('categoria', 'todas'))
+  const [estilos] = useEstilos()
+  const [estilo, setEstilo] = useState(() => lembrado('estilo', 'todos'))
   const [busca, setBusca] = useState('')
   const [aberta, setAberta] = useState<string | null>(null)
-  useEffect(() => { for (const [k, v] of Object.entries({ estado, mostra, categoria })) localStorage.setItem(`referencias.${k}`, v) }, [estado, mostra, categoria])
+  useEffect(() => { for (const [k, v] of Object.entries({ estado, mostra, categoria, estilo })) localStorage.setItem(`referencias.${k}`, v) }, [estado, mostra, categoria, estilo])
   const videos = useMemo(() => relido ?? [...(api.dados ?? []), ...(fora.dados ?? [])], [relido, api.dados, fora.dados])
   const todas = useMemo(() => videos.flatMap((ex) => ex.cenas.filter((c) => c.disposicao !== 'full-ator' && c.fim != null).map((c): Cena => {
     const chave = `${ex.id}/${c.n}`
     return { ...c, ...mudados[chave], chave, codigo: `${ex.codigo}·p${c.n}`, ex }
   })), [videos, mudados])
-  const naBase = (c: Cena) => no(c, estado) && (categoria === 'todas' || c.ex.categoria === categoria)
+  const naBase = (c: Cena) => no(c, estado) && (estilo === 'todos' || estiloDe(c.ex) === estilo) && (categoria === 'todas' || c.ex.categoria === categoria)
   // as favoritas primeiro, sem que a estrela mude a ordem na hora do clique (só ao trocar de filtro)
-  const ordem = `${estado}|${mostra}|${categoria}|${busca}|${videos.length}`
+  const ordem = `${estado}|${mostra}|${categoria}|${estilo}|${busca}|${videos.length}`
   const itens = useMemo(() => todas.filter((c) => naBase(c) && (mostra === 'todas' || c.mostra === mostra)
     && casa(busca, c.insert, c.fala, c.codigo, c.ex.nome, (c.usado ?? []).map((u) => u.nome).join(' ')))
     .sort((a, b) => Number(!!b.favorito) - Number(!!a.favorito)).map((c) => c.chave), [ordem]) // eslint-disable-line react-hooks/exhaustive-deps
@@ -52,6 +55,7 @@ export default function Referencias() {
   const passar = (d: number) => { const i = itens.indexOf(aberta ?? ''); if (i >= 0 && itens[i + d]) setAberta(itens[i + d]) }
   return (
     <Biblioteca titulo="Referências" busca={busca} onBusca={setBusca} filtros={<>
+      <Grupo titulo="Estilo" valor={estilo} onValor={setEstilo} opcoes={[['todos', 'Todos'], ...estilos.map((x): [string, string] => [x.id, x.nome])]} />
       <Grupo titulo="Estado" valor={estado} onValor={setEstado} opcoes={ESTADOS.map(([v, r]) => [v, r, conta((c) => no(c, v), todas)])} />
       <Grupo titulo="Vídeo" valor={categoria} onValor={setCategoria} opcoes={[['todas', 'Todos'], ['Reels', 'Reels'], ['Ad', 'Ad'], ['VSL', 'VSL']]} />
     </>} esquerda={<nav className="arvore-tags">

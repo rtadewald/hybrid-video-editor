@@ -25,7 +25,7 @@ primeira palavra e vai até a seguinte começar.
 ## projeto.json
 
 ```json
-{"versao_formato": 1, "id": "skydive", "nome": "Skydive", "criado_em": "2026-12-17T10:26:00", "categoria": "facecam",
+{"versao_formato": 1, "id": "skydive", "nome": "Skydive", "criado_em": "2026-12-17T10:26:00", "categoria": "facecam", "estilo": "facecam",
  "formato": "9:16", "saida": {"largura": 1080, "altura": 1920},
  "fontes": [{"id": "f1", "papel": "bruto", "arquivo": "midia/bruto.mp4", "proxy": "midia/proxy/f1.mp4",
              "rosto": "midia/rosto/f1.json", "duracao": 37.424, "largura": 1080, "altura": 1920, "fps": "30/1"}],

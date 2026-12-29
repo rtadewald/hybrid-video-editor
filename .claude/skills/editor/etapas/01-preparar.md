@@ -4,7 +4,7 @@ From the raw video to the raw material: the project in `projetos/<slug>/`, the 9
 IDs, the silences, the 720p proxy, the face and the clean voice.
 
 ```bash
-uv run ferramentas/preparar.py "<vídeo>" --nome "<nome curto>" --categoria <cat> [--briefing "<texto ou arquivo>"] [--audio "<arquivo>"]
+uv run ferramentas/preparar.py "<vídeo>" --nome "<nome curto>" --categoria <cat> --estilo <id> [--briefing "<texto ou arquivo>"] [--audio "<arquivo>"]
 uv run ferramentas/ed.py <slug> trava ligar "preparado; cortes"
 ```
 
@@ -12,6 +12,9 @@ uv run ferramentas/ed.py <slug> trava ligar "preparado; cortes"
 - **Category** (`--categoria`): `facecam` (default: him in the studio talking to the camera), `voiceover`, `nativo`,
   `vsl`, `ad`, `cta`. Infer it from the briefing and the raw video; when in doubt, ask. It decides **which examples the
   direction reads**: `vsl` → the `VSL` examples; `ad` and `cta` → `Ad`; everything else → `Reels` (`etapas/03-direcao.md`).
+- **Style** (`--estilo`): the calibragem the direction follows (SKILL.md, "The editing style"); `facecam` when not said.
+  Category and style are independent: an `ad` can be facecam or Rourke Heath. Not answered yet? Prepare as `facecam` and fix it
+  with `ed <slug> estilo <id>`.
 - **Audio recorded separately** (a .m4a/.wav next to the video, the same speech at higher quality): `--audio`. It is
   synced with the camera's and the transcript, silences and clean voice come from it. Not to be confused with an audio
   briefing (which talks *about* the video).

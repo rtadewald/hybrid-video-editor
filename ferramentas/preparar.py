@@ -5,7 +5,7 @@
 """Preparar: do vídeo bruto até a matéria-prima pronta para os cortes (do 19: ferramentas/preparar.py; do 18:
 backend/app/pipeline.py), gravando no formato do 24 (`motor/projeto.md`).
 
-    uv run ferramentas/preparar.py <vídeo> [--nome "Nome"] [--slug slug] [--categoria facecam] [--briefing "texto ou arquivo"] [--audio <arquivo>]
+    uv run ferramentas/preparar.py <vídeo> [--nome "Nome"] [--slug slug] [--categoria facecam] [--estilo facecam] [--briefing "texto ou arquivo"] [--audio <arquivo>]
 
 Cria `projetos/<slug>/` com o bruto clonado (o original nunca é alterado) e, em paralelo: o 9:16 pelo rosto (só num
 bruto horizontal, antes do que depende dele), o proxy 720p e o rosto (numa leitura só do vídeo), o áudio e os silêncios,
@@ -31,6 +31,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from motor import enquadramento, rosto, voz  # noqa: E402
+from motor.biblioteca import estilos  # noqa: E402
 from motor.base import PROJETOS, RAIZ, clonar, env, gravar_json, inspecionar  # noqa: E402
 from motor.projeto import VAZIO, VERSAO_FORMATO, Projeto, catalogo  # noqa: E402
 from motor.transcricao import extrair_audio, silencios, transcrever  # noqa: E402
@@ -144,7 +145,7 @@ def audio_externo(pasta: Path, camera: Path, externo: Path) -> tuple[Path, dict]
     return pasta / 'midia' / 'voz' / 'externo.wav', {'arquivo': str(copia.relative_to(pasta)), 'nome_original': externo.name, **r}
 
 
-def preparar(video: Path, nome: str, pasta: Path, briefing: str | None, categoria: str, externo: Path | None = None) -> None:
+def preparar(video: Path, nome: str, pasta: Path, briefing: str | None, categoria: str, externo: Path | None = None, estilo: str = 'facecam') -> None:
     t0 = time.perf_counter()
     midia = pasta / 'midia'
     bruto = midia / f'bruto{video.suffix.lower()}'
@@ -235,7 +236,7 @@ def preparar(video: Path, nome: str, pasta: Path, briefing: str | None, categori
 
     projeto = {
         'versao_formato': VERSAO_FORMATO, 'id': pasta.name, 'nome': nome, 'criado_em': datetime.now().isoformat(timespec='seconds'),
-        'categoria': categoria, 'formato': FORMATO, 'saida': dict(catalogo()['formatos'][FORMATO]['saida']),
+        'categoria': categoria, 'estilo': estilo, 'formato': FORMATO, 'saida': dict(catalogo()['formatos'][FORMATO]['saida']),
         'fontes': [fonte],
         'enquadramento': res['enquadramento'],
         'look': LOOK,
@@ -273,8 +274,11 @@ def main() -> None:
     ap.add_argument('--nome', help='o nome do projeto (padrão: o nome do arquivo)')
     ap.add_argument('--slug', help='a pasta em projetos/ (padrão: do nome)')
     ap.add_argument('--categoria', default='facecam', help='a categoria do vídeo (facecam, vsl, ad, cta…); padrão: facecam')
+    ap.add_argument('--estilo', default='facecam', help='o estilo de edição, um dos cadastrados na Calibragem (calibragem.py estilos); padrão: facecam')
     ap.add_argument('--briefing', help='o briefing: o texto ou o caminho de um arquivo')
     a = ap.parse_args()
+    if a.estilo not in (ids := [e['id'] for e in estilos()]):
+        raise SystemExit(f'O estilo {a.estilo} não existe. Cadastrados: {", ".join(ids)}.')
     video = Path(a.video).expanduser().resolve()
     if not video.is_file():
         raise SystemExit(f'Não achei o vídeo: {a.video}')
@@ -289,7 +293,7 @@ def main() -> None:
     pasta = pasta_livre(slug(a.slug or nome))
     pasta.mkdir(parents=True)
     try:
-        preparar(video, nome, pasta, briefing, a.categoria, externo)
+        preparar(video, nome, pasta, briefing, a.categoria, externo, a.estilo)
     except (Exception, KeyboardInterrupt) as e:
         shutil.rmtree(pasta, ignore_errors=True)
         if isinstance(e, Recusa):

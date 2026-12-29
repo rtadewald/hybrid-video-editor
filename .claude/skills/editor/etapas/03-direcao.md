@@ -9,6 +9,18 @@ uv run ferramentas/ed.py <slug> trava ligar "direção"
 uv run ferramentas/cortes.py ver <slug>        # the cut speech
 ```
 
+## 0. The style's sheet
+
+```bash
+uv run ferramentas/calibragem.py estilo <the project's estilo> <Reels|Ad|VSL>
+```
+
+It says what the style is, **the only scenes you may decide on** in it and how much of the time each takes in the videos that
+teach it. Follow them: the same scenes, about the same proportions, about the same pace. A scene outside the list doesn't
+enter. In a style with one fixed scene (Rourke Heath), the direction decides what changes inside it, block by block, not
+which layout comes next. The disposições and principles below were learned in **facecam**; in another style, its sheet and
+its videos win where they disagree.
+
 ## 1. Read the examples — the light view only
 
 Each example is `biblioteca/exemplos/<id>.json` (also `GET :8724/api/calibragem`), with `categoria` (`VSL` or
@@ -23,17 +35,17 @@ page with the chip "Externo"): they are examples too. Where they disagree with a
 
 In the direction you read **only fala + disposição + aparece/insert** of each scene (the examples still carry an old
 `tipo` label: ignore it). Preset, sounds, entrance,
-on-screen text and zoom are noise at this point: don't load them. Run this (from the 24's root; the category, then
+on-screen text and zoom are noise at this point: don't load them. Run this (from the 24's root; the style, the category, then
 optional terms that filter by speech or intent — the kind of moment: `ferramenta`, `nome`, `prova`, `lista`, `preço`…):
 
 ```bash
-python3 - 'Reels' [termos…] <<'PY'
+python3 - facecam 'Reels' [termos…] <<'PY'
 import glob, json, sys
-cat, termos = sys.argv[1], [t.lower() for t in sys.argv[2:]]
+estilo, cat, termos = sys.argv[1], sys.argv[2], [t.lower() for t in sys.argv[3:]]
 ref = {v['id']: k for k, v in json.load(open('biblioteca/codigos.json')).items() if v['tipo'] in ('exemplo', 'referencia')}
 for f in sorted(glob.glob('biblioteca/exemplos/*.json')) + sorted(glob.glob('biblioteca/referencias/*.json')):
     e, i = json.load(open(f)), f.rsplit('/', 1)[1][:-5]
-    if e.get('categoria') != cat or (e.get('analise') or {}).get('estado', 'pronto') != 'pronto':
+    if (e.get('estilo') or 'facecam') != estilo or e.get('categoria') != cat or (e.get('analise') or {}).get('estado', 'pronto') != 'pronto':
         continue
     print(f"\n## {ref.get(i)} · {e['nome']}")
     for c in e['cenas']:

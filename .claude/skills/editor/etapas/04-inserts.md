@@ -13,7 +13,7 @@ In the app's Referências page the creator marks, by what the insert shows, the 
 site…), list the marked scenes and watch the ones closest to yours.
 
 ```bash
-uv run ferramentas/calibragem.py favoritas               # every type; or one: `favoritas claude`, `favoritas site VSL`
+uv run ferramentas/calibragem.py favoritas --estilo <id>  # every type, only this style's; or one: `favoritas claude --estilo <id>`, `favoritas site VSL --estilo <id>`
 uv run ferramentas/calibragem.py ver REF-65·p9 VID-02·p7  # each scene as one strip of frames (the entrance, then the rest): Read it
 ```
 

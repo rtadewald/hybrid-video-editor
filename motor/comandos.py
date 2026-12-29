@@ -59,6 +59,7 @@ ed <slug> audio fundo <TRI-…|-> | audio troca <palavra> <TRI-…|-> (a trilha 
 ed <slug> comentarios | comentario <id>[,<id>…] pegar|soltar | comentario <id>[,<id>…] resolver ["o que mudou"]
                                            pegar: o app marca "Claude editando"; resolver: "Corrigido", com o que mudou
 ed <slug> estado <valor>
+ed <slug> estilo <id>                       o estilo de edição (facecam, rourke-heath…): a calibragem que a direção lê
 ed <slug> trava ligar ["o que está fazendo"] | trava soltar   enquanto o Claude edita, o criador só assiste e comenta
 ed <slug> desfazer                         desfaz o último comando (repetir volta mais um)
 ed <slug> historico [n]
@@ -1035,6 +1036,14 @@ def _executar(pasta: Path, args: list[str], autor: str, a_pedido: bool, registro
         p['projeto']['estado'] = resto[0]
         p.gravar(comando, autor)
         return f'estado: {resto[0]}'
+    if cmd == 'estilo':
+        # fora do histórico, como a variação: diz qual calibragem a direção lê
+        ids = [e['id'] for e in biblioteca.estilos()]
+        if len(resto) != 1 or resto[0] not in ids:
+            raise Recusa(f'`estilo <id>`: um dos cadastrados na Calibragem ({", ".join(ids)}).')
+        arq = pasta / 'projeto.json'
+        gravar_json(arq, {**ler_json(arq), 'estilo': resto[0]})
+        return f'estilo: {resto[0]}'
     if cmd == 'trava':
         # fora do histórico: não é uma edição (o desfazer ignora a trava em projeto.json)
         arq = pasta / 'projeto.json'

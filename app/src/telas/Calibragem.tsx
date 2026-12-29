@@ -5,6 +5,7 @@ import { cache, ler, useApi } from '../api'
 import { tempo } from '../projeto'
 import Biblioteca, { Aviso, Cod, Grupo, Previa, casa, Onda, type Picos } from './Biblioteca'
 import { CartaoPreset, type Preset } from './Presets'
+import { ModalEstilos, estiloDe, useEstilos, type Estilo } from './Estilos'
 
 // Calibragem (spec §5): os vídeos que ensinam a editar, numa página só (28/12; antes, os de fora ficavam em Referências).
 // Cada um leva a origem num chip: "Projeto" (editado no app e aprovado, REF) ou "Externo" (enviado aqui e decupado, VID).
@@ -25,7 +26,7 @@ type Transicao = { codigo: string; motivo: string | null }
 type Motivo = { id: string; nome: string }
 type Elemento = { ini: number; fim: number; texto: string }
 export type Exemplo = {
-  id: string; codigo?: string; nome: string; categoria?: string; formato?: string; origem?: string; duracao?: number; miniatura?: string
+  id: string; codigo?: string; nome: string; categoria?: string; estilo?: string; formato?: string; origem?: string; duracao?: number; miniatura?: string
   video?: string; palavras?: string; roteiro?: string | null; externo?: boolean; cenas: CenaEx[]; elementos?: Elemento[]
   analise?: { estado: 'na_fila' | 'analisando' | 'pronto' | 'erro'; passo?: string | null; feitos?: number; total?: number; erro?: string | null }
 }
@@ -77,6 +78,12 @@ export default function Calibragem() {
   // uma categoria por vez (sem "Todas"), lembrada por tela
   const [cat, setCat] = useState(() => (c => (c && CATEGORIAS.includes(c) ? c : 'Reels'))(localStorage.getItem('calibragem.categoria')))
   useEffect(() => { localStorage.setItem('calibragem.categoria', cat) }, [cat])
+  // o estilo de edição (facecam, Rourke Heath…): cada um é uma calibragem à parte
+  const [estilos, setEstilos] = useEstilos()
+  const [estilo, setEstilo] = useState(() => localStorage.getItem('calibragem.estilo') ?? 'todos')
+  useEffect(() => { localStorage.setItem('calibragem.estilo', estilo) }, [estilo])
+  const [gerir, setGerir] = useState(false)
+  const nomeEstilo = (id: string) => estilos.find((x) => x.id === id)?.nome ?? id
   const [origem, setOrigem] = useState('Todos')
   const [busca, setBusca] = useState('')
   const [tocando, setTocando] = useState<string | null>(null)
@@ -84,7 +91,8 @@ export default function Calibragem() {
   const [aberto, setAberto] = useState<string | null>(exemploDaRota)
   useEffect(() => { const ouvir = () => setAberto(exemploDaRota()); addEventListener('hashchange', ouvir); return () => removeEventListener('hashchange', ouvir) }, [])
   const abrir = (id: string | null) => { location.hash = id ? `calibragem/${encodeURIComponent(id)}` : 'calibragem' }
-  const daOrigem = exemplos.filter((e) => origem === 'Todos' || ORIGEM(e) === origem)
+  const noEstilo = exemplos.filter((e) => estilo === 'todos' || estiloDe(e) === estilo)
+  const daOrigem = noEstilo.filter((e) => origem === 'Todos' || ORIGEM(e) === origem)
   const itens = daOrigem
     .filter((e) => (e.categoria ?? 'Reels') === cat)
     .filter((e) => casa(busca, e.nome, e.codigo, e.categoria, ...e.cenas.map((c) => c.fala)))
@@ -106,6 +114,8 @@ export default function Calibragem() {
       ...(pronto ? [['Abrir', () => abrir(e.id)], ['Abrir em outra aba', () => window.open(rota, '_blank')]] as [string, () => void][] : []),
       ['Renomear', () => { const n = prompt('Novo nome', e.nome); if (n?.trim() && n.trim() !== e.nome) mudar(e, { nome: n.trim() }) }],
       ...CATEGORIAS.filter((c) => c !== (e.categoria ?? 'Reels')).map((c): [string, () => void, string] => [`Mover para ${rotulo(c)}`, () => mudar(e, { categoria: c }), 'sub']),
+      ...estilos.filter((x) => x.id !== estiloDe(e)).map((x): [string, () => void, string] => [`Estilo: ${x.nome}`, () => mudar(e, { estilo: x.id }), 'sub']),
+      ...(pronto ? [['Decupar de novo', () => { if (confirm(`Decupar "${e.nome}" de novo, com as cenas do estilo ${nomeEstilo(estiloDe(e))}?\n\nAs cenas são refeitas pelo Gemini (gasta crédito do OpenRouter): as correções, as estrelas e as aprovações deste vídeo saem.`)) pedir(`${e.id}/tentar`, { method: 'POST' }) }] as [string, () => void]] : []),
       ...(e.analise?.estado === 'erro' ? [['Tentar decupar de novo', () => pedir(`${e.id}/tentar`, { method: 'POST' })] as [string, () => void]] : []),
       ...(e.codigo ? [['Copiar o código', () => navigator.clipboard?.writeText(e.codigo!)] as [string, () => void]] : []),
       ['Abrir no Finder', () => pedir(`${e.id}/finder`, { method: 'POST' })],
@@ -114,16 +124,18 @@ export default function Calibragem() {
   }
 
   const filtros = (<>
+    <Grupo titulo="Estilo" valor={estilo} onValor={setEstilo}
+      opcoes={[['todos', 'Todos', exemplos.length], ...estilos.map((x): [string, string, number] => [x.id, x.nome, exemplos.filter((e) => estiloDe(e) === x.id).length])]} />
     <Grupo titulo="Origem" valor={origem} onValor={setOrigem}
-      opcoes={['Todos', 'Projeto', 'Externo'].map((o): [string, string, number] => [o, { Todos: 'Todos', Projeto: 'Projetos do app', Externo: 'Externos' }[o]!, exemplos.filter((e) => o === 'Todos' || ORIGEM(e) === o).length])} />
+      opcoes={['Todos', 'Projeto', 'Externo'].map((o): [string, string, number] => [o, { Todos: 'Todos', Projeto: 'Projetos do app', Externo: 'Externos' }[o]!, noEstilo.filter((e) => o === 'Todos' || ORIGEM(e) === o).length])} />
     <Grupo titulo="Categoria" valor={cat} onValor={setCat}
       opcoes={CATEGORIAS.map((c): [string, string, number] => [c, rotulo(c), daOrigem.filter((e) => (e.categoria ?? 'Reels') === c).length])} />
   </>)
-  if (sel) return <ModalExemplo key={sel.id} ex={sel} pagina onFechar={() => abrir(null)} onMudou={recarregar} />
+  if (sel) return <ModalExemplo key={sel.id} ex={sel} estilos={estilos} pagina onFechar={() => abrir(null)} onMudou={recarregar} />
   return (
     <Biblioteca titulo="Calibragem" filtros={filtros} busca={busca} onBusca={setBusca}
-      topo={<label className="btn-claro enviar-video"><Icone nome="mais" />Enviar vídeo
-        <input type="file" accept="video/*" hidden onChange={(e) => { const f = e.target.files?.[0]; if (f) setEnviar(f); e.target.value = '' }} /></label>}>
+      topo={<><button className="btn-claro enviar-video" onClick={() => setGerir(true)}><Icone nome="presets" />Estilos</button><label className="btn-claro enviar-video"><Icone nome="mais" />Enviar vídeo
+        <input type="file" accept="video/*" hidden onChange={(e) => { const f = e.target.files?.[0]; if (f) setEnviar(f); e.target.value = '' }} /></label></>}>
       {erro && <p className="aviso" onClick={() => setErro('')}>{erro}</p>}
       <Aviso estado={api} total={itens.length} filtrado={exemplos.length > 0}
         vazio="Os projetos aprovados e os vídeos de fora que você envia viram exemplos, cena por cena, com um código para citar." />
@@ -146,7 +158,7 @@ export default function Calibragem() {
                     <span className="btn-claro" onClick={(ev) => { ev.stopPropagation(); fetch(`/api/calibragem/${e.id}/tentar`, { method: 'POST' }).then(recarregar) }}>Tentar de novo</span></span>}
                 </span>
                 <b>{e.nome}</b>
-                <span className="linha-meta"><span className={`tag origem${e.externo ? ' externo' : ''}`} title={e.externo ? 'Vídeo de fora, enviado aqui' : 'Projeto editado no app e aprovado'}>{ORIGEM(e)}</span><Cod c={e.codigo} nome={e.nome} /></span>
+                <span className="linha-meta">{estilo === 'todos' && <span className="tag origem" title="Estilo de edição">{nomeEstilo(estiloDe(e))}</span>}<span className={`tag origem${e.externo ? ' externo' : ''}`} title={e.externo ? 'Vídeo de fora, enviado aqui' : 'Projeto editado no app e aprovado'}>{ORIGEM(e)}</span><Cod c={e.codigo} nome={e.nome} /></span>
               </button>
             )
           })}
@@ -158,7 +170,8 @@ export default function Calibragem() {
           {itensMenu(menu.e).map(([rot, f, tipo]) => <button key={rot} className={tipo} onClick={(ev) => { ev.stopPropagation(); setMenu(null); f() }}>{rot}</button>)}
         </div>
       </div>, document.body)}
-      {enviar && <ModalEnviar arquivo={enviar} categoria={cat} onFechar={() => setEnviar(null)} onEnviado={() => { setEnviar(null); [1500, 4000, 8000].forEach((ms) => setTimeout(recarregar, ms)) }} />}
+      {gerir && <ModalEstilos estilos={estilos} inicial={estilo === 'todos' ? undefined : estilo} conta={(id) => exemplos.filter((e) => estiloDe(e) === id).length} onMudou={setEstilos} onFechar={() => setGerir(false)} />}
+      {enviar && <ModalEnviar arquivo={enviar} categoria={cat} estilos={estilos} estilo={estilo === 'todos' ? undefined : estilo} onFechar={() => setEnviar(null)} onEnviado={() => { setEnviar(null); [1500, 4000, 8000].forEach((ms) => setTimeout(recarregar, ms)) }} />}
     </Biblioteca>
   )
 }
@@ -191,7 +204,7 @@ function TocarNaCapa({ src, ativo, onAtivo }: { src: string; ativo: boolean; onA
 
 export const exemploDaRota = () => { const [r, id] = location.hash.slice(1).split('/'); return r === 'calibragem' && id ? decodeURIComponent(id) : null }
 
-function ModalExemplo({ ex, onFechar, pagina, onMudou }: { ex: Exemplo; onFechar: () => void; pagina?: boolean; onMudou: () => Promise<void> | void }) {
+function ModalExemplo({ ex, estilos, onFechar, pagina, onMudou }: { ex: Exemplo; estilos: Estilo[]; onFechar: () => void; pagina?: boolean; onMudou: () => Promise<void> | void }) {
   // editar uma cena: a direção (duplo clique no bloco) ou o enriquecimento (Editar); grava no exemplo e refaz o roteiro
   const [editando, setEditando] = useState<{ n: number; parte: 'direcao' | 'enriquecimento' } | null>(null)
   // a seção da direção mostra a direção (o roteiro) ou as transições (a fala corrida com os cortes); lembrada
@@ -267,6 +280,7 @@ function ModalExemplo({ ex, onFechar, pagina, onMudou }: { ex: Exemplo; onFechar
         <header className="ex-topo">
           <span className="tag categoria">{rotulo(ex.categoria)}</span>
           <h2>{ex.nome}</h2>
+          <span className="tag origem" title="Estilo de edição">{estilos.find((x) => x.id === estiloDe(ex))?.nome ?? estiloDe(ex)}</span>
           <span className={`tag origem${ex.externo ? ' externo' : ''}`}>{ORIGEM(ex)}</span>
           <Cod c={ex.codigo} nome={ex.nome} />
           <button className="icone-btn" title={pagina ? 'Voltar à lista (Esc)' : 'Fechar (Esc)'} onClick={onFechar}><Icone nome="fechar" /></button>
@@ -299,7 +313,7 @@ function ModalExemplo({ ex, onFechar, pagina, onMudou }: { ex: Exemplo; onFechar
             }} onIr={ir} erro={erroEd} onSalvar={(n, tr) => salvar(n, { transicao: tr ?? {} })} /> :
             <div className="md" ref={roteiroRef}>
               {ex.cenas.map((c) => editando?.n === c.n && editando.parte === 'direcao' ? (
-                <EditarDirecao key={c.n} c={c} erro={erroEd} onSalvar={(campos) => salvar(c.n, campos)} onCancelar={() => { setEditando(null); setErroEd('') }} />
+                <EditarDirecao key={c.n} c={c} cenas={estilos.find((x) => x.id === estiloDe(ex))?.cenas.map((x): [string, string] => [x.id, x.nome])} erro={erroEd} onSalvar={(campos) => salvar(c.n, campos)} onCancelar={() => { setEditando(null); setErroEd('') }} />
               ) : (
                 <div key={c.n} className={`md-bloco${c === atual ? ' md-agora' : ''}`} title="Duplo clique para editar"
                   onClick={() => c.ini != null && ir(c.ini)} onDoubleClick={() => { video.current?.pause(); setEditando({ n: c.n, parte: 'direcao' }) }}>
@@ -471,14 +485,15 @@ function EditarMotivos({ motivos, onMotivos }: { motivos: Motivo[]; onMotivos: (
 }
 
 // Mandar um vídeo para as Referências: o nome e a categoria; o servidor grava e decupa em segundo plano (o cartão mostra o andamento).
-function ModalEnviar({ arquivo, categoria, onFechar, onEnviado }: { arquivo: File; categoria: string; onFechar: () => void; onEnviado: () => void }) {
+function ModalEnviar({ arquivo, categoria, estilos, estilo, onFechar, onEnviado }: { arquivo: File; categoria: string; estilos: Estilo[]; estilo?: string; onFechar: () => void; onEnviado: () => void }) {
   const [nome, setNome] = useState(arquivo.name.replace(/\.[^.]+$/, ''))
   const [cat, setCat] = useState(CATEGORIAS.includes(categoria) ? categoria : 'Reels')
+  const [est, setEst] = useState(estilo ?? 'facecam')
   const [progresso, setProgresso] = useState<number | null>(null)
   const [erro, setErro] = useState('')
   const mandar = () => {
     const x = new XMLHttpRequest()
-    x.open('POST', `/api/referencias/enviar?${new URLSearchParams({ nome, categoria: cat, arquivo: arquivo.name })}`)
+    x.open('POST', `/api/referencias/enviar?${new URLSearchParams({ nome, categoria: cat, estilo: est, arquivo: arquivo.name })}`)
     x.setRequestHeader('Content-Type', 'application/octet-stream')
     x.upload.onprogress = (e) => e.lengthComputable && setProgresso(e.loaded / e.total)
     x.onload = () => { if (x.status < 300) onEnviado(); else { setProgresso(null); setErro(JSON.parse(x.responseText || '{}').erro ?? `erro ${x.status}`) } }
@@ -495,6 +510,8 @@ function ModalEnviar({ arquivo, categoria, onFechar, onEnviado }: { arquivo: Fil
         <input className="campo" value={nome} onChange={(e) => setNome(e.target.value)} autoFocus />
         <label className="rotulo">Categoria</label>
         <div className="pilulas">{CATEGORIAS.map((c) => <button key={c} className={`pilula${c === cat ? ' ativa' : ''}`} onClick={() => setCat(c)}>{rotulo(c)}</button>)}</div>
+        <label className="rotulo">Estilo</label>
+        <div className="pilulas">{estilos.map((x) => <button key={x.id} className={x.id === est ? 'ativa' : ''} onClick={() => setEst(x.id)}>{x.nome}</button>)}</div>
         {erro && <p className="erro">{erro}</p>}
         <div className="botoes">
           <button className="btn-claro" disabled={progresso !== null} onClick={onFechar}>Cancelar</button>
@@ -521,7 +538,7 @@ function useForaSalva(salvar: () => void, cancelar: () => void) {
 }
 
 // A direção de uma cena, editável: a disposição e o "o que inserir".
-function EditarDirecao({ c, erro, onSalvar, onCancelar }: { c: CenaEx; erro: string; onSalvar: (campos: Record<string, unknown>) => void; onCancelar: () => void }) {
+function EditarDirecao({ c, cenas, erro, onSalvar, onCancelar }: { c: CenaEx; cenas?: [string, string][]; erro: string; onSalvar: (campos: Record<string, unknown>) => void; onCancelar: () => void }) {
   const [disp, setDisp] = useState(c.disposicao ?? 'full-ator')
   const [aparece, setAparece] = useState(c.aparece ?? '')
   const mandar = () => (disp === (c.disposicao ?? 'full-ator') && aparece === (c.aparece ?? '') ? onCancelar() : onSalvar({ disposicao: disp, aparece }))
@@ -529,7 +546,7 @@ function EditarDirecao({ c, erro, onSalvar, onCancelar }: { c: CenaEx; erro: str
   return (
     <div className="md-bloco md-editando" ref={ref}>
       <select className="campo" value={disp} onChange={(e) => setDisp(e.target.value)}>
-        {Object.entries(DISP).map(([id, nome]) => <option key={id} value={id}>{nome}</option>)}
+        {(cenas ?? Object.entries(DISP)).concat(!cenas || cenas.some(([id]) => id === disp) ? [] : [[disp, DISP[disp] ?? disp]]).map(([id, nome]) => <option key={id} value={id}>{nome}</option>)}
       </select>
       <textarea className="campo" rows={4} value={aparece} onChange={(e) => setAparece(e.target.value)} placeholder="O que inserir: o tipo de insert que cabe aqui e por quê" autoFocus />
       <p className="md-fala"><span className="md-tempo">{(c.ini ?? 0).toFixed(1)}s:</span> “{c.fala}”</p>

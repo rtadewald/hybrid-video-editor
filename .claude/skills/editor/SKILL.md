@@ -28,11 +28,32 @@ Before starting: the server (`uv run servidor/servidor.py`, :8724) and the app (
 Every command runs from the 24's root; `ed` below = `uv run ferramentas/ed.py`, and `ed ajuda` lists all commands. Read a step's file when you
 are about to do that step.
 
+## The editing style (ask it before a new video)
+
+Each **style** is its own calibragem: the scenes that exist in it, their proportions, the videos that teach it (the *what*:
+Calibragem) and the marked scenes (the *how*: Referências). The creator registers them in the app (Calibragem → Estilos).
+`facecam` is the default; others (`rourke-heath`…) follow another logic, so never edit one with the facecam's.
+
+```bash
+uv run ferramentas/calibragem.py estilos              # the registered styles and how many videos teach each
+uv run ferramentas/calibragem.py estilo <id> [Reels|Ad|VSL]   # what it is, its scenes, the measured proportions, its videos
+```
+
+- He named a style, or the briefing does: use it. Otherwise **ask one question** when the video arrives, with Facecam as the
+  recommended option and the other registered styles. Preparing and cutting don't depend on it: do them meanwhile, and wait
+  for the answer before the direction.
+- It goes in the project (`preparar.py --estilo <id>`, or `ed <slug> estilo <id>` later). In a revision, a variation or a
+  shared body, keep the project's style; don't ask again.
+- **A style with no video that teaches it is not calibrated**: say so and ask for 2–3 reference videos (or his ok to try
+  from the description only). Never fill the gap with another style's examples.
+- A scene marked "ainda não existe no editor" has no layout in the app: say it before the direction and propose how to do it
+  (a Peça pronta, or creating the scene); don't swap it for another one in silence.
+
 ## New video: to the delivery, without stopping
 
-1. **Prepare** (`etapas/01-preparar.md`): project, transcript, proxy, face, clean voice. Then `ed <slug> trava ligar`.
+1. **Prepare** (`etapas/01-preparar.md`): the style (above), project, transcript, proxy, face, clean voice. Then `ed <slug> trava ligar`.
 2. **Cuts** (`etapas/02-cortes.md`): the words that stay.
-3. **Phase 1 · Direction** (`etapas/03-direcao.md`): read the approved examples of the category in the **light view**
+3. **Phase 1 · Direction** (`etapas/03-direcao.md`): read the approved examples of the style and category in the **light view**
    (fala, disposição, aparece/insert only), write the inserts layer, `ed <slug> cenas aplicar direcao.json`.
 4. **Phase 1 · Inserts** (`etapas/04-inserts.md`): the media of each scene (BAN/MOT), recommended + 1–2 alternatives,
    parada, encaixada, corte seco. A motion that doesn't exist yet: `etapas/06-motions.md`.

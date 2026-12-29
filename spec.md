@@ -166,6 +166,13 @@ motion). Onde a mídia é óbvia (uma gravação do criador, o vídeo oficial), 
 - **O quê e como** (29/12): a **Calibragem (o quê)** responde o que vai em cada corte (a fala e, para ela, o que inserir e
   onde); as **Referências (como)** respondem como fazer. A ordem: a direção decide o quê; depois, para cada cena, busca-se
   nas Referências o que é parecido, para ver como foi feito.
+- **Estilos de edição** (29/12): cada estilo é uma calibragem à parte (`biblioteca/estilos.json`: nome, como é, as cenas que se
+  decidem nele), cadastrado no botão **Estilos** da Calibragem. O **facecam** é o padrão (sem a chave `estilo`, é ele); o
+  primeiro outro é o **Rourke Heath** (ele fixo numa caixa embaixo, tudo muda em cima). Todo vídeo da Calibragem tem um estilo, e
+  a decupagem só usa as cenas dele; as cenas da página Referências herdam o do vídeo. Uma cena que não existe no editor pode ser
+  cadastrada (serve à Calibragem) e aparece como "Falta no editor". O projeto também leva o `estilo`: a skill pergunta antes de
+  editar um vídeo novo, sugerindo facecam, e lê só a ficha (`calibragem.py estilo`), os exemplos e as favoritas dele. Estilo e
+  categoria (Reels, Ad, VSL) são independentes. Um estilo sem vídeos não se edita com os exemplos de outro.
 - **Referências** (29/12, como no 18): a página com cada cena com insert dos vídeos da Calibragem, sozinha, separada pelo que
   mostra. O criador favorita (★) e aprova; `calibragem.py favoritas` lista as marcadas por tipo e `ver` mostra a cena numa tira de
   quadros: o agente assiste às do tipo antes de escolher os inserts (`04-inserts.md`). `mostra`, `favorito` e `estado` moram na cena.

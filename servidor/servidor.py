@@ -624,6 +624,43 @@ def definir_ordem_transicoes(par: str, corpo: dict) -> dict:
     return o
 
 
+def gravar_estilos(corpo: dict) -> dict:
+    """Os estilos de edição (`biblioteca/estilos.json`): `{estilos: [{id, nome, descricao, cenas: [{id, nome, o_que_e}]}]}`.
+    O facecam é o padrão e não sai; um estilo com vídeos na Calibragem também não."""
+    lista, vale = corpo.get('estilos'), re.compile(r'[a-z0-9]+(-[a-z0-9]+)*')
+    if not isinstance(lista, list) or not all(isinstance(e, dict) and isinstance(e.get('cenas'), list) for e in lista):
+        raise Recusa('Os estilos são {estilos: [{id, nome, descricao, cenas: [{id, nome, o_que_e}]}]}.')
+    out = []
+    for e in lista:
+        novo = {'id': str(e.get('id') or ''), 'nome': str(e.get('nome') or '').strip(), 'descricao': str(e.get('descricao') or '').strip(),
+                'cenas': [{k: str(c.get(k) or '').strip() for k in ('id', 'nome', 'o_que_e')} for c in e['cenas'] if isinstance(c, dict)]}
+        if not vale.fullmatch(novo['id']) or not novo['nome']:
+            raise Recusa('Cada estilo tem um nome.')
+        if not novo['cenas']:
+            raise Recusa(f'{novo["nome"]}: escolha pelo menos uma cena.')
+        if any(not vale.fullmatch(c['id']) or not c['nome'] for c in novo['cenas']):
+            raise Recusa(f'{novo["nome"]}: cada cena tem um nome.')
+        if len({c['id'] for c in novo['cenas']}) != len(novo['cenas']):
+            raise Recusa(f'{novo["nome"]}: duas cenas iguais.')
+        out.append(novo)
+    ids = {e['id'] for e in out}
+    if len(ids) != len(out):
+        raise Recusa('Dois estilos com o mesmo nome.')
+    if biblioteca.ESTILO_PADRAO not in ids:
+        raise Recusa('O facecam é o estilo padrão e não sai da lista.')
+    usados = {biblioteca.estilo_de(ler_json(f, {}) or {}) for c in COLECOES for f in (BIBLIOTECA / c).glob('*.json')}
+    if fora := usados - ids:
+        raise Recusa(f'Há vídeos da Calibragem no estilo {", ".join(sorted(fora))}: mude o estilo deles antes de apagar.')
+    gravar_json(BIBLIOTECA / 'estilos.json', out)
+    return {'estilos': biblioteca.estilos()}
+
+
+def _estilo_valido(v) -> str:
+    if v not in {e['id'] for e in biblioteca.estilos()}:
+        raise Recusa(f'Estilo desconhecido: {v}.')
+    return v
+
+
 def gravar_motivos(corpo: dict) -> dict:
     """A lista dos motivos das transições especiais (`transicoes/motivos.json`): `{motivos: [{id, nome}]}`, conferida
     (ids únicos, em minúsculas com hífen; nomes não vazios). Um id que sai continua gravado nas cenas que o usavam."""
@@ -777,6 +814,7 @@ def enviar_para_calibragem(h, colecao: str = 'exemplos') -> dict:
         raise Recusa('Mande um vídeo (MP4, MOV, WebM).')
     if categoria not in ('Reels', 'Ad', 'VSL'):
         raise Recusa('A categoria é Reels, Ad ou VSL.')
+    estilo = _estilo_valido(q.get('estilo') or biblioteca.ESTILO_PADRAO)
     n = int(h.headers.get('Content-Length') or 0)
     if not n:
         raise Recusa('O vídeo veio vazio.')
@@ -790,7 +828,7 @@ def enviar_para_calibragem(h, colecao: str = 'exemplos') -> dict:
                 break
             f.write(pedaco)
             n -= len(pedaco)
-    _disparar_decupagem([str(destino), '--nome', nome or Path(arquivo).stem, '--categoria', categoria,
+    _disparar_decupagem([str(destino), '--nome', nome or Path(arquivo).stem, '--categoria', categoria, '--estilo', estilo,
                          *(['--referencia'] if colecao == 'referencias' else [])], destino.stem)
     return {'ok': True}
 
@@ -823,7 +861,8 @@ def editar_cena_exemplo(id: str, n: str, corpo: dict) -> dict:
     cena = next((c for c in e.get('cenas', []) if str(c.get('n')) == n), None)
     if not cena:
         raise Erro('Cena não encontrada', 404)
-    disps = {d['id'] for d in catalogo()['formatos']['9:16']['disposicoes']}
+    disps = {d['id'] for d in catalogo()['formatos']['9:16']['disposicoes']} | {
+        c['id'] for x in biblioteca.estilos() if x['id'] == biblioteca.estilo_de(e) for c in x['cenas']}
     for k, v in corpo.items():
         if k not in _CAMPOS_CENA:
             raise Recusa(f'O campo {k} não se edita aqui.')
@@ -854,12 +893,14 @@ def editar_cena_exemplo(id: str, n: str, corpo: dict) -> dict:
     spec.loader.exec_module(mod)
     mod.roteiro(id)
     if 'transicao' in corpo:
-        mod.transicoes_md(e.get('categoria') or 'Reels')
+        mod.transicoes_md(e.get('categoria') or 'Reels', biblioteca.estilo_de(e))
     return {'ok': True}
 
 
 def tentar_decupar(id: str) -> dict:
-    if not _arq_exemplo(id):
+    """Decupa de novo: retoma a que deu erro, ou refaz a pronta (quando o estilo mudou, as cenas são outras)."""
+    arq = _arq_exemplo(id)
+    if not arq:
         raise Erro('Exemplo não encontrado', 404)
     if (x := _decupando.get(id)) and x.poll() is None:
         return {'ok': True}
@@ -868,7 +909,7 @@ def tentar_decupar(id: str) -> dict:
 
 
 def mudar_exemplo(id: str, corpo: dict) -> dict:
-    """O menu do botão direito na Calibragem e nas Referências: o nome e a categoria."""
+    """O menu do botão direito na Calibragem e nas Referências: o nome, a categoria e o estilo."""
     arq = _arq_exemplo(id)
     if not arq:
         raise Erro('Exemplo não encontrado', 404)
@@ -881,6 +922,8 @@ def mudar_exemplo(id: str, corpo: dict) -> dict:
         if corpo['categoria'] not in ('Reels', 'Ad', 'VSL'):
             raise Recusa('A categoria é Reels, Ad ou VSL.')
         e['categoria'] = corpo['categoria']
+    if 'estilo' in corpo:
+        e['estilo'] = _estilo_valido(corpo['estilo'])
     gravar_json(arq, e)
     return {'ok': True}
 
@@ -1236,6 +1279,8 @@ rota('PUT', '/api/transicoes/ordem/([^/]+)')(lambda h, par: definir_ordem_transi
 rota('GET', '/api/motions')(lambda h: motions())
 rota('PATCH', f'/api/motions/{S}')(lambda h, c: editar_motion(c, h.corpo()))
 rota('GET', '/api/transicoes')(lambda h: transicoes())
+rota('GET', '/api/estilos')(lambda h: {'estilos': biblioteca.estilos()})
+rota('PUT', '/api/estilos')(lambda h: gravar_estilos(h.corpo()))
 rota('GET', '/api/transicoes/motivos')(lambda h: {'motivos': biblioteca.motivos()})
 rota('PUT', '/api/transicoes/motivos')(lambda h: gravar_motivos(h.corpo()))
 rota('GET', '/api/sons')(lambda h: sons())

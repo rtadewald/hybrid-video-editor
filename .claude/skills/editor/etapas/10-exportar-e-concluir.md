@@ -28,7 +28,7 @@ through `uv run ferramentas/calibragem.py inserir <id>` (the "o que inserir": th
 
 The Calibragem holds the projects edited in the app and approved (REF, chip "Projeto") and the external videos (VID, chip
 "Externo"). A video from outside (someone else's Reel, an older video of his, a final file) enters by "Enviar vídeo" on that page,
-or `uv run ferramentas/calibragem.py decupar <vídeo> --nome "…" --categoria Reels|Ad|VSL --referencia` (an Instagram
+or `uv run ferramentas/calibragem.py decupar <vídeo> --nome "…" --categoria Reels|Ad|VSL --estilo <id> --referencia` (an Instagram
 link: `yt-dlp` into the scratchpad first). It runs transcription, scene cuts, the model per trecho (with the video and
 audio), the inserts watched whole, the "o que inserir" and the roteiro.md, and creates a **VID** code
 (`biblioteca/referencias/<id>.json`); ~1.5 min for a 45 s Reel. A failed one shows the error on its card with "Tentar de

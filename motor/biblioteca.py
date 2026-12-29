@@ -124,6 +124,28 @@ MOTIVOS_PADRAO = [{'id': 'fecha-ponto', 'nome': 'Fecha um ponto e abre outro'}, 
                   {'id': 'cta', 'nome': 'Entrada do CTA'}]
 
 
+# os estilos de edição: cada um é uma calibragem (as cenas que se decidem nele, os vídeos que o ensinam e as referências)
+ESTILO_PADRAO = 'facecam'
+_CENAS_FACECAM = ('full-ator', 'dividida-50-50', 'dividida-70-30', 'caixa', 'canto', 'insert-tela-cheia', 'comentario')
+
+
+def estilos() -> list[dict]:
+    """Os estilos cadastrados na Calibragem (`biblioteca/estilos.json`; sem o arquivo, só o facecam): `{id, nome, descricao,
+    cenas: [{id, nome, o_que_e}]}`. Cada cena sai com `no_editor`: se é uma disposição do catálogo, que o app já monta."""
+    from motor.projeto import catalogo
+    disps = {d['id']: d for d in catalogo()['formatos']['9:16']['disposicoes']}
+    lista = ler_json(BIBLIOTECA / 'estilos.json', None) or [
+        {'id': ESTILO_PADRAO, 'nome': 'Facecam', 'descricao': '', 'cenas': [{'id': i} for i in _CENAS_FACECAM]}]
+    return [{**e, 'cenas': [{'id': c['id'], 'nome': c.get('nome') or disps.get(c['id'], {}).get('nome', c['id']),
+                             'o_que_e': c.get('o_que_e') or disps.get(c['id'], {}).get('o_que_e', ''),
+                             'no_editor': c['id'] in disps} for c in e.get('cenas') or []]} for e in lista]
+
+
+def estilo_de(e: dict) -> str:
+    """O estilo de um vídeo da Calibragem ou de um projeto (sem a chave, facecam)."""
+    return e.get('estilo') or ESTILO_PADRAO
+
+
 def motivos() -> list[dict]:
     """Os motivos (`transicoes/motivos.json`; sem o arquivo, os de partida)."""
     return ler_json(BIBLIOTECA / 'transicoes' / 'motivos.json', None) or MOTIVOS_PADRAO
